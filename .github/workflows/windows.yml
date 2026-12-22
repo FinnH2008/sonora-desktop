@@ -40,14 +40,22 @@ jobs:
         run: |
           $setup = Get-ChildItem release/Sonora-Setup-*.exe
           Start-Process $setup.FullName -ArgumentList '/S' -Wait
-          $exe = "$env:LOCALAPPDATA\Programs\sonora-desktop\Sonora.exe"
-          if (-not (Test-Path $exe)) { throw "Nicht installiert: $exe" }
+          $exe = (Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter Sonora.exe | Select-Object -First 1).FullName
+          if (-not $exe) { throw 'Nicht installiert.' }
+          Write-Output "Installiert unter $exe"
           $env:SONORA_DATA_DIR = "$env:RUNNER_TEMP\sonora-probe"
           $app = Start-Process $exe -PassThru
           Start-Sleep 8
           if ($app.HasExited) { throw 'Die installierte App ist gleich wieder beendet.' }
           Stop-Process -Name Sonora -Force
-          Remove-Item Env:SONORA_DATA_DIR
+          Start-Sleep 2
+          $uninstall = Get-ChildItem (Split-Path $exe) -Filter 'Uninstall*.exe'
+          Start-Process $uninstall.FullName -ArgumentList '/S' -Wait
+          foreach ($i in 1..30) {
+            if (-not (Test-Path $exe)) { break }
+            Start-Sleep 1
+          }
+          if (Test-Path $exe) { throw 'Nach dem Entfernen ist die App noch da.' }
 
       - name: Die tragbare Fassung legt ihre Daten neben sich ab
         shell: pwsh
