@@ -1,9 +1,13 @@
+import os from 'node:os';
 import type { EngineMessage, EngineRequest } from '../shared/engine.js';
 import { type Engine, startEngine } from './engine.js';
 
 /** Der Hilfsprozess: Er startet den Kern und spricht mit dem Hauptprozess. */
 const { parentPort } = process;
 let engine: Promise<Engine> | null = null;
+
+// Einlesen und Klanganalyse dürfen das Fenster nie ausbremsen. `ffmpeg` erbt das.
+os.setPriority(os.constants.priority.PRIORITY_BELOW_NORMAL);
 
 function send(message: EngineMessage): void {
   parentPort.postMessage(message);

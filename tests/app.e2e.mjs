@@ -110,10 +110,35 @@ async function engineOrigin() {
   throw new Error('Der Kern antwortet nicht.');
 }
 
+/** Wie viel jeder Prozess seit der letzten Frage gerechnet hat, in Prozent. */
+async function measureLoad() {
+  const metrics = await run?.app
+    .evaluate(({ app }) =>
+      app.getAppMetrics().map(({ type, name, cpu }) => ({
+        name: name ?? type,
+        percent: Math.round(cpu.percentCPUUsage),
+      })),
+    )
+    .catch(() => null);
+  if (!metrics) return '';
+  const busy = metrics.filter(({ percent }) => percent > 5);
+  return busy
+    .map((item) => `, ${item.name} ${String(item.percent)} %`)
+    .join('');
+}
+
 async function step(name, work_) {
   const start = Date.now();
-  await work_();
-  console.log(`✓ ${name} (${String(Date.now() - start)} ms)`);
+  let isDone = false;
+  try {
+    await work_();
+    isDone = true;
+  } finally {
+    const load = await measureLoad();
+    console.log(
+      `${isDone ? '✓' : '✗'} ${name} (${String(Date.now() - start)} ms${load})`,
+    );
+  }
 }
 
 const server = new FakeSonora();
