@@ -359,6 +359,14 @@ try {
   failed = true;
   console.error(error);
   await run?.shot('fehler');
+  // Bilder aus dem Lauf sind umständlich zu holen; der Text reicht oft.
+  for (const frame of run?.page.frames() ?? []) {
+    const text = await frame
+      .evaluate(() => `${location.hash}\n${document.body.innerText}`)
+      .catch(() => '');
+    console.error('Auf dem Schirm:', text.slice(0, 1500));
+  }
+  console.error('Fehler im Fenster:', run?.errors);
 } finally {
   await run?.app.close().catch(() => undefined);
   if (proxy.listening) proxy.close();
