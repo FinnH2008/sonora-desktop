@@ -26,6 +26,8 @@ async function launch(name) {
     executablePath: packaged ?? createRequire(import.meta.url)('electron'),
     args: [
       ...(process.platform === 'linux' ? ['--no-sandbox'] : []),
+      // Verdeckte Fenster malt Chromium nicht, und darauf wartet jeder Schritt.
+      '--disable-features=CalculateNativeWinOcclusion',
       ...(packaged ? [] : [root]),
     ],
     env: { ...process.env, SONORA_DATA_DIR: path.join(work, name) },

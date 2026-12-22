@@ -1,10 +1,11 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import path from 'node:path';
-import { defineConfig, type Plugin } from 'vite';
+import { defineConfig, normalizePath, type Plugin } from 'vite';
 
 const root = import.meta.dirname;
-const vendor = path.join(root, 'vendor/sonora/web/src');
+/** Vite schreibt Pfade auch unter Windows mit `/`. */
+const vendor = normalizePath(path.join(root, 'vendor/sonora/web/src'));
 
 /** Teile der Weboberfläche, die in der App anders arbeiten. */
 const REPLACED = new Map([
@@ -14,17 +15,26 @@ const REPLACED = new Map([
 ]);
 
 function desktopParts(): Plugin {
+  const missing = new Set(REPLACED.keys());
   return {
     name: 'sonora-desktop-parts',
     enforce: 'pre',
     resolveId(source, importer) {
-      if (!importer?.startsWith(vendor) || !source.startsWith('.')) return null;
-      const target = path
-        .relative(vendor, path.resolve(path.dirname(importer), source))
-        .replaceAll('\\', '/')
-        .replace(/\.js$/, '');
+      if (!importer || !source.startsWith('.')) return null;
+      if (!normalizePath(importer).startsWith(vendor)) return null;
+      const target = normalizePath(
+        path.relative(vendor, path.resolve(path.dirname(importer), source)),
+      ).replace(/\.js$/, '');
       const own = REPLACED.get(target);
-      return own ? path.join(root, own) : null;
+      if (!own) return null;
+      missing.delete(target);
+      return path.join(root, own);
+    },
+    // Ohne sie liefe die App, aber mit den Eigenheiten eines Browsers.
+    buildEnd(error) {
+      if (!error && missing.size > 0) {
+        this.error(`Nicht ersetzt: ${[...missing].join(', ')}`);
+      }
     },
   };
 }
