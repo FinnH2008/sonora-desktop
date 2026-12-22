@@ -1,0 +1,46 @@
+appId: de.sonora.desktop
+productName: Sonora
+copyright: Freie Software unter der AGPL-3.0-only
+directories:
+  output: release
+  buildResources: build
+files:
+  - dist/**
+  - assets/**
+  - package.json
+  - LICENSE
+  - '!node_modules/**'
+extraFiles:
+  - from: THIRD-PARTY.txt
+    to: THIRD-PARTY.txt
+  - from: LICENSE
+    to: LICENSE.sonora.txt
+asar: true
+compression: normal
+electronLanguages:
+  - de
+  - en-US
+win:
+  icon: build/icon.ico
+  # Ohne Zertifikat kann niemand signieren; Windows fragt beim ersten Start nach.
+  signAndEditExecutable: true
+  target:
+    - target: nsis
+      arch: x64
+    - target: portable
+      arch: x64
+nsis:
+  artifactName: Sonora-Setup-${version}.${ext}
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  shortcutName: Sonora
+  language: '1031'
+  installerLanguages:
+    - de_DE
+  # Der Koffer bleibt beim Entfernen liegen, falls jemand nur neu installiert.
+  deleteAppDataOnUninstall: false
+portable:
+  artifactName: Sonora-Tragbar-${version}.${ext}
+npmRebuild: false

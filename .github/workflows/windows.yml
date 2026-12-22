@@ -1,0 +1,93 @@
+name: Windows-App
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm format:check
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm run dist
+
+      - name: Die fertige App bedienen
+        run: pnpm test:app release/win-unpacked/Sonora.exe
+
+      - name: Installieren, starten, entfernen
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem release/Sonora-Setup-*.exe
+          Start-Process $setup.FullName -ArgumentList '/S' -Wait
+          $exe = "$env:LOCALAPPDATA\Programs\sonora-desktop\Sonora.exe"
+          if (-not (Test-Path $exe)) { throw "Nicht installiert: $exe" }
+          $env:SONORA_DATA_DIR = "$env:RUNNER_TEMP\sonora-probe"
+          $app = Start-Process $exe -PassThru
+          Start-Sleep 8
+          if ($app.HasExited) { throw 'Die installierte App ist gleich wieder beendet.' }
+          Stop-Process -Name Sonora -Force
+          Remove-Item Env:SONORA_DATA_DIR
+
+      - name: Die tragbare Fassung legt ihre Daten neben sich ab
+        shell: pwsh
+        run: |
+          $folder = New-Item -ItemType Directory "$env:RUNNER_TEMP\stick"
+          Copy-Item release/Sonora-Tragbar-*.exe "$folder\Sonora.exe"
+          Start-Process "$folder\Sonora.exe"
+          foreach ($i in 1..40) {
+            if (Test-Path "$folder\Sonora-Daten\Local State") { break }
+            Start-Sleep 1
+          }
+          Get-Process Sonora -ErrorAction SilentlyContinue | Stop-Process -Force
+          if (-not (Test-Path "$folder\Sonora-Daten\Local State")) { throw 'Keine Daten neben der App.' }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bilder
+          path: test-results
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Sonora-Windows
+          path: release/Sonora-*.exe
+          if-no-files-found: error
+          compression-level: 0
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Sonora-Windows
+          path: release
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: gh release create "$TAG" release/*.exe --title "Sonora für Windows ${TAG#v}" --notes-file CHANGELOG.md
