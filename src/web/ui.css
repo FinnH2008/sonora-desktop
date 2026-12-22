@@ -1,0 +1,5 @@
+@import '../../vendor/sonora/web/src/index.css';
+@import '../../vendor/sonora/web/src/studio/studio.css';
+@import '../../vendor/sonora/web/src/studio/worlds.css';
+
+@source '../../vendor/sonora/web/src';

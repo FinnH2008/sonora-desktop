@@ -1,0 +1,253 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Desktop } from '../src/main/desktop.js';
+import { SettingsStore } from '../src/main/settings.js';
+import type { DesktopState } from '../src/shared/state.js';
+import { FakeSonora } from './fake-sonora.js';
+
+let directory: string;
+let server: FakeSonora;
+let desktop: Desktop;
+
+function start(): Desktop {
+  return new Desktop(
+    directory,
+    new SettingsStore(path.join(directory, 'settings.json')),
+    {
+      version: '1.0.0',
+      userName: 'Mia',
+      pickFolder: () => Promise.resolve(null),
+      shrinkImage: () => null,
+      fetch: server.fetch,
+      seal: (secret) => Buffer.from(secret).toString('base64'),
+      unseal: (sealed) => Buffer.from(sealed, 'base64').toString(),
+      applySettings: () => undefined,
+      onPlayer: () => undefined,
+      onTheme: () => undefined,
+      onState: () => undefined,
+    },
+  );
+}
+
+function ask(route: string, init: RequestInit = {}): Promise<Response> {
+  return desktop.handle(new Request(`http://app${route}`, init));
+}
+
+async function read<T = Record<string, unknown>>(route: string): Promise<T> {
+  const response = await ask(route);
+  expect(response.status, route).toBe(200);
+  return (await response.json()) as T;
+}
+
+function post(route: string, body: unknown, method = 'POST') {
+  return ask(route, { method, body: JSON.stringify(body) });
+}
+
+async function signIn() {
+  await post('/__desktop/connect', { address: 'musik.test' });
+  return post('/api/auth/login', { username: 'mia', password: 'x' });
+}
+
+async function take(kind: string, id: string): Promise<number> {
+  const response = await post('/__desktop/collections/add', {
+    kind,
+    id,
+    wait: true,
+  });
+  return ((await response.json()) as { saved: number }).saved;
+}
+
+async function goOffline() {
+  server.down = true;
+  await post('/__desktop/retry', {});
+  expect(desktop.state.connection).toBe('lost');
+}
+
+beforeEach(() => {
+  directory = fs.mkdtempSync(path.join(os.tmpdir(), 'sonora-desktop-'));
+  server = new FakeSonora();
+  desktop = start();
+});
+
+afterEach(() => {
+  desktop.close();
+  fs.rmSync(directory, { recursive: true, force: true });
+});
+
+describe('Anmelden', () => {
+  it('behält den Schlüssel im Hauptprozess', async () => {
+    const response = await signIn();
+    expect(response.headers.get('x-sonora-session')).toBeNull();
+    expect(await response.json()).toEqual({ user: server.user });
+    const session = await read('/api/auth/session');
+    expect(session.authenticated).toBe(true);
+    const file = fs.readFileSync(path.join(directory, 'settings.json'), 'utf8');
+    expect(file).not.toContain(server.token);
+  });
+
+  it('bleibt nach einem Neustart angemeldet', async () => {
+    await signIn();
+    desktop.close();
+    desktop = start();
+    expect((await read('/api/auth/session')).authenticated).toBe(true);
+  });
+
+  it('nennt das Problem, wenn dort niemand antwortet', async () => {
+    server.down = true;
+    const response = await post('/__desktop/connect', { address: 'weg.test' });
+    expect(response.status).toBe(400);
+    expect(await response.text()).toContain('antwortet niemand');
+  });
+});
+
+describe('Mitnehmen', () => {
+  beforeEach(signIn);
+
+  it('spielt ein Album ohne Server, auch nach einem Neustart', async () => {
+    expect(await take('album', 'a1')).toBe(2);
+    await goOffline();
+    desktop.close();
+    desktop = start();
+    await desktop.link.probe();
+
+    expect((await read('/api/auth/session')).user).toEqual(server.user);
+
+    const albums = await read<{ items: { id: string }[] }>('/api/v1/albums');
+    expect(albums.items.map((album) => album.id)).toEqual(['a1']);
+    const detail = await read<{ tracks: { id: string }[] }>(
+      '/api/v1/albums/a1',
+    );
+    expect(detail.tracks.map((track) => track.id)).toEqual(['t1', 't2']);
+    const audio = await ask('/api/stream/t1?format=opus');
+    expect(new Uint8Array(await audio.arrayBuffer())).toEqual(
+      server.audio('t1'),
+    );
+    const part = await ask('/api/stream/t1', {
+      headers: { range: 'bytes=4-7' },
+    });
+    expect(part.status).toBe(206);
+    expect(await part.text()).toBe('t1-t');
+    expect((await ask('/api/v1/cover/t1?size=128')).status).toBe(200);
+    const lyrics = await read<{ lyrics: { rawLyrics: string } }>(
+      '/api/v1/tracks/t1/lyrics',
+    );
+    expect(lyrics.lyrics.rawLyrics).toBe('la la');
+  });
+
+  it('findet offline nur, was da ist, ohne auf Umlaute zu achten', async () => {
+    await take('track', 't3');
+    await goOffline();
+    const found = await read<{ tracks: { id: string }[] }>(
+      '/api/v1/search?q=ubung titel',
+    );
+    expect(found.tracks.map((track) => track.id)).toEqual(['t3']);
+    expect((await ask('/api/v1/albums/a1')).status).toBe(503);
+  });
+
+  it('behält Titel, die noch in einer anderen Sammlung stecken', async () => {
+    await take('album', 'a1');
+    await take('playlist', 'p1');
+    await post('/__desktop/collections/remove', { kind: 'album', id: 'a1' });
+    const { ids } = await read<{ ids: string[] }>('/__desktop/offline-tracks');
+    expect(ids.sort()).toEqual(['t1', 't3']);
+  });
+
+  it('gleicht eine Playlist ab, sobald der Server wieder da ist', async () => {
+    await take('playlist', 'p1');
+    await goOffline();
+    server.playlistTrackIds = ['t3', 't2'];
+    server.down = false;
+    await post('/__desktop/retry', {});
+    await vi.waitFor(async () => {
+      const { ids } = await read<{ ids: string[] }>(
+        '/__desktop/offline-tracks',
+      );
+      expect(ids.sort()).toEqual(['t2', 't3']);
+    });
+  });
+
+  it('meldet Titel, die nach mehreren Versuchen nicht kommen', async () => {
+    server.failing.add('t2');
+    expect(await take('album', 'a1')).toBe(1);
+    expect(desktop.state.collections[0]).toMatchObject({ done: 1, failed: 1 });
+    server.failing.clear();
+    await post('/__desktop/transfer/resume', {});
+    await vi.waitFor(() => {
+      expect(desktop.state.collections[0]?.done).toBe(2);
+    });
+  });
+
+  it('lädt nach einer Unterbrechung weiter', async () => {
+    const state = await post('/__desktop/collections/add', {
+      kind: 'album',
+      id: 'a2',
+    });
+    expect(state.status).toBe(200);
+    await post('/__desktop/transfer/pause', {});
+    desktop.close();
+    desktop = start();
+    await vi.waitFor(() => {
+      expect(desktop.state.collections[0]?.done).toBe(2);
+    });
+    // AIFF kann die App nicht abspielen, also kommt es umgewandelt.
+    expect(
+      server.requests.some((r) =>
+        r.path.startsWith('/api/stream/t4?format=aac'),
+      ),
+    ).toBe(true);
+  });
+
+  it('zeigt einem anderen Konto die Musik des ersten nicht', async () => {
+    await take('album', 'a1');
+    server.user = { id: 'u2', username: 'ben', roleName: 'user' };
+    await post('/api/auth/login', { username: 'ben', password: 'x' });
+    expect(desktop.state.collections).toEqual([]);
+    server.user = { id: 'u1', username: 'mia', roleName: 'user' };
+    await post('/api/auth/login', { username: 'mia', password: 'x' });
+    expect(desktop.state.storage.trackCount).toBe(2);
+  });
+});
+
+describe('Unterwegs geändert', () => {
+  it('trägt Favoriten und gehörte Titel beim Server nach', async () => {
+    await signIn();
+    await take('album', 'a1');
+    await goOffline();
+    await post('/api/v1/favorites', { entityType: 'track', entityId: 't1' });
+    const { tracks } = await read<{ tracks: { id: string }[] }>(
+      '/api/v1/favorites',
+    );
+    expect(tracks.map((track) => track.id)).toEqual(['t1']);
+    await post('/api/v1/history', { trackId: 't1' });
+    for (const positionMs of [100, 200]) {
+      await post('/api/v1/history/progress', { trackId: 't1', positionMs });
+    }
+    expect(desktop.state.unsent).toBe(3);
+
+    server.down = false;
+    await post('/__desktop/retry', {});
+    await vi.waitFor(() => {
+      expect(desktop.state.unsent).toBe(0);
+    });
+    const writes = server.requests.filter(
+      (r) => r.method === 'POST' && r.path.startsWith('/api/v1/'),
+    );
+    expect(writes.map((r) => r.path)).toEqual([
+      '/api/v1/favorites',
+      '/api/v1/history',
+      '/api/v1/history/progress',
+    ]);
+    expect(writes[2]?.body).toContain('200');
+  });
+
+  it('fragt den Server im Offline-Modus nicht', async () => {
+    await signIn();
+    const response = await post('/__desktop/offline', { chosen: true });
+    expect(((await response.json()) as DesktopState).connection).toBe('chosen');
+    const before = server.requests.length;
+    expect((await ask('/api/v1/stats')).status).toBe(503);
+    expect(server.requests.length).toBe(before);
+  });
+});

@@ -1,0 +1,795 @@
+import { createHash } from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import type {
+  CollectionKind,
+  DesktopEvent,
+  DesktopSettings,
+  DesktopState,
+  PlayerCommand,
+  PlayerReport,
+} from '../shared/state.js';
+import { discoverServers } from './discovery.js';
+import { Downloads, FAVORITES_ID } from './downloads.js';
+import { DesktopError, OfflineError } from './errors.js';
+import { errorResponse, json, serveFile } from './http.js';
+import { Library } from './library.js';
+import { LocalMusic, mergeFolders } from './local-music.js';
+import type { Picture } from './local-tags.js';
+import { OfflineCatalog } from './offline-api.js';
+import { acceptOffline, deliverOutbox } from './outbox.js';
+import { type FetchLike, findServer, ServerLink } from './server-link.js';
+import type { SettingsStore } from './settings.js';
+
+/** Was nur das Betriebssystem kann; in Tests ist es ein einfacher Ersatz. */
+export interface Host {
+  version: string;
+  /** Name des Windows-Kontos, für die Begrüßung ohne Server. */
+  userName: string;
+  pickFolder: () => Promise<string | null>;
+  shrinkImage: (picture: Picture) => Picture | null;
+  fetch: FetchLike;
+  /** Verschlüsselt mit dem Windows-Konto; `null`, wenn das nicht geht. */
+  seal: (secret: string) => string | null;
+  unseal: (sealed: string) => string | null;
+  applySettings: (settings: DesktopSettings) => void;
+  onPlayer: (report: PlayerReport) => void;
+  onTheme: (theme: 'dark' | 'light') => void;
+  onState: (state: DesktopState) => void;
+}
+
+/** Leseantworten, die unterwegs noch einmal gebraucht werden. */
+const REMEMBERED = [
+  /^\/api\/auth\/(?:session|me)$/,
+  /^\/healthz$/,
+  /^\/api\/v1\/(?:libraries|favorites|ratings|audio-presets|history|galaxy|radio-stations|alarms)$/,
+  /^\/api\/v1\/(?:history\/continue|discover\/hubs|player\/state|stats|scrobbling\/status|ai-playlists\/status)$/,
+];
+const MAX_REMEMBERED_BYTES = 8 * 1024 * 1024;
+const REFRESH_EVERY_MS = 30 * 60_000;
+const COVER_FRESH_MS = 24 * 60 * 60_000;
+const COVER_CACHE_BYTES = 300 * 1024 * 1024;
+
+const FORWARDED_REQUEST_HEADERS = [
+  'accept',
+  'content-type',
+  'range',
+  'if-range',
+  'if-none-match',
+];
+/** Gehört nicht in die Oberfläche oder stimmt nach dem Entpacken nicht mehr. */
+const DROPPED_RESPONSE_HEADERS = [
+  'x-sonora-session',
+  'set-cookie',
+  'content-security-policy',
+  'strict-transport-security',
+  'connection',
+  'transfer-encoding',
+];
+
+const COLLECTION_KINDS: readonly string[] = [
+  'album',
+  'playlist',
+  'favorites',
+  'track',
+];
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
+function hash(value: string): string {
+  return createHash('sha256').update(value).digest('hex').slice(0, 24);
+}
+
+/** Führt Server, Offline-Bibliothek und Oberfläche zusammen. */
+export class Desktop {
+  readonly link: ServerLink;
+  private library: Library | null = null;
+  private catalog: OfflineCatalog | null = null;
+  private downloads: Downloads | null = null;
+  private local: LocalMusic | null = null;
+  private token: string | null;
+  private readonly listeners = new Set<(event: DesktopEvent) => void>();
+  private stateTimer: NodeJS.Timeout | null = null;
+  private readonly refreshTimer: NodeJS.Timeout;
+  private freeBytes: number | null = null;
+  private delivering = false;
+  private readonly coverDir: string;
+
+  constructor(
+    private readonly directory: string,
+    private readonly settings: SettingsStore,
+    private readonly host: Host,
+  ) {
+    this.coverDir = path.join(directory, 'cover-cache');
+    fs.mkdirSync(this.coverDir, { recursive: true });
+    const { sealedToken } = settings.current;
+    this.token = sealedToken ? host.unseal(sealedToken) : null;
+    this.link = new ServerLink({
+      fetch: host.fetch,
+      getOrigin: () => settings.current.server?.origin ?? null,
+      getToken: () => this.token,
+      isOfflineChosen: () => settings.current.offlineChosen,
+      onReachableChange: () => {
+        this.connectionChanged();
+      },
+    });
+    this.openLibrary();
+    this.refreshTimer = setInterval(() => {
+      void this.downloads?.refresh();
+    }, REFRESH_EVERY_MS);
+    this.refreshTimer.unref();
+    void this.trimCoverCache();
+    if (settings.current.server) {
+      void this.link.probe().then((alive) => {
+        if (alive) this.connectionChanged();
+      });
+    }
+  }
+
+  get state(): DesktopState {
+    const { server, user, quality, closeToTray, autostart } =
+      this.settings.current;
+    return {
+      version: this.host.version,
+      local: this.local?.state ?? null,
+      server: this.local ? null : server,
+      connection: this.local ? 'online' : this.link.connection,
+      userName: this.local ? this.host.userName : (user?.name ?? null),
+      collections: this.local?.views() ?? this.downloads?.views() ?? [],
+      transfer: this.downloads?.transfer ?? {
+        waiting: 0,
+        paused: false,
+        problem: null,
+      },
+      storage: {
+        usedBytes: this.library?.usedBytes ?? 0,
+        freeBytes: this.freeBytes,
+        trackCount: this.library?.tracks.size ?? 0,
+      },
+      unsent: this.library?.outboxSize ?? 0,
+      settings: { quality, closeToTray, autostart },
+    };
+  }
+
+  async close(): Promise<void> {
+    clearInterval(this.refreshTimer);
+    if (this.stateTimer) clearTimeout(this.stateTimer);
+    this.link.dispose();
+    await this.closeLibrary();
+  }
+
+  sendCommand(command: PlayerCommand): void {
+    this.emit({ type: 'player', command });
+  }
+
+  setOfflineChosen(chosen: boolean): void {
+    if (this.settings.current.offlineChosen === chosen) return;
+    this.settings.update({ offlineChosen: chosen });
+    this.connectionChanged();
+    if (!chosen) void this.link.probe();
+  }
+
+  /** Beantwortet jede Anfrage der Oberfläche, die keine Programmdatei ist. */
+  async handle(request: Request): Promise<Response> {
+    const url = new URL(request.url);
+    try {
+      if (url.pathname.startsWith('/__desktop/')) {
+        return await this.handleOwn(
+          request,
+          url.pathname.slice('/__desktop/'.length),
+        );
+      }
+      return await this.handleApi(request, url);
+    } catch (error) {
+      if (error instanceof DesktopError) return errorResponse(error);
+      if (request.signal.aborted) return json({}, 499);
+      console.error('Anfrage fehlgeschlagen:', url.pathname, error);
+      return errorResponse(
+        new DesktopError(
+          'DESKTOP_ERROR',
+          'In der App ist etwas schiefgegangen. Versuch es noch einmal.',
+          500,
+        ),
+      );
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Eigene Schnittstelle für Rahmen und Oberfläche
+  // ---------------------------------------------------------------------------
+
+  private async handleOwn(request: Request, route: string): Promise<Response> {
+    if (request.method === 'GET') {
+      if (route === 'state') {
+        await this.measureDisk();
+        this.scheduleState();
+        return json(this.state);
+      }
+      if (route === 'events') return this.eventStream();
+      if (route === 'offline-tracks') {
+        return json({ ids: [...(this.library?.tracks.keys() ?? [])] });
+      }
+      return json({}, 404);
+    }
+    const body: unknown = await request.json().catch(() => ({}));
+    const data = isRecord(body) ? body : {};
+    switch (route) {
+      case 'connect':
+        await this.connect(String(data.address ?? ''));
+        return json(this.state);
+      case 'disconnect':
+        await this.disconnect();
+        return json(this.state);
+      case 'folders/add':
+        await this.addFolder();
+        return json(this.state);
+      case 'folders/remove':
+        this.removeFolder(String(data.path ?? ''));
+        return json(this.state);
+      case 'folders/rescan':
+        void this.local?.rescan();
+        return json(this.state);
+      case 'discover':
+        return json({ servers: await discoverServers(this.host.fetch) });
+      case 'retry':
+        await this.link.probe();
+        return json(this.state);
+      case 'offline':
+        this.setOfflineChosen(data.chosen === true);
+        return json(this.state);
+      case 'settings':
+        this.updateSettings(data);
+        return json(this.state);
+      case 'player':
+        this.host.onPlayer({
+          title: typeof data.title === 'string' ? data.title : null,
+          artist: typeof data.artist === 'string' ? data.artist : null,
+          playing: data.playing === true,
+        });
+        return json({});
+      case 'theme':
+        this.host.onTheme(data.theme === 'light' ? 'light' : 'dark');
+        return json({});
+      case 'command':
+        if (
+          data.command === 'toggle' ||
+          data.command === 'next' ||
+          data.command === 'previous'
+        ) {
+          this.sendCommand(data.command);
+        }
+        return json({});
+      case 'transfer/pause':
+        this.downloads?.pause();
+        return json(this.state);
+      case 'transfer/resume':
+        this.downloads?.resume();
+        return json(this.state);
+      case 'collections/add':
+        return this.addCollection(data);
+      case 'collections/remove': {
+        const { kind, id } = this.readCollection(data);
+        this.downloads?.remove(kind, id);
+        return json(this.state);
+      }
+      case 'collections/play': {
+        const { kind, id } = this.readCollection(data);
+        const tracks = this.local
+          ? this.local.albumTracks(id)
+          : (
+              this.library?.collections.get(Library.collectionKey(kind, id))
+                ?.trackIds ?? []
+            )
+              .map((trackId) => this.library?.tracks.get(trackId)?.track)
+              .filter((track) => track !== undefined);
+        this.emit({ type: 'play', tracks });
+        return json({});
+      }
+      case 'tracks/remove':
+        this.downloads?.removeTrack(String(data.id ?? ''));
+        return json(this.state);
+      default:
+        return json({}, 404);
+    }
+  }
+
+  private readCollection(data: Record<string, unknown>) {
+    const kind = String(data.kind ?? '');
+    const id = kind === 'favorites' ? FAVORITES_ID : String(data.id ?? '');
+    if (!COLLECTION_KINDS.includes(kind) || id === '') {
+      throw new DesktopError('INVALID', 'Das lässt sich nicht mitnehmen.');
+    }
+    return { kind: kind as CollectionKind, id };
+  }
+
+  private async addCollection(
+    data: Record<string, unknown>,
+  ): Promise<Response> {
+    const { downloads } = this;
+    if (!downloads) {
+      throw new DesktopError('SIGNED_OUT', 'Melde dich zuerst an.', 401);
+    }
+    const { kind, id } = this.readCollection(data);
+    await downloads.add(kind, id);
+    return json({
+      saved: data.wait === true ? await downloads.settled(kind, id) : 0,
+    });
+  }
+
+  private updateSettings(data: Record<string, unknown>): void {
+    const { quality, closeToTray, autostart } = data;
+    this.settings.update({
+      ...(quality === 'original' || quality === 'compact' ? { quality } : {}),
+      ...(typeof closeToTray === 'boolean' ? { closeToTray } : {}),
+      ...(typeof autostart === 'boolean' ? { autostart } : {}),
+    });
+    this.host.applySettings(this.state.settings);
+    this.scheduleState();
+  }
+
+  private async connect(address: string): Promise<void> {
+    const server = await findServer(this.host.fetch, address);
+    const { current } = this.settings;
+    const isSame =
+      current.mode === 'server' && current.server?.origin === server.origin;
+    if (!isSame) await this.forgetSession();
+    this.settings.update({ mode: 'server', server, offlineChosen: false });
+    this.link.reset();
+    this.scheduleState();
+  }
+
+  private async disconnect(): Promise<void> {
+    await this.forgetSession();
+    this.settings.update({
+      mode: 'server',
+      server: null,
+      offlineChosen: false,
+    });
+    this.scheduleState();
+  }
+
+  /** Der erste gewählte Ordner startet Sonora ohne Server. */
+  private async addFolder(): Promise<void> {
+    const picked = await this.host.pickFolder();
+    if (!picked) return;
+    const folders = mergeFolders(this.settings.current.folders, picked);
+    if (this.local) {
+      this.settings.update({ folders });
+      void this.local.rescan();
+      return;
+    }
+    await this.forgetSession();
+    this.settings.update({ mode: 'local', server: null, folders });
+    this.openLibrary();
+    this.scheduleState();
+  }
+
+  private removeFolder(folder: string): void {
+    const folders = this.settings.current.folders.filter(
+      (entry) => entry !== folder,
+    );
+    this.settings.update({ folders });
+    void this.local?.rescan();
+    this.scheduleState();
+  }
+
+  private eventStream(): Response {
+    const encoder = new TextEncoder();
+    let listener: ((event: DesktopEvent) => void) | null = null;
+    const stop = () => {
+      if (listener) this.listeners.delete(listener);
+    };
+    const stream = new ReadableStream<Uint8Array>({
+      start: (controller) => {
+        listener = (event) => {
+          try {
+            controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
+          } catch {
+            stop();
+          }
+        };
+        this.listeners.add(listener);
+        listener({ type: 'state', state: this.state });
+      },
+      cancel: stop,
+    });
+    return new Response(stream, {
+      headers: {
+        'content-type': 'application/x-ndjson',
+        'cache-control': 'no-store',
+      },
+    });
+  }
+
+  private emit(event: DesktopEvent): void {
+    for (const listener of this.listeners) listener(event);
+  }
+
+  /** Bündelt schnelle Folgen, etwa den Fortschritt beim Laden. */
+  private scheduleState(): void {
+    this.stateTimer ??= setTimeout(() => {
+      this.stateTimer = null;
+      const { state } = this;
+      this.host.onState(state);
+      this.emit({ type: 'state', state });
+      if (state.transfer.waiting > 0 && !state.transfer.paused) {
+        this.stateTimer ??= setTimeout(() => {
+          this.stateTimer = null;
+          this.scheduleState();
+        }, 350);
+      }
+    }, 60);
+  }
+
+  private async measureDisk(): Promise<void> {
+    try {
+      const { bavail, bsize } = await fs.promises.statfs(this.directory);
+      this.freeBytes = bavail * bsize;
+    } catch {
+      this.freeBytes = null;
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Konto
+  // ---------------------------------------------------------------------------
+
+  private openLibrary(): void {
+    const { mode, server, user, folders } = this.settings.current;
+    if (mode === 'local') {
+      const library = new Library(path.join(this.directory, 'lokal'));
+      this.library = library;
+      this.local = new LocalMusic({
+        library,
+        userName: this.host.userName,
+        getFolders: () => this.settings.current.folders,
+        shrinkImage: this.host.shrinkImage,
+        onChange: () => {
+          this.scheduleState();
+        },
+      });
+      if (folders.length > 0) void this.local.rescan();
+      return;
+    }
+    if (!server || !user) return;
+    const library = new Library(
+      path.join(
+        this.directory,
+        'accounts',
+        hash(`${server.origin}|${user.id}`),
+      ),
+    );
+    this.library = library;
+    this.catalog = new OfflineCatalog(library);
+    this.downloads = new Downloads({
+      library,
+      link: this.link,
+      getQuality: () => this.settings.current.quality,
+      onChange: () => {
+        this.scheduleState();
+      },
+    });
+    library.trimResponses();
+  }
+
+  private async closeLibrary(): Promise<void> {
+    const { downloads, library, local } = this;
+    this.downloads = null;
+    this.catalog = null;
+    this.library = null;
+    this.local = null;
+    downloads?.close();
+    // Erst das Einlesen beenden, dann die Datenbank schließen.
+    await local?.close();
+    library?.close();
+  }
+
+  private async setUser(user: { id: string; name: string }): Promise<void> {
+    const current = this.settings.current.user;
+    if (current?.id === user.id && this.library) return;
+    await this.closeLibrary();
+    this.settings.update({ user });
+    this.openLibrary();
+    this.connectionChanged();
+  }
+
+  private async forgetSession(): Promise<void> {
+    this.token = null;
+    await this.closeLibrary();
+    this.settings.update({ sealedToken: null, user: null });
+    this.scheduleState();
+  }
+
+  private setToken(token: string): void {
+    if (token === this.token) return;
+    this.token = token;
+    this.settings.update({ sealedToken: this.host.seal(token) });
+  }
+
+  private connectionChanged(): void {
+    this.scheduleState();
+    if (!this.link.isOnline) return;
+    void this.deliver();
+    void this.downloads?.refresh();
+  }
+
+  private async deliver(): Promise<void> {
+    const { library } = this;
+    if (!library || this.delivering) return;
+    this.delivering = true;
+    try {
+      await deliverOutbox(library, this.link, () => this.library === library);
+    } finally {
+      this.delivering = false;
+      this.scheduleState();
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Schnittstelle des Servers
+  // ---------------------------------------------------------------------------
+
+  private async handleApi(request: Request, url: URL): Promise<Response> {
+    const { pathname } = url;
+    // Alte Oberflächen hängen die Sitzung an Adressen; das macht die Leitung.
+    url.searchParams.delete('sessionToken');
+    const isRead = request.method === 'GET' || request.method === 'HEAD';
+
+    if (isRead) {
+      const track = /^\/api\/stream\/([^/]+)$/.exec(pathname);
+      const local = track
+        ? await this.serveLocalTrack(
+            decodeURIComponent(track[1] ?? ''),
+            request.headers.get('range'),
+          )
+        : null;
+      if (local) return local;
+      const cover = /^\/api\/v1\/cover\/([^/]+)$/.exec(pathname);
+      if (cover) {
+        return this.serveCover(decodeURIComponent(cover[1] ?? ''), url);
+      }
+    }
+
+    const body = isRead ? null : await request.arrayBuffer();
+    if (this.local) {
+      return this.local.answer(
+        request.method,
+        url,
+        body ? new TextDecoder().decode(body) : null,
+      );
+    }
+    try {
+      return await this.forward(request, url, body);
+    } catch (error) {
+      if (!(error instanceof OfflineError)) throw error;
+      const answer = isRead
+        ? this.answerOffline(url)
+        : await this.acceptOffline(request, pathname, body);
+      if (answer) return answer;
+      throw error;
+    }
+  }
+
+  private async forward(
+    request: Request,
+    url: URL,
+    body: ArrayBuffer | null,
+  ): Promise<Response> {
+    const headers = new Headers();
+    for (const name of FORWARDED_REQUEST_HEADERS) {
+      const value = request.headers.get(name);
+      if (value) headers.set(name, value);
+    }
+    const query = url.searchParams.toString();
+    const response = await this.link.request(
+      `${url.pathname}${query ? `?${query}` : ''}`,
+      {
+        method: request.method,
+        headers,
+        signal: request.signal,
+        ...(body && body.byteLength > 0 ? { body } : {}),
+      },
+    );
+
+    const token = response.headers.get('x-sonora-session')?.trim();
+    if (token) this.setToken(token);
+    const outgoing = new Headers(response.headers);
+    for (const name of DROPPED_RESPONSE_HEADERS) outgoing.delete(name);
+    if (outgoing.has('content-encoding')) {
+      outgoing.delete('content-encoding');
+      outgoing.delete('content-length');
+    }
+    const type = response.headers.get('content-type') ?? '';
+    const { pathname } = url;
+    const isAuth =
+      pathname.startsWith('/api/auth/') || pathname.startsWith('/api/setup');
+    const isRemembered =
+      (request.method === 'GET' &&
+        REMEMBERED.some((pattern) => pattern.test(pathname))) ||
+      (request.method === 'PUT' && pathname === '/api/v1/player/state');
+
+    if (type.includes('application/json') && (isAuth || isRemembered)) {
+      let content = await response.text();
+      if (response.ok) {
+        if (isAuth) content = await this.readSession(pathname, content);
+        if (isRemembered && content.length < MAX_REMEMBERED_BYTES) {
+          this.library?.rememberResponse(pathname, content);
+        }
+      }
+      outgoing.delete('content-length');
+      return new Response(content, {
+        status: response.status,
+        headers: outgoing,
+      });
+    }
+    return new Response(
+      [101, 204, 205, 304].includes(response.status) ? null : response.body,
+      { status: response.status, headers: outgoing },
+    );
+  }
+
+  /** Merkt, wer angemeldet ist, und behält den Schlüssel im Hauptprozess. */
+  private async readSession(
+    pathname: string,
+    content: string,
+  ): Promise<string> {
+    const data: unknown = JSON.parse(content);
+    if (!isRecord(data)) return content;
+    if (typeof data.sessionToken === 'string') {
+      this.setToken(data.sessionToken);
+      delete data.sessionToken;
+    }
+    const { user } = data;
+    if (
+      isRecord(user) &&
+      typeof user.id === 'string' &&
+      typeof user.username === 'string' &&
+      /^\/api\/(?:setup|auth\/(?:login|session|me|invite\/redeem))$/.test(
+        pathname,
+      )
+    ) {
+      await this.setUser({ id: user.id, name: user.username });
+      // So steht die App auch dann angemeldet da, wenn sie ohne Netz startet.
+      this.library?.rememberResponse(
+        '/api/auth/session',
+        JSON.stringify({
+          authenticated: true,
+          user,
+          setupRequired: false,
+          setupTokenRequired: false,
+        }),
+      );
+    } else if (
+      pathname === '/api/auth/logout' ||
+      (pathname === '/api/auth/session' && data.authenticated === false)
+    ) {
+      await this.forgetSession();
+    }
+    return JSON.stringify(data);
+  }
+
+  private answerOffline(url: URL): Response | null {
+    const { pathname, searchParams } = url;
+    if (this.catalog && pathname.startsWith('/api/v1/')) {
+      const answer = this.catalog.answer(pathname, searchParams);
+      if (answer) return answer;
+    }
+    if (REMEMBERED.some((pattern) => pattern.test(pathname))) {
+      const remembered = this.library?.recallResponse(pathname);
+      if (remembered !== undefined) return json(remembered);
+    }
+    return null;
+  }
+
+  private async acceptOffline(
+    request: Request,
+    pathname: string,
+    body: ArrayBuffer | null,
+  ): Promise<Response | null> {
+    if (pathname === '/api/auth/logout') {
+      await this.forgetSession();
+      return json({ status: 'ok' });
+    }
+    const { user } = this.settings.current;
+    const { library } = this;
+    if (!library || !this.catalog || !user) return null;
+    const accepted = acceptOffline(
+      (entry, slot) => {
+        library.addToOutbox(entry, slot);
+      },
+      this.catalog,
+      user.id,
+      request.method,
+      pathname,
+      body && body.byteLength > 0 ? new TextDecoder().decode(body) : null,
+    );
+    if (accepted) this.scheduleState();
+    return accepted;
+  }
+
+  private async serveLocalTrack(
+    trackId: string,
+    range: string | null,
+  ): Promise<Response | null> {
+    const { library } = this;
+    const stored = library?.tracks.get(trackId);
+    if (!library || !stored) return null;
+    try {
+      return await serveFile(library.audioPath(trackId), stored.mime, range);
+    } catch {
+      // Datei von Hand gelöscht: Dann spielt der Server.
+      return null;
+    }
+  }
+
+  /** Bilder liegen einen Tag lang bereit; offline zählt jedes, das da ist. */
+  private async serveCover(id: string, url: URL): Promise<Response> {
+    if (this.local) {
+      const own = this.library?.findCover(id);
+      return own ? serveFile(own.file, own.mime, null) : json({}, 404);
+    }
+    const { server } = this.settings.current;
+    const key = path.join(
+      this.coverDir,
+      hash(
+        `${server?.origin ?? ''}|${this.settings.current.user?.id ?? ''}|${id}|${url.searchParams.toString()}`,
+      ),
+    );
+    const cacheHeaders = { 'cache-control': 'private, max-age=3600' };
+    const cached = await fs.promises.stat(key).catch(() => null);
+    const serveCached = async () => {
+      const mime = await fs.promises.readFile(`${key}.typ`, 'utf8');
+      return serveFile(key, mime, null, cacheHeaders);
+    };
+    if (cached && Date.now() - cached.mtimeMs < COVER_FRESH_MS) {
+      const hit = await serveCached().catch(() => null);
+      if (hit) return hit;
+    }
+    try {
+      const response = await this.link.request(
+        `${url.pathname}?${url.searchParams.toString()}`,
+      );
+      const mime = response.headers.get('content-type') ?? '';
+      const data = new Uint8Array(await response.arrayBuffer());
+      if (response.ok && mime.startsWith('image/')) {
+        await fs.promises.writeFile(`${key}.typ`, mime);
+        await fs.promises.writeFile(key, data).catch(() => undefined);
+      }
+      return new Response(data, {
+        status: response.status,
+        headers: { 'content-type': mime, ...(response.ok ? cacheHeaders : {}) },
+      });
+    } catch (error) {
+      if (!(error instanceof OfflineError)) throw error;
+      const own = this.library?.findCover(id);
+      if (own) return serveFile(own.file, own.mime, null);
+      const old = cached ? await serveCached().catch(() => null) : null;
+      if (old) return old;
+      throw error;
+    }
+  }
+
+  private async trimCoverCache(): Promise<void> {
+    try {
+      const files = await Promise.all(
+        (await fs.promises.readdir(this.coverDir)).map(async (name) => {
+          const file = path.join(this.coverDir, name);
+          const { size, mtimeMs } = await fs.promises.stat(file);
+          return { file, size, mtimeMs };
+        }),
+      );
+      let sum = files.reduce((total, { size }) => total + size, 0);
+      for (const { file, size } of files.sort(
+        (a, b) => a.mtimeMs - b.mtimeMs,
+      )) {
+        if (sum <= COVER_CACHE_BYTES) return;
+        await fs.promises.rm(file, { force: true });
+        sum -= size;
+      }
+    } catch {
+      // Aufräumen kann warten.
+    }
+  }
+}

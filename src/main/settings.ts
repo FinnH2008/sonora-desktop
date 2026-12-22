@@ -1,0 +1,61 @@
+import fs from 'node:fs';
+import type { DesktopSettings } from '../shared/state.js';
+
+export interface StoredSettings extends DesktopSettings {
+  /** `local`: ohne Server, mit Musikordnern dieses Rechners. */
+  mode: 'server' | 'local';
+  folders: string[];
+  server: { origin: string; name: string } | null;
+  /** Verschlüsselt mit dem Windows-Konto, nie im Klartext. */
+  sealedToken: string | null;
+  user: { id: string; name: string } | null;
+  offlineChosen: boolean;
+  bounds: {
+    x?: number;
+    y?: number;
+    width: number;
+    height: number;
+    maximized: boolean;
+  };
+}
+
+const DEFAULTS: StoredSettings = {
+  mode: 'server',
+  folders: [],
+  server: null,
+  sealedToken: null,
+  user: null,
+  offlineChosen: false,
+  quality: 'original',
+  closeToTray: true,
+  autostart: false,
+  bounds: { width: 1320, height: 860, maximized: false },
+};
+
+/** Einstellungen in einer JSON-Datei, immer ganz oder gar nicht geschrieben. */
+export class SettingsStore {
+  private data: StoredSettings;
+
+  constructor(private readonly file: string) {
+    let stored: Partial<StoredSettings> = {};
+    try {
+      stored = JSON.parse(
+        fs.readFileSync(file, 'utf8'),
+      ) as Partial<StoredSettings>;
+    } catch {
+      // Erster Start oder beschädigte Datei: mit den Vorgaben beginnen.
+    }
+    this.data = { ...DEFAULTS, ...stored };
+  }
+
+  get current(): Readonly<StoredSettings> {
+    return this.data;
+  }
+
+  update(patch: Partial<StoredSettings>): void {
+    this.data = { ...this.data, ...patch };
+    const temporary = `${this.file}.neu`;
+    fs.writeFileSync(temporary, JSON.stringify(this.data, null, 2));
+    fs.renameSync(temporary, this.file);
+  }
+}

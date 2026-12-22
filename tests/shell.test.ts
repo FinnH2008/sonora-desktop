@@ -1,0 +1,73 @@
+import { describe, expect, it } from 'vitest';
+import type { CollectionView } from '../src/shared/state.js';
+import { sleevePose } from '../src/shell/crate-model.js';
+import {
+  collectionHash,
+  describeCollection,
+  formatBytes,
+  overallProgress,
+} from '../src/shell/format.js';
+
+const view = (patch: Partial<CollectionView> = {}): CollectionView => ({
+  kind: 'album',
+  id: 'a/1',
+  title: 'Album',
+  subtitle: 'Wer',
+  coverId: null,
+  albumId: 'a/1',
+  total: 4,
+  done: 4,
+  failed: 0,
+  progress: 1,
+  bytes: 12_400_000,
+  ...patch,
+});
+const online = {
+  connection: 'online' as const,
+  transfer: { waiting: 0, paused: false, problem: null },
+};
+
+describe('Koffer', () => {
+  it('beschreibt den Stand in einem Satz', () => {
+    expect(describeCollection(view(), online)).toBe('4 Titel, 12 MB');
+    expect(describeCollection(view({ done: 1 }), online)).toBe(
+      '1 von 4 Titel, wird geladen',
+    );
+    expect(
+      describeCollection(view({ done: 1 }), { ...online, connection: 'lost' }),
+    ).toContain('weiter geht es mit Verbindung');
+    expect(describeCollection(view({ done: 3, failed: 1 }), online)).toContain(
+      '1 Titel fehlt',
+    );
+  });
+
+  it('zählt nur, was gerade lädt', () => {
+    expect(overallProgress([view()])).toBeNull();
+    expect(
+      overallProgress([view(), view({ done: 1, progress: 0.5 })]),
+    ).toBeCloseTo(0.5);
+  });
+
+  it('findet die Seite in der Oberfläche', () => {
+    expect(collectionHash(view())).toBe('#/albums/a%2F1');
+    expect(collectionHash(view({ kind: 'playlist', id: 'p1' }))).toBe(
+      '#/playlists/p1',
+    );
+  });
+
+  it('schreibt Größen deutsch', () => {
+    expect(formatBytes(1_450_000_000)).toBe('1,5 GB');
+  });
+
+  it('lässt Hüllen ohne Sprung blättern', () => {
+    for (const edge of [0, 1]) {
+      const before = sleevePose(edge - 0.001, 300);
+      const after = sleevePose(edge + 0.001, 300);
+      expect(Math.abs(before.y - after.y)).toBeLessThan(2);
+      expect(Math.abs(before.z - after.z)).toBeLessThan(2);
+      expect(Math.abs(before.rotateX - after.rotateX)).toBeLessThan(2);
+    }
+    expect(sleevePose(5, 300).z).toBeLessThan(sleevePose(2, 300).z);
+    expect(sleevePose(-1, 300).opacity).toBeCloseTo(0);
+  });
+});

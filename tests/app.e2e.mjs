@@ -1,0 +1,213 @@
+/**
+ * Startet die echte App und bedient sie wie ein Mensch.
+ *
+ *   node tests/app.e2e.mjs                          (gebaut mit „pnpm build“)
+ *   node tests/app.e2e.mjs release/win-unpacked/Sonora.exe
+ */
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import http from 'node:http';
+import { createRequire } from 'node:module';
+import os from 'node:os';
+import path from 'node:path';
+import { _electron } from 'playwright-core';
+import { makeSong, writeSong } from './audio-fixture.ts';
+import { FakeSonora } from './fake-sonora.ts';
+
+const root = path.resolve(import.meta.dirname, '..');
+const packaged = process.argv[2] ? path.resolve(process.argv[2]) : null;
+const shots = path.join(root, 'test-results');
+fs.mkdirSync(shots, { recursive: true });
+const work = fs.mkdtempSync(path.join(os.tmpdir(), 'sonora-app-'));
+
+async function launch(name) {
+  const app = await _electron.launch({
+    executablePath: packaged ?? createRequire(import.meta.url)('electron'),
+    args: [
+      ...(process.platform === 'linux' ? ['--no-sandbox'] : []),
+      ...(packaged ? [] : [root]),
+    ],
+    env: { ...process.env, SONORA_DATA_DIR: path.join(work, name) },
+    timeout: 60_000,
+  });
+  const page = await app.firstWindow();
+  page.setDefaultTimeout(20_000);
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  return {
+    app,
+    page,
+    errors,
+    ui: () => page.frameLocator('iframe'),
+    call: (route, body) =>
+      page.evaluate(
+        async ([target, data]) =>
+          (
+            await fetch(
+              `/__desktop/${target}`,
+              data ? { method: 'POST', body: JSON.stringify(data) } : {},
+            )
+          ).json(),
+        [route, body],
+      ),
+    shot: (file) => page.screenshot({ path: path.join(shots, `${file}.png`) }),
+  };
+}
+
+/** Der Titel, der wirklich läuft: Die Zeit muss vergehen. */
+async function playing(run) {
+  const frame = run.page
+    .frames()
+    .find((item) => item.url().includes('ui.html'));
+  await frame.waitForFunction(
+    () =>
+      [...document.querySelectorAll('audio')].some(
+        (audio) => !audio.paused && audio.currentTime > 0.4,
+      ),
+    undefined,
+    { timeout: 20_000 },
+  );
+  return frame.evaluate(() => navigator.mediaSession.metadata?.title);
+}
+
+async function step(name, work_) {
+  const start = Date.now();
+  await work_();
+  console.log(`✓ ${name} (${String(Date.now() - start)} ms)`);
+}
+
+const server = new FakeSonora();
+server.audio = () => new Uint8Array(makeSong({}, { seconds: 30 }));
+const proxy = http.createServer(async (request, response) => {
+  const chunks = [];
+  for await (const chunk of request) chunks.push(chunk);
+  const answer = await server.fetch(`http://fake${request.url}`, {
+    method: request.method,
+    headers: request.headers,
+    ...(chunks.length > 0 ? { body: Buffer.concat(chunks) } : {}),
+  });
+  response.writeHead(answer.status, Object.fromEntries(answer.headers));
+  response.end(Buffer.from(await answer.arrayBuffer()));
+});
+
+let run;
+let failed = false;
+try {
+  const music = path.join(work, 'Müsik');
+  for (const [index, title] of ['Eins', 'Zwei', 'Drei'].entries()) {
+    writeSong(
+      path.join(music, 'Übung', 'Erstes Album', `0${index + 1} ${title}.wav`),
+      {
+        TIT2: title,
+        TPE1: 'Die Übung',
+        TALB: 'Erstes Album',
+        TRCK: String(index + 1),
+      },
+      { seconds: 30, hertz: 220 * (index + 1), picture: index === 0 },
+    );
+  }
+
+  await step('startet mit der Frage nach der Musik', async () => {
+    run = await launch('lokal');
+    await run.page.getByText('Wo steht deine Musik?').waitFor();
+    await run.page.waitForTimeout(1200);
+    await run.shot('1-start');
+  });
+
+  await step('liest einen Musikordner ohne Server ein', async () => {
+    await run.app.evaluate(({ dialog }, folder) => {
+      dialog.showOpenDialog = () =>
+        Promise.resolve({ canceled: false, filePaths: [folder] });
+    }, music);
+    await run.page.getByRole('button', { name: /Ohne Server starten/ }).click();
+    await run.ui().getByText('Erstes Album').first().waitFor();
+    await run.page.getByRole('button', { name: 'Regal' }).click();
+    await run.page.getByRole('slider').waitFor();
+    await run.page.waitForTimeout(1200);
+    await run.shot('2-regal');
+  });
+
+  await step('spielt, springt weiter und hält an', async () => {
+    await run.page.getByRole('button', { name: 'Abspielen' }).click();
+    assert.equal(await playing(run), 'Eins');
+    await run.call('command', { command: 'next' });
+    await run.page.waitForTimeout(1500);
+    assert.equal(await playing(run), 'Zwei');
+    await run.shot('3-spielt');
+    await run.call('command', { command: 'toggle' });
+    await run.page.waitForTimeout(600);
+  });
+
+  await step('findet nach dem Neustart alles wieder', async () => {
+    assert.deepEqual(run.errors, []);
+    await run.app.close();
+    run = await launch('lokal');
+    await run.ui().getByText('Erstes Album').first().waitFor();
+    const state = await run.call('state');
+    assert.equal(state.storage.trackCount, 3);
+    await run.app.close();
+  });
+
+  await new Promise((resolve) => proxy.listen(0, '127.0.0.1', resolve));
+  const address = `127.0.0.1:${proxy.address().port}`;
+
+  await step('verbindet sich mit einem Server und meldet sich an', async () => {
+    run = await launch('server');
+    await run.page.getByLabel('Adresse deines Servers').fill(address);
+    await run.page.getByRole('button', { name: 'Verbinden' }).click();
+    await run.ui().getByLabel('Benutzername').fill('mia');
+    await run.ui().locator('input[type=password]').first().fill('geheim');
+    await run
+      .ui()
+      .getByRole('button', { name: /^anmelden$/i })
+      .click();
+    await run.page.waitForFunction(
+      async () =>
+        (await (await fetch('/__desktop/state')).json()).userName === 'mia',
+    );
+  });
+
+  await step('packt ein Album ein', async () => {
+    const { saved } = await run.call('collections/add', {
+      kind: 'album',
+      id: 'a1',
+      wait: true,
+    });
+    assert.equal(saved, 2);
+  });
+
+  // Nur Windows und macOS verschlüsseln den Schlüssel ohne weitere Dienste.
+  if (process.platform !== 'linux') {
+    await step('bleibt nach dem Neustart angemeldet', async () => {
+      const stored = fs.readFileSync(
+        path.join(work, 'server', 'settings.json'),
+        'utf8',
+      );
+      assert.ok(!stored.includes(server.token), 'Schlüssel steht im Klartext');
+      await run.app.close();
+      run = await launch('server');
+      assert.equal((await run.call('state')).userName, 'mia');
+    });
+  }
+
+  await step('spielt ohne Verbindung aus dem Koffer', async () => {
+    proxy.closeAllConnections();
+    await new Promise((resolve) => proxy.close(resolve));
+    await run.call('retry', {});
+    assert.equal((await run.call('state')).connection, 'lost');
+    await run.page.getByRole('button', { name: /^Koffer/ }).click();
+    await run.page.getByRole('button', { name: 'Abspielen' }).click();
+    assert.equal(await playing(run), 'Titel 1');
+    await run.shot('4-offline');
+    assert.deepEqual(run.errors, []);
+  });
+} catch (error) {
+  failed = true;
+  console.error(error);
+  await run?.shot('fehler').catch(() => undefined);
+} finally {
+  await run?.app.close().catch(() => undefined);
+  if (proxy.listening) proxy.close();
+  fs.rmSync(work, { recursive: true, force: true, maxRetries: 5 });
+}
+process.exit(failed ? 1 : 0);
