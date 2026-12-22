@@ -136,7 +136,7 @@ beforeEach(() => {
 
 afterEach(async () => {
   await desktop.close();
-  fs.rmSync(root, { recursive: true, force: true });
+  fs.rmSync(root, { recursive: true, force: true, maxRetries: 5 });
 });
 
 describe('Sonora ohne Server', () => {

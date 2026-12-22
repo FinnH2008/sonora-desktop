@@ -71,9 +71,9 @@ beforeEach(() => {
   desktop = start();
 });
 
-afterEach(() => {
-  desktop.close();
-  fs.rmSync(directory, { recursive: true, force: true });
+afterEach(async () => {
+  await desktop.close();
+  fs.rmSync(directory, { recursive: true, force: true, maxRetries: 5 });
 });
 
 describe('Anmelden', () => {
@@ -89,7 +89,7 @@ describe('Anmelden', () => {
 
   it('bleibt nach einem Neustart angemeldet', async () => {
     await signIn();
-    desktop.close();
+    await desktop.close();
     desktop = start();
     expect((await read('/api/auth/session')).authenticated).toBe(true);
   });
@@ -108,7 +108,7 @@ describe('Mitnehmen', () => {
   it('spielt ein Album ohne Server, auch nach einem Neustart', async () => {
     expect(await take('album', 'a1')).toBe(2);
     await goOffline();
-    desktop.close();
+    await desktop.close();
     desktop = start();
     await desktop.link.probe();
 
@@ -186,7 +186,7 @@ describe('Mitnehmen', () => {
     });
     expect(state.status).toBe(200);
     await post('/__desktop/transfer/pause', {});
-    desktop.close();
+    await desktop.close();
     desktop = start();
     await vi.waitFor(() => {
       expect(desktop.state.collections[0]?.done).toBe(2);
