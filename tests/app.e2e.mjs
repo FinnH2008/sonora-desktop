@@ -27,6 +27,7 @@ async function launch(name) {
     args: [
       ...(process.platform === 'linux' ? ['--no-sandbox'] : []),
       ...(packaged ? [] : [root]),
+      ...(process.env.EXTRA ? [process.env.EXTRA] : []),
     ],
     env: { ...process.env, SONORA_DATA_DIR: path.join(work, name) },
     timeout: 60_000,
@@ -127,6 +128,24 @@ async function measureLoad() {
     .join('');
 }
 
+async function frames() {
+  const probe = (target) => Promise.race([
+    target.evaluate(() => new Promise((done) => {
+      let n = 0; const stop = performance.now() + 700;
+      const go = () => { n += 1; if (performance.now() < stop) requestAnimationFrame(go); };
+      requestAnimationFrame(go);
+      setTimeout(() => done(document.visibilityState + ' ' + n + (document.hasFocus() ? ' fokus' : '')), 900);
+    })), new Promise((r) => setTimeout(() => r('keine Antwort'), 5000))]).catch((e) => String(e).slice(0, 80));
+  const all = run ? await Promise.all(run.page.frames().map(probe)) : [];
+  const win = await run?.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().map((w) => [w.isVisible(), w.isMinimized(), w.isFocused(), JSON.stringify(w.getBounds())].join(' '))).catch(() => '');
+  let list = '';
+  if (process.platform === 'win32') {
+    const { execFileSync } = await import('node:child_process');
+    list = execFileSync('powershell', ['-NoProfile', '-Command', "(Get-Process | Where-Object MainWindowHandle -ne 0 | ForEach-Object { $_.ProcessName + ':' + $_.MainWindowTitle }) -join '; '"], { encoding: 'utf8' }).trim();
+  }
+  console.log('   Bilder:', all.join(' | '), '| Fenster:', win, '|', list);
+}
+
 async function step(name, work_) {
   const start = Date.now();
   let isDone = false;
@@ -134,6 +153,7 @@ async function step(name, work_) {
     await work_();
     isDone = true;
   } finally {
+    await frames();
     const load = await measureLoad();
     console.log(
       `${isDone ? '✓' : '✗'} ${name} (${String(Date.now() - start)} ms${load})`,
