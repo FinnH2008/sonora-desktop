@@ -34,7 +34,8 @@ async function launch(name) {
     timeout: 60_000,
   });
   const page = await app.firstWindow();
-  page.setDefaultTimeout(20_000);
+  // Testrechner haben keine Grafikkarte und malen langsam.
+  page.setDefaultTimeout(45_000);
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   return {
@@ -74,7 +75,8 @@ async function playing(run) {
         (audio) => !audio.paused && audio.currentTime > 0.4,
       ),
     undefined,
-    { timeout: 20_000 },
+    // Nicht auf gemalte Bilder warten: Der Ton läuft auch ohne sie.
+    { timeout: 45_000, polling: 100 },
   );
   return frame.evaluate(() => navigator.mediaSession.metadata?.title);
 }
@@ -94,7 +96,7 @@ function askSonora(route) {
 }
 
 async function untilReady(check) {
-  for (let tries = 0; tries < 100; tries += 1) {
+  for (let tries = 0; tries < 300; tries += 1) {
     const value = await check();
     if (value) return value;
     await new Promise((resolve) => setTimeout(resolve, 100));
@@ -173,8 +175,6 @@ try {
       { seconds: 30, hertz: 220 * (index + 1), picture: index === 0 },
     );
   }
-
-  writeAiff(path.join(music, 'Übung', 'Selten.aiff'), 2);
 
   await step('startet mit der Frage nach der Musik', async () => {
     run = await launch('lokal');
@@ -279,6 +279,13 @@ try {
       body: JSON.stringify({ nickname: 'Ada' }),
     });
     assert.ok(joined.ok, `Beitreten: ${String(joined.status)}`);
+  });
+
+  await step('bemerkt neue Musik von selbst', async () => {
+    writeAiff(path.join(music, 'Übung', 'Selten.aiff'), 2);
+    await untilReady(
+      async () => (await run.call('state')).storage.trackCount === 4,
+    );
   });
 
   await step('spielt ein Format, das Chromium nicht kennt', async () => {
