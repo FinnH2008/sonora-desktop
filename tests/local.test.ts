@@ -1,28 +1,72 @@
-import type {
-  Album,
-  AudioPresetsListResponse,
-  FolderBrowseResponse,
-  ListeningStatsResponse,
-  Playlist,
-  PlaylistDetailResponse,
-  Track,
-  TrackLyricsResponse,
-} from '@sonora/core';
+import type { Playlist, PlaylistDetailResponse, Track } from '@sonora/core';
+import { execFileSync } from 'node:child_process';
+import Fastify from 'fastify';
 import fs from 'node:fs';
+import type { AddressInfo } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { isInside } from '../src/engine/folders.js';
+import { type Engine, startEngine } from '../src/engine/engine.js';
+import { HomeNetwork, isOpenAtHome } from '../src/engine/home-network.js';
 import { Desktop } from '../src/main/desktop.js';
-import { mergeFolders } from '../src/main/local-music.js';
-import { parseLrc, readFileName } from '../src/main/local-tags.js';
+import { type LaunchEngine, LocalEngine } from '../src/main/local-engine.js';
 import { SettingsStore } from '../src/main/settings.js';
-import type { DesktopState } from '../src/shared/state.js';
-import { PIXEL, writeSong } from './audio-fixture.js';
+import { writeSong } from './audio-fixture.js';
 
+const project = path.resolve(import.meta.dirname, '..');
 let root: string;
 let music: string;
 let picked: string | null;
 let desktop: Desktop;
+let crash: () => Promise<void>;
+let calls: string[];
+
+/** Der echte Kern, nur ohne eigenen Prozess. */
+const launchEngine: LaunchEngine = (options, onMessage, onExit) => {
+  const engine: Promise<Engine> = startEngine(
+    {
+      ...options,
+      guestPage: path.join(project, 'vendor/sonora/web/public'),
+      migrations: path.join(project, 'vendor/sonora/db/migrations'),
+    },
+    (status) => {
+      onMessage({ type: 'status', status });
+    },
+  );
+  engine.then(
+    ({ origin, token }) => {
+      onMessage({ type: 'ready', origin, token });
+    },
+    () => {
+      onExit();
+    },
+  );
+  const stop = async () => {
+    await (await engine).close();
+    onExit();
+  };
+  crash = stop;
+  return {
+    kill: () => undefined,
+    post: (message) => {
+      if (message.type === 'close') void stop();
+      if (message.type !== 'call') return;
+      const { id, name, argument = '' } = message;
+      calls.push(name);
+      void engine
+        .then((running): Promise<unknown> => running.calls[name](argument))
+        .then(
+          (value) => {
+            onMessage({ type: 'answer', id, value });
+          },
+          (error: unknown) => {
+            onMessage({ type: 'problem', id, message: String(error) });
+          },
+        );
+    },
+  };
+};
 
 function start(): Desktop {
   const data = path.join(root, 'app');
@@ -33,11 +77,11 @@ function start(): Desktop {
     {
       version: '1.0.0',
       userName: 'Mia',
-      fetch: () => Promise.reject(new Error('Ohne Server fragt niemand.')),
+      fetch,
       seal: () => null,
       unseal: () => null,
       pickFolder: () => Promise.resolve(picked),
-      shrinkImage: () => null,
+      launchEngine,
       applySettings: () => undefined,
       onPlayer: () => undefined,
       onTheme: () => undefined,
@@ -46,408 +90,306 @@ function start(): Desktop {
   );
 }
 
-async function ask<T>(route: string, method = 'GET', body?: unknown) {
-  const response = await desktop.handle(
-    new Request(`http://app${route}`, {
-      method,
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    }),
-  );
-  return { status: response.status, data: (await response.json()) as T };
+function ask(route: string, init: RequestInit = {}): Promise<Response> {
+  return desktop.handle(new Request(`http://app${route}`, init));
 }
 
 async function read<T>(route: string): Promise<T> {
-  const { status, data } = await ask<T>(route);
-  expect(status, route).toBe(200);
-  return data;
+  const response = await ask(route);
+  expect(response.status, route).toBe(200);
+  return (await response.json()) as T;
 }
 
-async function settle(): Promise<DesktopState> {
-  return vi.waitFor(async () => {
-    const state = await read<DesktopState>('/__desktop/state');
-    expect(state.local?.scan.running).toBe(false);
-    expect(state.local?.scan.lastAt).not.toBeNull();
-    return state;
-  }, 8000);
+async function send<T>(route: string, body: unknown, method = 'POST') {
+  const response = await ask(route, {
+    method,
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  expect(response.ok, `${route} ${String(response.status)}`).toBe(true);
+  return (await response.json()) as T;
 }
 
-async function rescan(): Promise<DesktopState> {
-  await ask('/__desktop/folders/rescan', 'POST', {});
-  return settle();
+async function tracks(): Promise<Track[]> {
+  return (await read<{ items: Track[] }>('/api/v1/tracks?limit=100')).items;
 }
 
-const titles = async (query = '') =>
-  (await read<{ items: Track[] }>(`/api/v1/tracks${query}`)).items.map(
-    (track) => track.title,
+async function untilTracks(count: number): Promise<Track[]> {
+  await vi.waitFor(
+    () => {
+      const { storage, local } = desktop.state;
+      expect(storage.trackCount).toBe(count);
+      expect(local?.scan.running).toBe(false);
+    },
+    { timeout: 15_000, interval: 50 },
   );
-const albums = async () =>
-  (await read<{ items: Album[] }>('/api/v1/albums')).items;
+  return tracks();
+}
+
+function song(file: string, title: string, album = 'Erstes Album'): void {
+  writeSong(path.join(music, file), {
+    TIT2: title,
+    TPE1: 'Die Übung',
+    TALB: album,
+  });
+}
 
 beforeEach(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'sonora-lokal-'));
-  music = path.join(root, 'Musik');
+  music = path.join(root, 'Müsik');
+  song('Übung/01 Eins.wav', 'Eins');
+  song('Übung/02 Zwei.wav', 'Zwei');
   picked = music;
-  const nacht = (nr: number, title: string, more = {}) => {
-    writeSong(
-      path.join(
-        music,
-        'Lina/Nachtfahrt',
-        `CD ${nr > 2 ? '2' : '1'}`,
-        `0${String(nr)}.wav`,
-      ),
-      {
-        TIT2: title,
-        TPE1: 'Lina Marek',
-        TPE2: 'Lina Marek',
-        TALB: 'Nachtfahrt',
-        TRCK: String(nr),
-        TPOS: nr > 2 ? '2' : '1',
-        TYER: '2021',
-        TCON: 'Elektro',
-        ...more,
-      },
-      { seconds: 40, picture: nr === 1 },
-    );
-  };
-  nacht(1, 'Abfahrt');
-  nacht(2, 'Tunnel');
-  nacht(3, 'Ankunft', { TPE1: 'Ostwind' });
-  writeSong(path.join(music, 'Sampler/a.wav'), {
-    TIT2: 'Eins',
-    TPE1: 'A',
-    TALB: 'Mischung',
-    TCON: 'Elektro',
-  });
-  writeSong(path.join(music, 'Sampler/b.wav'), {
-    TIT2: 'Zwei',
-    TPE1: 'B',
-    TALB: 'Mischung',
-  });
-  fs.writeFileSync(path.join(music, 'Sampler/cover.png'), PIXEL);
-  writeSong(path.join(music, '07 - Mira Tal - Lose Datei.wav'), {});
-  fs.writeFileSync(path.join(music, 'alt.wma'), 'x');
-  fs.writeFileSync(path.join(music, 'kaputt.mp3'), '');
-  fs.writeFileSync(
-    path.join(music, 'Lina/Nachtfahrt/CD 1/02.lrc'),
-    '[ti:Tunnel]\n[00:12.50]Licht aus\n[00:01.00]Hinein',
-  );
+  calls = [];
   desktop = start();
 });
 
 afterEach(async () => {
   await desktop.close();
-  fs.rmSync(root, { recursive: true, force: true, maxRetries: 5 });
+  fs.rmSync(root, { recursive: true, force: true });
 });
 
-describe('Sonora ohne Server', () => {
-  it('startet mit einem Musikordner und kennt danach die ganze Musik', async () => {
-    await ask('/__desktop/folders/add', 'POST', {});
-    const state = await settle();
-    expect(state.server).toBeNull();
-    expect(state.connection).toBe('online');
-    expect(state.local?.folders).toEqual([
-      { path: music, name: 'Musik', missing: false, trackCount: 6 },
+describe('ohne Server', () => {
+  it('liest einen Ordner ein und spielt daraus', async () => {
+    await send('/__desktop/folders/add', {});
+    const [first] = await untilTracks(2);
+    expect(desktop.state.local?.folders).toEqual([
+      {
+        path: fs.realpathSync(music),
+        name: 'Müsik',
+        missing: false,
+        trackCount: 2,
+      },
     ]);
-    expect(state.local?.scan.skipped).toBe(2);
-
-    const session = await read<{
-      authenticated: boolean;
-      user: { username: string; roleName: string };
-    }>('/api/auth/session');
-    expect(session).toMatchObject({
-      authenticated: true,
-      user: { username: 'Mia', roleName: 'user' },
+    expect(desktop.state.collections[0]).toMatchObject({
+      title: 'Erstes Album',
+      subtitle: 'Die Übung',
+      total: 2,
     });
 
-    const [mix, night] = await albums();
-    expect(night).toMatchObject({
-      title: 'Nachtfahrt',
-      releaseYear: 2021,
-      isCompilation: false,
+    const part = await ask(`/api/stream/${first?.id ?? ''}?format=raw`, {
+      headers: { range: 'bytes=0-3' },
     });
-    expect(mix).toMatchObject({
-      title: 'Mischung',
-      isCompilation: true,
-      albumArtistId: null,
-    });
-    expect(await titles(`?albumId=${String(night?.id)}`)).toEqual([
-      'Abfahrt',
-      'Tunnel',
-      'Ankunft',
-    ]);
-    expect(await titles('?q=lose')).toEqual(['Lose Datei']);
+    expect(part.status).toBe(206);
+    expect(await part.text()).toBe('RIFF');
 
-    // Eingebettetes Bild und Bilddatei im Ordner
-    for (const album of [mix, night]) {
-      const cover = await desktop.handle(
-        new Request(`http://app/api/v1/cover/${String(album?.id)}?size=512`),
-      );
-      expect(cover.status).toBe(200);
-      expect(Buffer.from(await cover.arrayBuffer())).toEqual(PIXEL);
-    }
+    const session = await read<Record<string, unknown>>('/api/auth/session');
+    expect(session).toMatchObject({ user: { username: 'Mia' } });
+    expect(session.sessionToken).toBeUndefined();
   });
 
-  it('spielt und spult die Originaldatei', async () => {
-    await ask('/__desktop/folders/add', 'POST', {});
-    await settle();
-    const { items } = await read<{ items: Track[] }>(
-      '/api/v1/tracks?q=Abfahrt',
-    );
-    const response = await desktop.handle(
-      new Request(`http://app/api/stream/${String(items[0]?.id)}`, {
-        headers: { range: 'bytes=0-3' },
-      }),
-    );
-    expect(response.status).toBe(206);
-    expect(await response.text()).toBe('RIFF');
-    const { lyrics } = await read<TrackLyricsResponse>(
-      `/api/v1/tracks/${String((await read<{ items: Track[] }>('/api/v1/tracks?q=Tunnel')).items[0]?.id)}/lyrics`,
-    );
-    expect(lyrics).toMatchObject({
-      isSynced: true,
-      source: 'sidecar',
-      lines: [
-        { timeMs: 1000, text: 'Hinein' },
-        { timeMs: 12500, text: 'Licht aus' },
-      ],
-    });
-  });
+  it('kann fast alles, was ein Server kann', async () => {
+    await send('/__desktop/folders/add', {});
+    const [first] = await untilTracks(2);
+    const trackId = first?.id ?? '';
 
-  it('merkt sich beim nächsten Start alles und liest nur Neues', async () => {
-    await ask('/__desktop/folders/add', 'POST', {});
-    await settle();
-    await desktop.close();
-    writeSong(path.join(music, 'Lina/Neu/01.wav'), {
-      TIT2: 'Frisch',
-      TPE1: 'Lina Marek',
-      TALB: 'Neu',
-    });
-    fs.rmSync(path.join(music, 'Sampler'), { recursive: true });
-    desktop = start();
-    expect((await titles()).length).toBe(6);
-    const state = await settle();
-    expect(state.local?.scan.total).toBe(2); // die neue und die kaputte Datei
-    expect(await titles()).toEqual([
-      'Abfahrt',
-      'Ankunft',
-      'Frisch',
-      'Lose Datei',
-      'Tunnel',
-    ]);
-    expect((await albums()).map((album) => album.title)).toEqual([
-      'Nachtfahrt',
-      'Neu',
-    ]);
-  });
-
-  it('behält die Titel, wenn das Laufwerk gerade fehlt, und löscht nie Dateien', async () => {
-    await ask('/__desktop/folders/add', 'POST', {});
-    await settle();
-    fs.renameSync(music, `${music}-weg`);
-    const gone = await rescan();
-    expect(gone.local?.folders[0]?.missing).toBe(true);
-    expect((await titles()).length).toBe(6);
-    fs.renameSync(`${music}-weg`, music);
-
-    await ask('/__desktop/folders/remove', 'POST', { path: music });
-    await rescan();
-    expect(await titles()).toEqual([]);
-    expect(fs.existsSync(path.join(music, 'Sampler/a.wav'))).toBe(true);
-    expect(fs.existsSync(path.join(music, 'Lina/Nachtfahrt/CD 1/01.wav'))).toBe(
-      true,
-    );
-  });
-
-  it('bemerkt neue Musik von selbst', async () => {
-    await ask('/__desktop/folders/add', 'POST', {});
-    await settle();
-    writeSong(path.join(music, 'Lina/Spaet/01.wav'), {
-      TIT2: 'Von selbst',
-      TALB: 'Spät',
-    });
-    await vi.waitFor(async () => {
-      expect(await titles('?q=selbst')).toEqual(['Von selbst']);
-    }, 9000);
-  }, 12_000);
-
-  it('führt Playlists, Favoriten, Verlauf, Rückblick und Filter selbst', async () => {
-    await ask('/__desktop/folders/add', 'POST', {});
-    await settle();
-    const { items } = await read<{ items: Track[] }>('/api/v1/tracks');
-    const [first, second] = items;
-    const { data } = await ask<{ playlist: Playlist }>(
+    const { playlist } = await send<{ playlist: Playlist }>(
       '/api/v1/playlists',
-      'POST',
-      { name: 'Unterwegs' },
+      { name: 'Morgens' },
     );
-    const base = `/api/v1/playlists/${data.playlist.id}`;
-    for (const track of [first, second])
-      await ask(`${base}/tracks`, 'POST', { trackId: track?.id });
-    const before = await read<PlaylistDetailResponse>(base);
-    await ask(`${base}/tracks/order`, 'PUT', {
-      entryIds: before.entries.map(({ entry }) => entry.id).reverse(),
-    });
-    await ask(base, 'PATCH', { name: 'Heimweg' });
-    const after = await read<PlaylistDetailResponse>(base);
-    expect(after.playlist.name).toBe('Heimweg');
-    expect(after.entries.map(({ track }) => track.id)).toEqual([
-      second?.id,
-      first?.id,
-    ]);
-    await ask(`${base}/tracks/${String(after.entries[0]?.entry.id)}`, 'DELETE');
-    expect((await read<PlaylistDetailResponse>(base)).entries.length).toBe(1);
-
-    await ask('/api/v1/favorites', 'POST', {
-      entityType: 'track',
-      entityId: first?.id,
-    });
-    expect(await titles('?favoritesOnly=true')).toEqual([first?.title]);
-
-    for (let round = 0; round < 2; round += 1) {
-      await ask('/api/v1/history', 'POST', {
-        trackId: first?.id,
-        completed: true,
-        positionMs: 0,
-      });
-    }
-    await ask('/api/v1/history/progress', 'POST', {
-      trackId: first?.id,
-      positionMs: 20_000,
-    });
+    await send(`/api/v1/playlists/${playlist.id}/tracks`, { trackId });
     expect(
-      (await read<{ items: unknown[] }>('/api/v1/history')).items.length,
-    ).toBe(2);
-    expect(
-      (await read<{ items: unknown[] }>('/api/v1/history/continue')).items
-        .length,
-    ).toBe(1);
-    const stats = await read<ListeningStatsResponse>('/api/v1/stats?range=7d');
-    expect(stats.overview).toMatchObject({
-      totalPlays: 2,
-      uniqueTracks: 1,
-      totalListenMs: 80_000,
-    });
-    expect(stats.yearInReview.topGenre).toBe('Elektro');
-    const hubs = await read<{ mostPlayedTracks: Track[] }>(
-      '/api/v1/discover/hubs',
-    );
-    expect(hubs.mostPlayedTracks.map((track) => track.id)).toEqual([first?.id]);
-
-    const { builtInPresets } = await read<AudioPresetsListResponse>(
-      '/api/v1/audio-presets',
-    );
-    const made = await ask<{ preset: { id: string } }>(
-      '/api/v1/audio-presets',
-      'POST',
-      { name: 'Meiner', definition: builtInPresets[1] },
-    );
-    expect(made.status).toBe(201);
-    expect(
-      (await read<AudioPresetsListResponse>('/api/v1/audio-presets'))
-        .customPresets,
+      (await read<PlaylistDetailResponse>(`/api/v1/playlists/${playlist.id}`))
+        .entries,
     ).toHaveLength(1);
+    const m3u = await ask(`/api/v1/playlists/${playlist.id}/export.m3u8`);
+    expect(await m3u.text()).toContain('#EXTM3U');
 
-    // Hier führt niemand eine Liste für den Server.
-    expect((await read<DesktopState>('/__desktop/state')).unsent).toBe(0);
+    for (const route of [
+      '/api/v1/galaxy',
+      '/api/v1/collections',
+      '/api/v1/alarms',
+      '/api/v1/jams',
+      '/api/v1/discover/hubs',
+      '/api/v1/stats',
+      '/api/v1/admin/settings',
+      '/api/v1/admin/dlna/status',
+      '/api/v1/scrobbling/status',
+      '/api/v1/radio-stations',
+      '/api/v1/ai-playlists/status',
+      '/api/v1/admin/analysis/status',
+    ]) {
+      await read(route);
+    }
   });
 
-  it('blättert durch Ordner und findet Verwandtes', async () => {
-    await ask('/__desktop/folders/add', 'POST', {});
-    await settle();
-    const top = await read<FolderBrowseResponse>('/api/v1/folders');
-    expect(
-      top.directories.map(({ name, trackCount, subdirectoryCount }) => [
-        name,
-        trackCount,
-        subdirectoryCount,
-      ]),
-    ).toEqual([
-      ['Lina', 3, 1],
-      ['Sampler', 2, 0],
-    ]);
-    expect(top.tracks.map((track) => track.title)).toEqual(['Lose Datei']);
-    const deep = await read<FolderBrowseResponse>(
-      '/api/v1/folders?path=Lina/Nachtfahrt/CD%202',
+  it('merkt sich alles über einen Neustart', async () => {
+    await send('/__desktop/folders/add', {});
+    const [first] = await untilTracks(2);
+    await send('/api/v1/playlists', { name: 'Bleibt' });
+    await desktop.close();
+    desktop = start();
+    const again = await untilTracks(2);
+    expect(again.map(({ id }) => id)).toContain(first?.id);
+    const { playlists } = await read<{ playlists: Playlist[] }>(
+      '/api/v1/playlists',
     );
-    expect(deep).toMatchObject({
-      parentPath: 'Lina/Nachtfahrt',
-      tracks: [{ title: 'Ankunft' }],
-    });
-
-    const { items } = await read<{ items: Track[] }>(
-      '/api/v1/tracks?q=Abfahrt',
-    );
-    const radio = await read<{ items: { track: Track }[] }>(
-      `/api/v1/tracks/${String(items[0]?.id)}/radio`,
-    );
-    expect(radio.items.map(({ track }) => track.title).sort()).toEqual([
-      'Ankunft',
-      'Eins',
-      'Tunnel',
-    ]);
+    expect(playlists.map(({ name }) => name)).toContain('Bleibt');
   });
 
-  it('lässt sich abbrechen und wieder verlassen', async () => {
-    picked = null;
-    await ask('/__desktop/folders/add', 'POST', {});
-    expect((await read<DesktopState>('/__desktop/state')).local).toBeNull();
+  it('nimmt neue Dateien von selbst auf', async () => {
+    await send('/__desktop/folders/add', {});
+    await untilTracks(2);
+    song('Übung/03 Drei.wav', 'Drei');
+    await send('/__desktop/folders/rescan', {});
+    expect((await untilTracks(3)).map(({ title }) => title)).toContain('Drei');
+  });
+
+  it('behält Titel, wenn der übergeordnete Ordner dazukommt', async () => {
+    picked = path.join(music, 'Übung');
+    await send('/__desktop/folders/add', {});
+    const before = await untilTracks(2);
+    song('Neu/01 Vier.wav', 'Vier', 'Zweites Album');
     picked = music;
-    await ask('/__desktop/folders/add', 'POST', {});
-    // Mitten im Einlesen: Die Datenbank darf erst danach zugehen.
-    await ask('/__desktop/disconnect', 'POST', {});
-    const state = await read<DesktopState>('/__desktop/state');
-    expect(state).toMatchObject({ local: null, server: null });
+    await send('/__desktop/folders/add', {});
+    const after = await untilTracks(3);
+    expect(desktop.state.local?.folders).toHaveLength(1);
+    for (const { id } of before) {
+      expect(after.map((track) => track.id)).toContain(id);
+    }
+    // Ein Ordner, der schon drinsteckt, ändert nichts.
+    picked = path.join(music, 'Neu');
+    await send('/__desktop/folders/add', {});
+    expect(desktop.state.local?.folders).toHaveLength(1);
   });
 
-  it('sagt klar, was einen Server braucht', async () => {
-    await ask('/__desktop/folders/add', 'POST', {});
-    await settle();
-    const answer = await ask<{ error: { code: string } }>(
-      '/api/v1/jams/create',
-      'POST',
-      {},
-    );
-    expect(answer).toMatchObject({
-      status: 404,
-      data: { error: { code: 'NEEDS_SERVER' } },
-    });
+  it('vergisst einen entfernten Ordner auch nach dem Neustart', async () => {
+    await send('/__desktop/folders/add', {});
+    await untilTracks(2);
+    await send('/__desktop/folders/remove', { path: fs.realpathSync(music) });
+    expect(desktop.state.storage.trackCount).toBe(0);
+    expect(fs.existsSync(path.join(music, 'Übung/01 Eins.wav'))).toBe(true);
+    await desktop.close();
+    desktop = start();
+    await untilTracks(0);
+    expect(desktop.state.local?.folders).toEqual([]);
+  });
+
+  it('wandelt Formate um, die das Fenster nicht spielt', async () => {
+    execFileSync('ffmpeg', [
+      '-v',
+      'error',
+      '-i',
+      path.join(music, 'Übung/01 Eins.wav'),
+      '-c:a',
+      'alac',
+      '-metadata',
+      'title=Apfel',
+      path.join(music, 'Apfel.m4a'),
+    ]);
+    await send('/__desktop/folders/add', {});
+    const apple = (await untilTracks(3)).find(({ title }) => title === 'Apfel');
+    expect(apple?.container).toBe('ALAC');
+    const response = await ask(`/api/stream/${apple?.id ?? ''}?format=raw`);
+    expect(response.headers.get('content-type')).toBe('audio/mpeg');
+    expect((await response.arrayBuffer()).byteLength).toBeGreaterThan(500);
+  });
+
+  it('fängt sich, wenn der Kern abstürzt', async () => {
+    await send('/__desktop/folders/add', {});
+    await untilTracks(2);
+    await crash();
+    await vi.waitFor(async () => {
+      expect(await tracks()).toHaveLength(2);
+    }, 10_000);
   });
 });
 
-describe('Angaben aus Dateien', () => {
-  it('liest Dateinamen', () => {
-    expect(readFileName('/m/03 - Wer - Was.mp3')).toEqual({
-      trackNumber: 3,
-      artist: 'Wer',
-      title: 'Was',
-    });
-    expect(readFileName('/m/99 Luftballons.mp3')).toEqual({
-      trackNumber: 99,
-      artist: null,
-      title: 'Luftballons',
-    });
-    expect(readFileName('/m/Nur Titel.mp3')).toEqual({
-      trackNumber: null,
-      artist: null,
-      title: 'Nur Titel',
-    });
+describe('Kern', () => {
+  it('versucht es bei Fehlstarts neu und gibt dann ehrlich auf', async () => {
+    vi.useFakeTimers();
+    let starts = 0;
+    let isFixed = false;
+    const engine = new LocalEngine(
+      (_options, onMessage, onExit) => {
+        starts += 1;
+        queueMicrotask(() => {
+          if (isFixed)
+            onMessage({ type: 'ready', origin: 'http://x', token: 't' });
+          else onExit();
+        });
+        return {
+          post: () => {
+            onExit();
+          },
+          kill: () => undefined,
+        };
+      },
+      () => Promise.resolve(new Response('da')),
+      {
+        directory: root,
+        userName: 'Mia',
+        folders: [],
+        onChange: () => undefined,
+        onReady: () => undefined,
+      },
+    );
+    const early = engine.request('/', {});
+    early.catch(() => undefined);
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(starts).toBe(6);
+    expect(engine.status.local.broken).toBe(true);
+    await expect(early).rejects.toThrow('nicht öffnen');
+
+    isFixed = true;
+    engine.retry();
+    expect(await (await engine.request('/', {})).text()).toBe('da');
+    expect(engine.status.local.broken).toBe(false);
+    vi.useRealTimers();
+    await engine.close();
+  });
+});
+
+describe('Heimnetz', () => {
+  it('zeigt von außen nur Party und Lautsprecher-Musik', () => {
+    for (const url of ['/?party=ABC', '/api/v1/party/ABC/state', '/dlna/x']) {
+      expect(isOpenAtHome(url), url).toBe(true);
+    }
+    for (const url of [
+      '/',
+      '/api/v1/tracks',
+      '/api/auth/session',
+      '/rest/ping',
+      '/dlna/../api/v1/tracks',
+    ]) {
+      expect(isOpenAtHome(url), url).toBe(false);
+    }
   });
 
-  it('liest Liedtext mit Versatz und mehreren Marken', () => {
-    expect(parseLrc('[offset:500]\n[00:02.0][00:05.123]Wieder').lines).toEqual([
-      { timeMs: 1500, text: 'Wieder' },
-      { timeMs: 4623, text: 'Wieder' },
-    ]);
-    expect(parseLrc('Erste\n\nZweite')).toMatchObject({
-      isSynced: false,
-      lines: [{ text: 'Erste' }, { text: 'Zweite' }],
-    });
+  it('reicht nur das Erlaubte an den Kern weiter', async () => {
+    const app = Fastify();
+    app.get('/*', () => 'da');
+    await app.listen({ host: '127.0.0.1', port: 0 });
+    const { port } = app.server.address() as AddressInfo;
+    // Eine zweite Adresse dieses Rechners steht für das WLAN.
+    const home = new HomeNetwork(app, () => ['127.0.0.2']);
+    const knock = async (route: string) =>
+      (await fetch(`http://127.0.0.2:${String(port)}${route}`)).status;
+    await expect(knock('/?party=ABC')).rejects.toThrow();
+    await home.open();
+    expect(await knock('/?party=ABC')).toBe(200);
+    expect(await knock('/api/v1/tracks')).toBe(403);
+    home.close();
+    await expect(knock('/?party=ABC')).rejects.toThrow();
+    await app.close();
   });
 
-  it('führt überlappende Ordner zusammen', () => {
-    const at = (...parts: string[]) => path.resolve('/', ...parts);
-    expect(mergeFolders([at('m')], at('m', 'a'))).toEqual([at('m')]);
-    expect(mergeFolders([at('m', 'a')], at('m'))).toEqual([at('m')]);
-    expect(mergeFolders([at('m')], at('mm'))).toEqual([at('m'), at('mm')]);
+  it('geht erst auf, wenn es jemand braucht', async () => {
+    await send('/__desktop/folders/add', {});
+    await untilTracks(2);
+    await read('/api/v1/jams');
+    expect(calls).not.toContain('openHome');
+    await send('/api/v1/jams', { name: 'Party' });
+    expect(calls).toContain('openHome');
+  });
+});
+
+describe('Ordner', () => {
+  it('erkennt, was ineinander steckt', () => {
+    expect(isInside('/a/b', '/a/b')).toBe(true);
+    expect(isInside('/a/b', '/a/b/c')).toBe(true);
+    expect(isInside('/a/b', '/a/bc')).toBe(false);
+    expect(isInside('/a/b', '/a')).toBe(false);
+    expect(isInside('/a', '/a/..x')).toBe(true);
   });
 });

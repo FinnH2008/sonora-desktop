@@ -104,14 +104,14 @@ export function resolveMoreDestinations(isAdmin: boolean): Destination[] {
     list.push({
       id: 'admin',
       label: 'Verwaltung',
-      hint: 'Mediatheken, Nutzer, System',
+      hint: isStandalone()
+        ? 'Musik, Geräte, System'
+        : 'Mediatheken, Nutzer, System',
       icon: <SettingsIcon size={22} />,
       tint: '#b9b9c0',
     });
   }
-  return isStandalone()
-    ? list.filter(({ id }) => id === 'history' || id === 'account')
-    : list;
+  return list;
 }
 
 function Row({

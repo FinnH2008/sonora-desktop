@@ -12,7 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { _electron } from 'playwright-core';
 import { runnerImport } from 'vite';
-import { makeSong, writeSong } from './audio-fixture.ts';
+import { makeSong, writeAiff, writeSong } from './audio-fixture.ts';
 import { FakeSonora } from './fake-sonora.ts';
 
 const root = path.resolve(import.meta.dirname, '..');
@@ -77,6 +77,39 @@ async function playing(run) {
   return frame.evaluate(() => navigator.mediaSession.metadata?.title);
 }
 
+/** Eine Seite der Oberfläche. */
+async function open(name) {
+  const frame = run.page.frames().find((item) => item.url().includes('ui.'));
+  await frame.evaluate((view) => {
+    window.location.hash = `#/${view}`;
+  }, name);
+}
+
+/** Fragt den Kern so, wie es die Oberfläche tut. */
+function askSonora(route) {
+  const frame = run.page.frames().find((item) => item.url().includes('ui.'));
+  return frame.evaluate(async (target) => (await fetch(target)).json(), route);
+}
+
+async function untilReady(check) {
+  for (let tries = 0; tries < 100; tries += 1) {
+    const value = await check();
+    if (value) return value;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  throw new Error('Es passiert nichts.');
+}
+
+/** Der Kern nimmt die erste freie Nummer ab 47600. */
+async function engineOrigin() {
+  for (let port = 47_600; port < 47_620; port += 1) {
+    const origin = `http://127.0.0.1:${String(port)}`;
+    const answer = await fetch(`${origin}/healthz`).catch(() => null);
+    if (answer?.ok) return origin;
+  }
+  throw new Error('Der Kern antwortet nicht.');
+}
+
 async function step(name, work_) {
   const start = Date.now();
   await work_();
@@ -113,6 +146,8 @@ try {
       { seconds: 30, hertz: 220 * (index + 1), picture: index === 0 },
     );
   }
+
+  writeAiff(path.join(music, 'Übung', 'Selten.aiff'), 2);
 
   await step('startet mit der Frage nach der Musik', async () => {
     run = await launch('lokal');
@@ -180,13 +215,65 @@ try {
     }
   });
 
+  await step('zeigt ohne Server auch Galaxie, Radio und Wecker', async () => {
+    await run.page.getByRole('button', { name: 'Fertig' }).click();
+    await open('galaxy');
+    await run.ui().getByText('Ruhig').first().waitFor();
+    await run.page.waitForTimeout(1500);
+    await run.shot('5-galaxie');
+    await open('radio');
+    await run.ui().getByRole('heading', { name: 'Radio' }).first().waitFor();
+    await open('alarm');
+    await run.ui().getByText('Sonora laufen').waitFor();
+    await run.shot('6-wecker');
+    await open('admin');
+    await run.ui().getByText('Alles eingelesen').waitFor();
+    await run.shot('7-verwaltung');
+  });
+
+  await step('feiert eine Party ohne Server', async () => {
+    await open('jam');
+    await run.ui().getByRole('button', { name: 'Party starten' }).click();
+    const { items } = await untilReady(async () => {
+      const answer = await askSonora('/api/v1/jams');
+      return answer.items.length > 0 ? answer : null;
+    });
+    await run.page.waitForTimeout(1500);
+    await run.shot('8-party');
+    // Ein Gast tritt über denselben Weg bei wie ein Handy im WLAN.
+    const { session } = await askSonora(`/api/v1/jams/${items[0].id}`);
+    const { inviteCode } = session;
+    const origin = await engineOrigin();
+    const page = await fetch(`${origin}/?party=${inviteCode}`);
+    assert.match(await page.text(), /<div id="root">/);
+    const joined = await fetch(`${origin}/api/v1/party/${inviteCode}/join`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ nickname: 'Ada' }),
+    });
+    assert.ok(joined.ok, `Beitreten: ${String(joined.status)}`);
+  });
+
+  await step('spielt ein Format, das Chromium nicht kennt', async () => {
+    const [apple] = (await askSonora('/api/v1/tracks?limit=50')).items.filter(
+      ({ container }) => container === 'AIFF',
+    );
+    assert.ok(apple, 'Die AIFF-Datei fehlt');
+    const frame = run.page.frames().find((item) => item.url().includes('ui.'));
+    const type = await frame.evaluate(async (id) => {
+      const response = await fetch(`/api/stream/${id}?format=raw`);
+      return `${response.headers.get('content-type')} ${String((await response.arrayBuffer()).byteLength > 5000)}`;
+    }, apple.id);
+    assert.equal(type, 'audio/mpeg true');
+  });
+
   await step('findet nach dem Neustart alles wieder', async () => {
     assert.deepEqual(run.errors, []);
     await run.app.close();
     run = await launch('lokal');
     await run.ui().getByText('Erstes Album').first().waitFor();
     const state = await run.call('state');
-    assert.equal(state.storage.trackCount, 3);
+    assert.equal(state.storage.trackCount, 4);
     await run.app.close();
   });
 
@@ -240,7 +327,7 @@ try {
     await run.page.getByRole('button', { name: /^Koffer/ }).click();
     await run.page.getByRole('button', { name: 'Abspielen' }).click();
     assert.equal(await playing(run), 'Titel 1');
-    await run.shot('5-offline');
+    await run.shot('9-offline');
     assert.deepEqual(run.errors, []);
   });
 } catch (error) {

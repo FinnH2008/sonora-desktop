@@ -2,9 +2,10 @@ import type { PlaylistDetailResponse } from '@sonora/core';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { sonoraApi } from '../../client.js';
-import { Input, Switch, useToast } from '../../design-system/components.js';
+import { Input, useToast } from '../../design-system/components.js';
 import { EditableList, sortByIds } from '../../studio/EditableList.js';
 import { trackCoverUrl, type TrackMetaMap } from './playlist-helpers.js';
+import { VisibilitySwitch } from './VisibilitySwitch.js';
 
 type DetailEntry = PlaylistDetailResponse['entries'][number];
 
@@ -133,13 +134,11 @@ export function PlaylistEditor({
           }}
         />
       </div>
-      <Switch
+      <VisibilitySwitch
         checked={playlist.isPublic}
         onChange={(isPublic) => {
           void saveMeta({ isPublic });
         }}
-        label="Für alle sichtbar"
-        description="Alle mit einem Konto auf diesem Server können sie hören."
       />
       <EditableList
         label="Titel sortieren"

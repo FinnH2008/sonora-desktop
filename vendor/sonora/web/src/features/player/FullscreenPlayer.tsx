@@ -95,7 +95,6 @@ import { SoundPuck } from '../../studio/SoundPuck.js';
 import { WorldAtmosphere } from '../../studio/WorldAtmosphere.js';
 import { WorldCover } from '../../studio/WorldCover.js';
 import { StudioAura } from '../../studio/StudioAura.js';
-import { isStandalone } from '../../utils/app-features.js';
 
 export interface FullscreenPlayerProps {
   open: boolean;
@@ -1672,34 +1671,32 @@ export function FullscreenPlayer({
       </div>
 
       <footer
-        className={`relative z-10 mx-auto grid w-full max-w-[480px] shrink-0 ${isStandalone() ? 'grid-cols-3' : 'grid-cols-4'} px-4 pt-1 ${followIn}`}
+        className={`relative z-10 mx-auto grid w-full max-w-[480px] shrink-0 grid-cols-4 px-4 pt-1 ${followIn}`}
         style={{
           ...followDelay(4),
           paddingBottom: 'calc(8px + env(safe-area-inset-bottom, 0px))',
         }}
       >
         {panelTabs.slice(0, 2).map(renderPanelTab)}
-        {isStandalone() ? null : (
-          <button
-            type="button"
-            data-testid="hardware-themed-cast-button"
-            aria-label={`Ausgabegerät wählen (aktuell: ${outputName})`}
-            onClick={() => {
-              upnpCast.openCastDrawer();
-            }}
-            className="st-focus relative flex h-[52px] min-w-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl text-[11px] font-medium"
-            style={{
-              color: upnpCast.activeRenderer
-                ? 'var(--st-accent)'
-                : 'rgba(244,244,242,0.72)',
-            }}
-          >
-            <RemoteIcon size={21} />
-            <span className="max-w-full truncate px-1">
-              {upnpCast.activeRenderer ? outputName : 'Gerät'}
-            </span>
-          </button>
-        )}
+        <button
+          type="button"
+          data-testid="hardware-themed-cast-button"
+          aria-label={`Ausgabegerät wählen (aktuell: ${outputName})`}
+          onClick={() => {
+            upnpCast.openCastDrawer();
+          }}
+          className="st-focus relative flex h-[52px] min-w-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl text-[11px] font-medium"
+          style={{
+            color: upnpCast.activeRenderer
+              ? 'var(--st-accent)'
+              : 'rgba(244,244,242,0.72)',
+          }}
+        >
+          <RemoteIcon size={21} />
+          <span className="max-w-full truncate px-1">
+            {upnpCast.activeRenderer ? outputName : 'Gerät'}
+          </span>
+        </button>
         {panelTabs.slice(2).map(renderPanelTab)}
       </footer>
     </motion.div>

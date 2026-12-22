@@ -5,6 +5,7 @@ import {
   type TransitionDirection,
 } from '../../components/MotionPrimitives.js';
 import { LibrarySegments } from '../../studio/LibrarySegments.js';
+import { isStandalone } from '../../utils/app-features.js';
 import { DevicesPanel } from './DevicesPanel.js';
 import { LogPanel } from './LogPanel.js';
 import { MusicPanel } from './MusicPanel.js';
@@ -21,6 +22,10 @@ const SECTIONS = [
 
 type AdminSection = (typeof SECTIONS)[number]['id'];
 
+const SHOWN_SECTIONS = SECTIONS.filter(
+  ({ id }) => id !== 'people' || !isStandalone(),
+);
+
 const indexOf = (id: AdminSection) =>
   SECTIONS.findIndex((section) => section.id === id);
 
@@ -33,7 +38,7 @@ export function AdminView({ user }: { user: PublicUserDto }) {
       <h1 className="sr-only">Verwaltung</h1>
       <LibrarySegments
         ariaLabel="Bereiche der Verwaltung"
-        segments={SECTIONS}
+        segments={SHOWN_SECTIONS}
         activeId={section}
         onSelect={(next) => {
           setDirection(indexOf(next) > indexOf(section) ? 'forward' : 'back');

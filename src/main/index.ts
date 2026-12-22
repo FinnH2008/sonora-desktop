@@ -11,20 +11,20 @@ import {
   session,
   shell,
   Tray,
+  utilityProcess,
 } from 'electron';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { PlayerReport } from '../shared/state.js';
 import { Desktop } from './desktop.js';
+import type { LaunchEngine } from './local-engine.js';
 import { serveStatic } from './static-files.js';
 import { SettingsStore } from './settings.js';
 
 const SCHEME = 'sonora';
 const ORIGIN = `${SCHEME}://app`;
 const TITLE_BAR_HEIGHT = 40;
-/** Größer zeigt die Oberfläche kein Cover. */
-const COVER_EDGE = 900;
 const APP_ID = 'de.sonora.desktop';
 
 const THEMES = {
@@ -248,6 +248,44 @@ function createWindow(store: SettingsStore): BrowserWindow {
   return created;
 }
 
+/** Hier liegt `ffmpeg` für Klanganalyse, Radio und seltene Formate. */
+function toolPath(): string {
+  const own = path.join(process.resourcesPath, 'ffmpeg');
+  return [app.isPackaged ? own : null, process.env.PATH]
+    .filter(Boolean)
+    .join(path.delimiter);
+}
+
+/** Der Sonora-Kern läuft neben dem Fenster, damit nichts ruckelt. */
+const launchEngine: LaunchEngine = (options, onMessage, onExit) => {
+  const child = utilityProcess.fork(
+    path.join(import.meta.dirname, '../engine/index.js'),
+    [],
+    {
+      serviceName: 'Sonora',
+      env: { ...process.env, PATH: toolPath() },
+    },
+  );
+  child.on('message', onMessage);
+  child.on('exit', onExit);
+  child.postMessage({
+    type: 'start',
+    options: {
+      ...options,
+      guestPage: path.join(import.meta.dirname, '../guest'),
+      migrations: path.join(import.meta.dirname, '../engine/migrations'),
+    },
+  });
+  return {
+    post: (message) => {
+      child.postMessage(message);
+    },
+    kill: () => {
+      child.kill();
+    },
+  };
+};
+
 function start(): void {
   const directory = app.getPath('userData');
   const store = new SettingsStore(path.join(directory, 'settings.json'));
@@ -265,16 +303,7 @@ function start(): void {
         : await dialog.showOpenDialog(options);
       return filePaths[0] ?? null;
     },
-    shrinkImage: ({ data }) => {
-      const image = nativeImage.createFromBuffer(Buffer.from(data));
-      const { width, height } = image.getSize();
-      if (Math.max(width, height) <= COVER_EDGE) return null;
-      const small = image.resize({
-        ...(width >= height ? { width: COVER_EDGE } : { height: COVER_EDGE }),
-        quality: 'best',
-      });
-      return { mime: 'image/jpeg', data: small.toJPEG(88) };
-    },
+    launchEngine,
     fetch: (url, init) => net.fetch(url, init),
     seal: (secret) =>
       safeStorage.isEncryptionAvailable()
@@ -373,9 +402,16 @@ if (!app.requestSingleInstanceLock()) {
   app.on('window-all-closed', () => {
     app.quit();
   });
-  app.on('will-quit', () => {
-    void desktop?.close();
+  app.on('will-quit', (event) => {
+    if (!desktop) return;
+    // Erst sauber aufhören, dann gehen. Länger als vier Sekunden wartet niemand.
+    event.preventDefault();
+    const closing = desktop.close();
     desktop = null;
+    const patience = new Promise((resolve) => setTimeout(resolve, 4000));
+    void Promise.race([closing, patience]).finally(() => {
+      app.exit();
+    });
   });
   void app
     .whenReady()

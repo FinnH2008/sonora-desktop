@@ -395,22 +395,20 @@ export function PlaylistDetail({
         }}
         title={playlist.name}
       >
-        {isStandalone() ? null : (
-          <SheetAction
-            icon={<AirPlayAudioIcon className="h-5 w-5" />}
-            label="Auf Lautsprecher spielen"
-            disabled={tracks.length === 0}
-            onClick={() => {
-              setMoreOpen(false);
-              openCastDrawer({
-                kind: 'queue',
-                trackIds,
-                label: playlist.name,
-              });
-            }}
-          />
-        )}
-        {isOwner && !isStandalone() ? (
+        <SheetAction
+          icon={<AirPlayAudioIcon className="h-5 w-5" />}
+          label="Auf Lautsprecher spielen"
+          disabled={tracks.length === 0}
+          onClick={() => {
+            setMoreOpen(false);
+            openCastDrawer({
+              kind: 'queue',
+              trackIds,
+              label: playlist.name,
+            });
+          }}
+        />
+        {isOwner ? (
           <>
             <SheetAction
               icon={<WaveIcon className="h-5 w-5" />}
@@ -425,39 +423,41 @@ export function PlaylistDetail({
                 void smoothTransitions();
               }}
             />
-            <SheetAction
-              icon={
-                playlist.isPublic ? (
-                  <EyeOffIcon className="h-5 w-5" />
-                ) : (
-                  <EyeIcon className="h-5 w-5" />
-                )
-              }
-              label={
-                playlist.isPublic
-                  ? 'Nur für mich sichtbar machen'
-                  : 'Für alle sichtbar machen'
-              }
-              onClick={() => {
-                void setPublic(!playlist.isPublic);
-              }}
-            />
+            {isStandalone() ? null : (
+              <SheetAction
+                icon={
+                  playlist.isPublic ? (
+                    <EyeOffIcon className="h-5 w-5" />
+                  ) : (
+                    <EyeIcon className="h-5 w-5" />
+                  )
+                }
+                label={
+                  playlist.isPublic
+                    ? 'Nur für mich sichtbar machen'
+                    : 'Für alle sichtbar machen'
+                }
+                onClick={() => {
+                  void setPublic(!playlist.isPublic);
+                }}
+              />
+            )}
           </>
         ) : null}
+        <SheetAction
+          icon={<MusicNoteIcon className="h-5 w-5" />}
+          label="Als M3U-Datei sichern"
+          hint="Nur die Titelliste, für andere Player"
+          disabled={tracks.length === 0}
+          onClick={() => {
+            setMoreOpen(false);
+            window.location.assign(
+              sonoraApi.getPlaylistExportM3u8Url(playlistId),
+            );
+          }}
+        />
         {isStandalone() ? null : (
           <>
-            <SheetAction
-              icon={<MusicNoteIcon className="h-5 w-5" />}
-              label="Als M3U-Datei sichern"
-              hint="Nur die Titelliste, für andere Player"
-              disabled={tracks.length === 0}
-              onClick={() => {
-                setMoreOpen(false);
-                window.location.assign(
-                  sonoraApi.getPlaylistExportM3u8Url(playlistId),
-                );
-              }}
-            />
             <SheetAction
               icon={<CheckCircleIcon className="h-5 w-5" />}
               label={

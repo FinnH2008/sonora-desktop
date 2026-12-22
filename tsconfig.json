@@ -18,7 +18,12 @@
     "esModuleInterop": true,
     "skipLibCheck": true,
     "resolveJsonModule": true,
-    "paths": { "@sonora/core": ["./vendor/sonora/core/src/index.ts"] }
+    "paths": {
+      "@sonora/core": ["./vendor/sonora/core/src/index.ts"],
+      "@sonora/db": ["./vendor/sonora/db/src/index.ts"],
+      "@sonora/scanner": ["./vendor/sonora/scanner/src/index.ts"],
+      "@sonora/subsonic": ["./vendor/sonora/subsonic/src/index.ts"]
+    }
   },
   "include": ["src", "tests", "*.config.ts"]
 }

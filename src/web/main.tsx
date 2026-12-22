@@ -52,7 +52,7 @@ function refreshSoon(): void {
 
 const runCommand = bridgeMediaSession();
 let connection: Connection | null = null;
-let trackCount = 0;
+let music = '';
 listenToDesktop((event) => {
   if (event.type === 'player') {
     runCommand(event.command);
@@ -67,12 +67,14 @@ listenToDesktop((event) => {
   const { state } = event;
   setServerOrigin(state.server?.origin ?? '');
   const isOffline = state.connection !== 'online' || state.local !== null;
+  // Beim Einlesen kommen erst die Titel, dann ihre Namen und Cover.
+  const nextMusic = `${String(state.storage.trackCount)}|${String(state.local?.scan.done ?? 0)}`;
   const hasChanged =
     (connection !== null && connection !== state.connection) ||
     // Offline ist die Mediathek genau das, was mitgenommen wurde.
-    (isOffline && trackCount !== state.storage.trackCount);
+    (isOffline && music !== nextMusic);
   connection = state.connection;
-  trackCount = state.storage.trackCount;
+  music = nextMusic;
   if (hasChanged) refreshSoon();
 });
 

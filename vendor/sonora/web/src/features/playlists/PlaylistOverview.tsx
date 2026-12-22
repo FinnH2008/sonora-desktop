@@ -20,7 +20,6 @@ import { CoverFlow } from './CoverFlow.js';
 import { describeTracks, type PlaylistUi } from './playlist-helpers.js';
 import type { PlaylistRoute } from './playlist-routes.js';
 import { PlaylistCollage } from './PlaylistParts.js';
-import { isStandalone } from '../../utils/app-features.js';
 
 type Entry =
   { kind: 'playlist'; item: Playlist } | { kind: 'auto'; item: SmartPlaylist };
@@ -296,9 +295,8 @@ export function PlaylistOverview({
             Hier ist noch Platz
           </p>
           <p className="mx-auto mt-2 max-w-[38ch] text-[15px] leading-relaxed text-[var(--st-text-2)]">
-            {isStandalone()
-              ? 'Stell dir deine erste Playlist zusammen.'
-              : 'Stell dir eine Playlist zusammen oder lass Sonora aus deinen Lieblingen einen Mix machen.'}
+            Stell dir eine Playlist zusammen oder lass Sonora aus deinen
+            Lieblingen einen Mix machen.
           </p>
         </div>
       ) : visible.length === 0 ? (

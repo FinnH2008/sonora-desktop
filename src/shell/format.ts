@@ -73,8 +73,5 @@ export function describeScan(scan: LocalState['scan']): string {
       ? 'Sucht nach Musik …'
       : `Liest ${scan.done.toLocaleString('de')} von ${formatTracks(scan.total)}`;
   }
-  if (scan.skipped > 0) {
-    return `${scan.skipped.toLocaleString('de')} ${scan.skipped === 1 ? 'Datei hat' : 'Dateien haben'} ein Format, das die App nicht spielen kann`;
-  }
   return 'Neue Musik in diesen Ordnern erscheint von selbst.';
 }

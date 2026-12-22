@@ -5,8 +5,12 @@ import path from 'node:path';
 
 const root = path.resolve(import.meta.dirname, '..');
 const BUNDLED = [
+  '@fastify/cookie',
+  '@fastify/static',
   '@noble/ciphers',
+  '@noble/hashes',
   '@tanstack/react-query',
+  'fastify',
   'motion',
   'music-metadata',
   'react',
@@ -53,7 +57,7 @@ for (const name of BUNDLED) collect(name, root);
 
 const fonts = path.join(root, 'vendor/sonora/web/public/fonts');
 const parts = [
-  'Sonora für Windows steht unter der AGPL-3.0-only (siehe LICENSE).\nDarin stecken diese freien Pakete und Schriften. Die Lizenzen von Electron und\nChromium liegen neben dem Programm in LICENSE.electron.txt und\nLICENSES.chromium.html.',
+  'Sonora für Windows steht unter der AGPL-3.0-only (siehe LICENSE).\nDarin stecken diese freien Pakete und Schriften. Die Lizenzen von Electron und\nChromium liegen neben dem Programm in LICENSE.electron.txt und\nLICENSES.chromium.html.\n\nDaneben liegt FFmpeg 8.0.1 als eigenes Programm (resources/ffmpeg) unter der\nGPL-3.0, gebaut von Gyan Doshi. Quelltext: https://github.com/FFmpeg/FFmpeg,\nStand n8.0.1; Bau: https://github.com/GyanD/codexffmpeg/releases/tag/8.0.1',
   ...[...found]
     .sort(([a], [b]) => a.localeCompare(b))
     .map(

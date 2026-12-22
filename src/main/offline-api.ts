@@ -34,7 +34,7 @@ const collator = new Intl.Collator('de', {
   numeric: true,
 });
 
-export function fold(value: string | null | undefined): string {
+function fold(value: string | null | undefined): string {
   return (value ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 }
 
@@ -63,7 +63,7 @@ function hasQuality(track: Track, quality: string): boolean {
   );
 }
 
-export function byDisc(a: Track, b: Track): number {
+function byDisc(a: Track, b: Track): number {
   return (
     a.discNumber - b.discNumber ||
     (a.trackNumber ?? 9999) - (b.trackNumber ?? 9999) ||
@@ -83,7 +83,7 @@ function page<T>(items: T[], query: URLSearchParams) {
 }
 
 export class OfflineCatalog {
-  constructor(protected readonly library: Library) {}
+  constructor(private readonly library: Library) {}
 
   /** Beantwortet eine Leseanfrage oder liefert `null`. */
   answer(path: string, query: URLSearchParams): Response | null {
@@ -212,7 +212,7 @@ export class OfflineCatalog {
     return state;
   }
 
-  protected list(resource: string, query: URLSearchParams): unknown {
+  private list(resource: string, query: URLSearchParams): unknown {
     switch (resource) {
       case 'tracks':
         return page(this.listTracks(query), query);
@@ -247,7 +247,7 @@ export class OfflineCatalog {
     }
   }
 
-  protected detail(resource: string, id: string): unknown {
+  private detail(resource: string, id: string): unknown {
     if (resource === 'tracks') {
       const stored = this.library.tracks.get(id);
       return stored
@@ -305,7 +305,7 @@ export class OfflineCatalog {
     return null;
   }
 
-  protected all(keep: (item: StoredTrack) => boolean): Track[] {
+  private all(keep: (item: StoredTrack) => boolean): Track[] {
     const found: Track[] = [];
     for (const item of this.library.tracks.values()) {
       if (keep(item)) found.push(item.track);
@@ -313,7 +313,7 @@ export class OfflineCatalog {
     return found;
   }
 
-  protected byArtist(item: StoredTrack, artistId: string): boolean {
+  private byArtist(item: StoredTrack, artistId: string): boolean {
     return (
       item.track.primaryArtistId === artistId ||
       item.artists.some((credit) => credit.artistId === artistId)
@@ -374,7 +374,7 @@ export class OfflineCatalog {
     }
   }
 
-  protected listAlbums(query: URLSearchParams): Album[] {
+  private listAlbums(query: URLSearchParams): Album[] {
     const tracksByAlbum = new Map<string, StoredTrack[]>();
     for (const item of this.library.tracks.values()) {
       const albumId = item.track.albumId;
@@ -470,7 +470,7 @@ export class OfflineCatalog {
     };
   }
 
-  protected genres(libraryId: string | null) {
+  private genres(libraryId: string | null) {
     const found = new Map<
       string,
       { id: string; name: string; tracks: number; albums: Set<string> }
@@ -521,7 +521,7 @@ export class OfflineCatalog {
     }));
   }
 
-  protected libraries(): unknown {
+  private libraries(): unknown {
     const remembered = this.library.recallResponse('/api/v1/libraries') as
       { libraries: { id: string }[] } | undefined;
     if (!remembered) return null;
@@ -619,7 +619,7 @@ export class OfflineCatalog {
     };
   }
 
-  protected hubs() {
+  private hubs() {
     const recent = new URLSearchParams({ sortBy: 'recent' });
     const decades = new Map<number, { albums: number; tracks: number }>();
     const albums = this.listAlbums(recent);

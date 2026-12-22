@@ -24,6 +24,7 @@ import {
 import { FilterChips } from '../../studio/CatalogToolbar.js';
 import { DiscIcon } from '../../studio/icons.js';
 import { SPRING, staggerDelay } from '../../studio/motion.js';
+import { isStandalone } from '../../utils/app-features.js';
 import { extractAdminSettingsDefaults } from '../../utils/adminSettings.js';
 import { translateScanStatus } from '../../utils/i18n.js';
 import { describeWhen } from '../account/account-model.js';
@@ -319,6 +320,7 @@ export function MusicPanel() {
   const rootsQuery = useQuery({
     queryKey: ['admin', 'fs-roots'],
     queryFn: () => sonoraApi.adminDiscoverFsRoots(),
+    enabled: !isStandalone(),
   });
   const scansQuery = useQuery({
     queryKey: ['admin', 'scans'],
@@ -546,51 +548,61 @@ export function MusicPanel() {
               ))}
             </AnimatePresence>
           )}
-          {freeRoots.map((root) => (
-            <RootHint
-              key={root.id}
-              root={root}
-              isBusy={busy === root.id}
-              onBrowse={() => {
-                browse(root.id);
-              }}
-              onConnect={() => {
-                void run(
-                  root.id,
-                  () =>
-                    sonoraApi.adminCreateLibrary({
-                      name: rootName(root),
-                      rootPath: root.path,
-                      isEnabled: true,
-                      autoScan: true,
-                    }),
-                  [['admin'], ['catalog']],
-                );
-              }}
-            />
-          ))}
-          <div className="flex flex-wrap gap-2.5">
-            <Button
-              variant="secondary"
-              onClick={() => {
-                browse(null);
-              }}
-            >
-              <PlusIcon className="h-4 w-4" />
-              Anderen Ordner verbinden
-            </Button>
-            <Button
-              variant="ghost"
-              disabled={rootsQuery.isFetching}
-              onClick={() => {
-                void rootsQuery.refetch();
-              }}
-            >
-              {rootsQuery.isFetching
-                ? 'Sucht Speicherorte'
-                : 'Nach neuen Speicherorten sehen'}
-            </Button>
-          </div>
+          {isStandalone() ? (
+            <p className="text-[15px] text-[var(--st-text-2)]">
+              Weitere Ordner wählst du oben links unter „Auf diesem Rechner“
+              aus.
+            </p>
+          ) : (
+            <>
+              {' '}
+              {freeRoots.map((root) => (
+                <RootHint
+                  key={root.id}
+                  root={root}
+                  isBusy={busy === root.id}
+                  onBrowse={() => {
+                    browse(root.id);
+                  }}
+                  onConnect={() => {
+                    void run(
+                      root.id,
+                      () =>
+                        sonoraApi.adminCreateLibrary({
+                          name: rootName(root),
+                          rootPath: root.path,
+                          isEnabled: true,
+                          autoScan: true,
+                        }),
+                      [['admin'], ['catalog']],
+                    );
+                  }}
+                />
+              ))}
+              <div className="flex flex-wrap gap-2.5">
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    browse(null);
+                  }}
+                >
+                  <PlusIcon className="h-4 w-4" />
+                  Anderen Ordner verbinden
+                </Button>
+                <Button
+                  variant="ghost"
+                  disabled={rootsQuery.isFetching}
+                  onClick={() => {
+                    void rootsQuery.refetch();
+                  }}
+                >
+                  {rootsQuery.isFetching
+                    ? 'Sucht Speicherorte'
+                    : 'Nach neuen Speicherorten sehen'}
+                </Button>
+              </div>
+            </>
+          )}
         </div>
       </AdminBlock>
 

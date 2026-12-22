@@ -1,5 +1,5 @@
 /**
- * Holt die Weboberfläche aus einem Sonora-Checkout nach vendor/sonora.
+ * Holt Oberfläche und Kern aus einem Sonora-Checkout nach vendor/sonora.
  *
  *   node scripts/sync-sonora.mjs ../Sonora---Audio
  *
@@ -22,7 +22,7 @@ if (!fs.existsSync(path.join(source, 'packages/web/src/App.tsx'))) {
 
 const git = (...args) =>
   execFileSync('git', ['-C', source, ...args], { encoding: 'utf8' }).trim();
-if (git('status', '--porcelain', 'packages/web', 'packages/core') !== '') {
+if (git('status', '--porcelain', 'packages') !== '') {
   console.error(
     'Der Checkout hat ungesicherte Änderungen. Bitte erst committen.',
   );
@@ -30,8 +30,19 @@ if (git('status', '--porcelain', 'packages/web', 'packages/core') !== '') {
 }
 
 fs.rmSync(target, { recursive: true, force: true });
-for (const folder of ['core/src', 'web/src', 'web/public']) {
-  fs.cpSync(path.join(source, 'packages', folder), path.join(target, folder), {
+const PARTS = [
+  'core/src',
+  'db/migrations',
+  'db/src',
+  'scanner/src',
+  'server/src',
+  'subsonic/src',
+  'web/index.html',
+  'web/public',
+  'web/src',
+];
+for (const part of PARTS) {
+  fs.cpSync(path.join(source, 'packages', part), path.join(target, part), {
     recursive: true,
     filter: (file) =>
       !file.includes('__tests__') &&

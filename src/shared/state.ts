@@ -44,10 +44,10 @@ export interface LocalState {
     running: boolean;
     done: number;
     total: number;
-    /** Dateien in Formaten, die Windows-Sonora nicht spielt. */
-    skipped: number;
     lastAt: string | null;
   };
+  /** Sonora ließ sich auch nach mehreren Versuchen nicht starten. */
+  broken: boolean;
 }
 
 /** Ein AirPlay-Lautsprecher im Heimnetz. */

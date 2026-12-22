@@ -8,7 +8,6 @@ import {
   Input,
   List,
   Sheet,
-  Switch,
   TrackRow,
   useToast,
 } from '../../design-system/components.js';
@@ -19,6 +18,7 @@ import {
   savePlaylistWithTracks,
   trackCoverUrl,
 } from './playlist-helpers.js';
+import { VisibilitySwitch } from './VisibilitySwitch.js';
 
 /** Füllt jede quadratische Fläche mit den Covern der Playlist. */
 export function PlaylistCollage({
@@ -351,12 +351,7 @@ function SaveTracksForm({
           setName(event.target.value);
         }}
       />
-      <Switch
-        checked={isPublic}
-        onChange={setIsPublic}
-        label="Für alle sichtbar"
-        description="Alle mit einem Konto auf diesem Server können sie hören."
-      />
+      <VisibilitySwitch checked={isPublic} onChange={setIsPublic} />
       <Button type="submit" variant="primary" disabled={busy}>
         {busy ? 'Wird gesichert …' : 'Sichern'}
       </Button>

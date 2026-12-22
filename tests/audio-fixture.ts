@@ -95,3 +95,36 @@ export function writeSong(
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, makeSong(tags, options));
 }
+
+/** Eine kleine AIFF-Datei mit einem Ton: Chromium spielt so etwas nicht. */
+export function writeAiff(file: string, seconds: number): void {
+  const rate = 44_100;
+  const frames = rate * seconds;
+  const sound = Buffer.alloc(8 + frames * 2);
+  for (let i = 0; i < frames; i += 1) {
+    sound.writeInt16BE(
+      Math.round(9000 * Math.sin((2 * Math.PI * 330 * i) / rate)),
+      8 + i * 2,
+    );
+  }
+  const common = Buffer.alloc(18);
+  common.writeInt16BE(1, 0);
+  common.writeUInt32BE(frames, 2);
+  common.writeInt16BE(16, 6);
+  // 44 100 als Gleitkommazahl mit 80 Bit.
+  common.writeUInt16BE(16_383 + 15, 8);
+  common.writeUInt32BE(rate * 2 ** 16, 10);
+  const chunk = (name: string, body: Buffer) => {
+    const head = Buffer.alloc(8);
+    head.write(name, 0, 'latin1');
+    head.writeUInt32BE(body.length, 4);
+    return Buffer.concat([head, body]);
+  };
+  const body = Buffer.concat([
+    Buffer.from('AIFF', 'latin1'),
+    chunk('COMM', common),
+    chunk('SSND', sound),
+  ]);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, chunk('FORM', body));
+}

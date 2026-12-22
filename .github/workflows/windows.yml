@@ -29,7 +29,12 @@ jobs:
       - run: pnpm format:check
       - run: pnpm lint
       - run: pnpm typecheck
-      - run: pnpm test
+      - run: pnpm ffmpeg
+      - name: Tests
+        shell: pwsh
+        run: |
+          $env:PATH = "$PWD\build\ffmpeg;$env:PATH"
+          pnpm test
       - run: pnpm run dist
 
       - name: Die fertige App bedienen

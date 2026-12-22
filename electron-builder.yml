@@ -15,6 +15,9 @@ extraFiles:
     to: THIRD-PARTY.txt
   - from: LICENSE
     to: LICENSE.sonora.txt
+extraResources:
+  - from: build/ffmpeg
+    to: ffmpeg
 asar: true
 compression: normal
 electronLanguages:

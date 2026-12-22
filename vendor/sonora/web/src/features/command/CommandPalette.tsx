@@ -38,7 +38,6 @@ import {
 } from '../../design-system/theme.js';
 import { usePlayer } from '../../player/PlayerContext.js';
 import { getLocalizedAudioPresetMeta } from '../../utils/i18n.js';
-import { isStandalone } from '../../utils/app-features.js';
 
 export type CommandPaletteCategory =
   'party' | 'action' | 'nav' | 'preset' | 'track' | 'album' | 'artist';
@@ -145,15 +144,6 @@ export interface CommandPaletteProps {
   onOpenShortcutsHelp: () => void;
 }
 
-/** Ziele, hinter denen ein Server steht. */
-const SERVER_ONLY_ACTIONS: ReadonlySet<string> = new Set([
-  'nav-collections',
-  'nav-jam',
-  'nav-alarm',
-  'nav-upnp-remote',
-  'nav-radio',
-]);
-
 export function CommandPalette({
   open,
   onClose,
@@ -246,7 +236,7 @@ export function CommandPalette({
   const items = useMemo<CommandPaletteItem[]>(() => {
     if (!open) return [];
     const trimmed = query.trim();
-    const partyCode = isStandalone() ? null : parsePartyCodeCandidate(trimmed);
+    const partyCode = parsePartyCodeCandidate(trimmed);
     const result: CommandPaletteItem[] = [];
 
     if (partyCode) {
@@ -264,7 +254,7 @@ export function CommandPalette({
       });
     }
 
-    const allNavActions: CommandPaletteItem[] = [
+    const staticNavActions: CommandPaletteItem[] = [
       {
         id: 'nav-overview',
         category: 'nav',
@@ -436,7 +426,7 @@ export function CommandPalette({
     ];
 
     if (isAdmin) {
-      allNavActions.push({
+      staticNavActions.push({
         id: 'nav-admin',
         category: 'nav',
         categoryLabel: 'System',
@@ -449,10 +439,6 @@ export function CommandPalette({
         },
       });
     }
-
-    const staticNavActions = isStandalone()
-      ? allNavActions.filter(({ id }) => !SERVER_ONLY_ACTIONS.has(id))
-      : allNavActions;
 
     const quickActions: CommandPaletteItem[] = [];
     if (player.activeRadioStation || player.currentItem) {

@@ -19,7 +19,9 @@ function start(): Desktop {
       version: '1.0.0',
       userName: 'Mia',
       pickFolder: () => Promise.resolve(null),
-      shrinkImage: () => null,
+      launchEngine: () => {
+        throw new Error('Hier gibt es einen Server.');
+      },
       fetch: server.fetch,
       seal: (secret) => Buffer.from(secret).toString('base64'),
       unseal: (sealed) => Buffer.from(sealed, 'base64').toString(),

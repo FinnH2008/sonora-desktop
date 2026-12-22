@@ -26,6 +26,7 @@ import { usePlayer } from '../../player/PlayerContext.js';
 import { FilterChips } from '../../studio/CatalogToolbar.js';
 import { copyTextToClipboard } from '../../utils/clipboard.js';
 import { SheetAction } from '../../design-system/Sheet.js';
+import { isStandalone } from '../../utils/app-features.js';
 import { serverOrigin } from '../../utils/server-origin.js';
 import {
   buildSpeakerStreamUrl,
@@ -277,14 +278,16 @@ export function RadioView() {
                 void toggleFavorite(actionStation);
               }}
             />
-            <SheetAction
-              icon={<CopyIcon className="h-5 w-5" />}
-              label="Adresse für Lautsprecher kopieren"
-              hint="Für Geräte im Heimnetz, die eine Adresse brauchen"
-              onClick={() => {
-                void copySpeakerUrl(actionStation);
-              }}
-            />
+            {isStandalone() ? null : (
+              <SheetAction
+                icon={<CopyIcon className="h-5 w-5" />}
+                label="Adresse für Lautsprecher kopieren"
+                hint="Für Geräte im Heimnetz, die eine Adresse brauchen"
+                onClick={() => {
+                  void copySpeakerUrl(actionStation);
+                }}
+              />
+            )}
             <SheetAction
               icon={<EditIcon className="h-5 w-5" />}
               label="Sender ändern"

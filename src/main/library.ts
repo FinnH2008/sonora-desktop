@@ -54,15 +54,6 @@ export interface QueueEntry {
   failed: string | null;
 }
 
-/** Ein gehörter Titel; ohne Server führt die App selbst Buch. */
-export interface Play {
-  id: number;
-  trackId: string;
-  playedAt: string;
-  completed: boolean;
-  positionMs: number;
-}
-
 export interface OutboxEntry {
   id: number;
   method: string;
@@ -93,11 +84,6 @@ const SCHEMA = `
   CREATE TABLE IF NOT EXISTS outbox (
     id INTEGER PRIMARY KEY AUTOINCREMENT, slot TEXT, method TEXT NOT NULL,
     path TEXT NOT NULL, body TEXT
-  );
-  CREATE TABLE IF NOT EXISTS plays (
-    id INTEGER PRIMARY KEY AUTOINCREMENT, track_id TEXT NOT NULL,
-    played_at TEXT NOT NULL, completed INTEGER NOT NULL,
-    position_ms INTEGER NOT NULL
   );
 `;
 
@@ -138,11 +124,6 @@ export class Library {
     );
     this.db.exec(SCHEMA);
     this.load();
-  }
-
-  /** Seit wann es diese Bibliothek gibt. */
-  get createdAt(): Date {
-    return fs.statSync(path.join(this.directory, 'library.db')).birthtime;
   }
 
   close(): void {
@@ -204,10 +185,6 @@ export class Library {
       .prepare('INSERT OR REPLACE INTO covers (id, mime) VALUES (?, ?)')
       .run(id, mime);
     this.covers.set(id, mime);
-  }
-
-  hasCover(id: string): boolean {
-    return this.covers.has(id);
   }
 
   /** Sucht ein Bild zu Album, Titel oder Künstler. */
@@ -397,34 +374,6 @@ export class Library {
 
   removeFromOutbox(id: number): void {
     this.db.prepare('DELETE FROM outbox WHERE id = ?').run(id);
-  }
-
-  addPlay(play: Omit<Play, 'id'>): number {
-    const { lastInsertRowid } = this.db
-      .prepare(
-        'INSERT INTO plays (track_id, played_at, completed, position_ms) VALUES (?, ?, ?, ?)',
-      )
-      .run(
-        play.trackId,
-        play.playedAt,
-        Number(play.completed),
-        play.positionMs,
-      );
-    return Number(lastInsertRowid);
-  }
-
-  /** Die neuesten zuerst. */
-  listPlays(): Play[] {
-    return this.db
-      .prepare('SELECT * FROM plays ORDER BY id DESC')
-      .all()
-      .map((row) => ({
-        id: Number(row.id),
-        trackId: text(row.track_id),
-        playedAt: text(row.played_at),
-        completed: row.completed === 1,
-        positionMs: Number(row.position_ms),
-      }));
   }
 
   transaction(work: () => void): void {

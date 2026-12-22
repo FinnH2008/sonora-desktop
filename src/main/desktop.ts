@@ -15,8 +15,7 @@ import { Downloads, FAVORITES_ID } from './downloads.js';
 import { DesktopError, OfflineError } from './errors.js';
 import { errorResponse, json, serveFile } from './http.js';
 import { Library } from './library.js';
-import { LocalMusic, mergeFolders } from './local-music.js';
-import type { Picture } from './local-tags.js';
+import { LocalEngine, type LaunchEngine } from './local-engine.js';
 import { OfflineCatalog } from './offline-api.js';
 import { acceptOffline, deliverOutbox } from './outbox.js';
 import { type FetchLike, findServer, ServerLink } from './server-link.js';
@@ -28,7 +27,7 @@ export interface Host {
   /** Name des Windows-Kontos, für die Begrüßung ohne Server. */
   userName: string;
   pickFolder: () => Promise<string | null>;
-  shrinkImage: (picture: Picture) => Picture | null;
+  launchEngine: LaunchEngine;
   fetch: FetchLike;
   /** Verschlüsselt mit dem Windows-Konto; `null`, wenn das nicht geht. */
   seal: (secret: string) => string | null;
@@ -79,6 +78,36 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }
 
+/** Danach kommen andere Geräte zu Besuch: Gäste oder Lautsprecher. */
+const NEEDS_HOME = /^\/api\/v1\/(?:jams|upnp|alarms|admin\/dlna)(?:\/|$)/;
+const LOSSY_FORMATS = new Set(['aac', 'mp3', 'opus']);
+
+function forwardedHeaders(request: Request): Headers {
+  const headers = new Headers();
+  for (const name of FORWARDED_REQUEST_HEADERS) {
+    const value = request.headers.get(name);
+    if (value) headers.set(name, value);
+  }
+  return headers;
+}
+
+function returnedHeaders(response: Response): Headers {
+  const headers = new Headers(response.headers);
+  for (const name of DROPPED_RESPONSE_HEADERS) headers.delete(name);
+  if (headers.has('content-encoding')) {
+    headers.delete('content-encoding');
+    headers.delete('content-length');
+  }
+  return headers;
+}
+
+function passOn(response: Response, headers: Headers): Response {
+  return new Response(
+    [101, 204, 205, 304].includes(response.status) ? null : response.body,
+    { status: response.status, headers },
+  );
+}
+
 function hash(value: string): string {
   return createHash('sha256').update(value).digest('hex').slice(0, 24);
 }
@@ -89,7 +118,7 @@ export class Desktop {
   private library: Library | null = null;
   private catalog: OfflineCatalog | null = null;
   private downloads: Downloads | null = null;
-  private local: LocalMusic | null = null;
+  private local: LocalEngine | null = null;
   private readonly speakers: Speakers;
   private player: PlayerReport = {
     title: null,
@@ -157,11 +186,12 @@ export class Desktop {
       this.settings.current;
     return {
       version: this.host.version,
-      local: this.local?.state ?? null,
+      local: this.local?.status.local ?? null,
       server: this.local ? null : server,
       connection: this.local ? 'online' : this.link.connection,
       userName: this.local ? this.host.userName : (user?.name ?? null),
-      collections: this.local?.views() ?? this.downloads?.views() ?? [],
+      collections:
+        this.local?.status.collections ?? this.downloads?.views() ?? [],
       transfer: this.downloads?.transfer ?? {
         waiting: 0,
         paused: false,
@@ -169,8 +199,9 @@ export class Desktop {
       },
       storage: {
         usedBytes: this.library?.usedBytes ?? 0,
-        freeBytes: this.freeBytes,
         trackCount: this.library?.tracks.size ?? 0,
+        ...this.local?.status.storage,
+        freeBytes: this.freeBytes,
       },
       unsent: this.library?.outboxSize ?? 0,
       settings: { quality, closeToTray, autostart },
@@ -268,14 +299,15 @@ export class Desktop {
         await this.addFolder();
         return json(this.state);
       case 'folders/remove':
-        this.removeFolder(String(data.path ?? ''));
+        await this.local?.call('removeFolder', String(data.path ?? ''));
         return json(this.state);
       case 'folders/rescan':
-        void this.local?.rescan();
+        await this.local?.call('rescan');
         return json(this.state);
       case 'discover':
         return json({ servers: await discoverServers(this.host.fetch) });
       case 'retry':
+        this.local?.retry();
         await this.link.probe();
         return json(this.state);
       case 'offline':
@@ -337,7 +369,7 @@ export class Desktop {
       case 'collections/play': {
         const { kind, id } = this.readCollection(data);
         const tracks = this.local
-          ? this.local.albumTracks(id)
+          ? await this.local.albumTracks(id)
           : (
               this.library?.collections.get(Library.collectionKey(kind, id))
                 ?.trackIds ?? []
@@ -437,25 +469,13 @@ export class Desktop {
   private async addFolder(): Promise<void> {
     const picked = await this.host.pickFolder();
     if (!picked) return;
-    const folders = mergeFolders(this.settings.current.folders, picked);
-    if (this.local) {
-      this.settings.update({ folders });
-      void this.local.rescan();
-      return;
+    if (!this.local) {
+      await this.forgetSession();
+      this.settings.update({ mode: 'local', server: null });
+      this.openLibrary();
+      this.scheduleState();
     }
-    await this.forgetSession();
-    this.settings.update({ mode: 'local', server: null, folders });
-    this.openLibrary();
-    this.scheduleState();
-  }
-
-  private removeFolder(folder: string): void {
-    const folders = this.settings.current.folders.filter(
-      (entry) => entry !== folder,
-    );
-    this.settings.update({ folders });
-    void this.local?.rescan();
-    this.scheduleState();
+    await this.local?.call('addFolder', picked);
   }
 
   private eventStream(): Response {
@@ -522,18 +542,18 @@ export class Desktop {
   private openLibrary(): void {
     const { mode, server, user, folders } = this.settings.current;
     if (mode === 'local') {
-      const library = new Library(path.join(this.directory, 'lokal'));
-      this.library = library;
-      this.local = new LocalMusic({
-        library,
+      this.local = new LocalEngine(this.host.launchEngine, this.host.fetch, {
+        directory: path.join(this.directory, 'kern'),
         userName: this.host.userName,
-        getFolders: () => this.settings.current.folders,
-        shrinkImage: this.host.shrinkImage,
+        folders,
         onChange: () => {
           this.scheduleState();
         },
+        // Ab jetzt merkt sich der Kern die Ordner selbst.
+        onReady: () => {
+          this.settings.update({ folders: [] });
+        },
       });
-      if (folders.length > 0) void this.local.rescan();
       return;
     }
     if (!server || !user) return;
@@ -564,9 +584,8 @@ export class Desktop {
     this.library = null;
     this.local = null;
     downloads?.close();
-    // Erst das Einlesen beenden, dann die Datenbank schließen.
-    await local?.close();
     library?.close();
+    await local?.close();
   }
 
   private async setUser(user: { id: string; name: string }): Promise<void> {
@@ -620,6 +639,7 @@ export class Desktop {
     url.searchParams.delete('sessionToken');
     const isRead = request.method === 'GET' || request.method === 'HEAD';
 
+    if (this.local) return this.askEngine(this.local, request, url, isRead);
     if (isRead) {
       const track = /^\/api\/stream\/([^/]+)$/.exec(pathname);
       const local = track
@@ -636,13 +656,6 @@ export class Desktop {
     }
 
     const body = isRead ? null : await request.arrayBuffer();
-    if (this.local) {
-      return this.local.answer(
-        request.method,
-        url,
-        body ? new TextDecoder().decode(body) : null,
-      );
-    }
     try {
       return await this.forward(request, url, body);
     } catch (error) {
@@ -655,16 +668,48 @@ export class Desktop {
     }
   }
 
+  /** Ohne Server antwortet der Kern, der in der App steckt. */
+  private async askEngine(
+    engine: LocalEngine,
+    request: Request,
+    url: URL,
+    isRead: boolean,
+  ): Promise<Response> {
+    const { pathname, searchParams } = url;
+    if (!isRead && NEEDS_HOME.test(pathname)) await engine.call('openHome');
+    const track = /^\/api\/stream\/([^/]+)$/.exec(pathname);
+    if (
+      track &&
+      !LOSSY_FORMATS.has(searchParams.get('format') ?? '') &&
+      (await engine.call('needsConversion', decodeURIComponent(track[1] ?? '')))
+    ) {
+      searchParams.set('format', 'mp3');
+      searchParams.set('maxBitrate', '320');
+    }
+    const response = await engine.request(
+      `${pathname}?${searchParams.toString()}`,
+      {
+        method: request.method,
+        headers: forwardedHeaders(request),
+        signal: request.signal,
+        ...(isRead ? {} : { body: await request.arrayBuffer() }),
+      },
+    );
+    const headers = returnedHeaders(response);
+    if (pathname === '/api/auth/session') {
+      const session = (await response.json()) as Record<string, unknown>;
+      delete session.sessionToken;
+      return json(session);
+    }
+    return passOn(response, headers);
+  }
+
   private async forward(
     request: Request,
     url: URL,
     body: ArrayBuffer | null,
   ): Promise<Response> {
-    const headers = new Headers();
-    for (const name of FORWARDED_REQUEST_HEADERS) {
-      const value = request.headers.get(name);
-      if (value) headers.set(name, value);
-    }
+    const headers = forwardedHeaders(request);
     const query = url.searchParams.toString();
     const response = await this.link.request(
       `${url.pathname}${query ? `?${query}` : ''}`,
@@ -678,12 +723,7 @@ export class Desktop {
 
     const token = response.headers.get('x-sonora-session')?.trim();
     if (token) this.setToken(token);
-    const outgoing = new Headers(response.headers);
-    for (const name of DROPPED_RESPONSE_HEADERS) outgoing.delete(name);
-    if (outgoing.has('content-encoding')) {
-      outgoing.delete('content-encoding');
-      outgoing.delete('content-length');
-    }
+    const outgoing = returnedHeaders(response);
     const type = response.headers.get('content-type') ?? '';
     const { pathname } = url;
     const isAuth =
@@ -707,10 +747,7 @@ export class Desktop {
         headers: outgoing,
       });
     }
-    return new Response(
-      [101, 204, 205, 304].includes(response.status) ? null : response.body,
-      { status: response.status, headers: outgoing },
-    );
+    return passOn(response, outgoing);
   }
 
   /** Merkt, wer angemeldet ist, und behält den Schlüssel im Hauptprozess. */
@@ -809,10 +846,6 @@ export class Desktop {
 
   /** Bilder liegen einen Tag lang bereit; offline zählt jedes, das da ist. */
   private async serveCover(id: string, url: URL): Promise<Response> {
-    if (this.local) {
-      const own = this.library?.findCover(id);
-      return own ? serveFile(own.file, own.mime, null) : json({}, 404);
-    }
     const { server } = this.settings.current;
     const key = path.join(
       this.coverDir,

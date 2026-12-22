@@ -18,6 +18,7 @@ import {
 import { FilterChips } from '../../studio/CatalogToolbar.js';
 import { describeStation, describeStreamQuality } from './radio-helpers.js';
 import { StationRow } from './StationRow.js';
+import { isStandalone } from '../../utils/app-features.js';
 
 interface DirectoryTopic {
   id: string;
@@ -152,7 +153,7 @@ export function StationDirectory({
       ) : searchQuery.isError ? (
         <ErrorState
           title="Das Senderverzeichnis antwortet nicht"
-          message="Prüfe, ob der Server ins Internet kommt. Eigene Sender kannst du trotzdem eintragen."
+          message={`Prüfe, ob ${isStandalone() ? 'dieser Rechner' : 'der Server'} ins Internet kommt. Eigene Sender kannst du trotzdem eintragen.`}
           onRetry={() => {
             void searchQuery.refetch();
           }}

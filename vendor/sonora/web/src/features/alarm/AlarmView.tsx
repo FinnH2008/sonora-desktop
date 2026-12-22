@@ -39,6 +39,7 @@ import {
 } from './alarm-model.js';
 import { SunriseCurve } from './SunriseCurve.js';
 import { useAlarms } from './useAlarms.js';
+import { isStandalone } from '../../utils/app-features.js';
 
 const NEW = 'new';
 
@@ -440,6 +441,11 @@ function AlarmEditor({
               ? 'Klingelt einmal und schaltet sich dann aus'
               : describeDays(draft.weekdays)}
           </p>
+          {isStandalone() ? (
+            <p className="mt-1 text-center text-[13px] text-[var(--st-text-2)]">
+              Dafür muss der Rechner an sein und Sonora laufen.
+            </p>
+          ) : null}
         </div>
 
         <div className="grid gap-5 sm:grid-cols-2">

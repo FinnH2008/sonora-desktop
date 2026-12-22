@@ -11,13 +11,12 @@ import {
   Button,
   Input,
   Sheet,
-  Switch,
   useToast,
 } from '../../design-system/components.js';
 import { DiscIcon, SoundIcon, SparkIcon } from '../../studio/icons.js';
 import { SPRING, staggerDelay } from '../../studio/motion.js';
 import type { PlaylistRoute } from './playlist-routes.js';
-import { isStandalone } from '../../utils/app-features.js';
+import { VisibilitySwitch } from './VisibilitySwitch.js';
 
 type CreateStep = 'choose' | 'empty' | 'import';
 
@@ -30,9 +29,6 @@ interface CreateWay {
   glow: string;
   target: CreateStep | PlaylistRoute;
 }
-
-/** Mix, Regeln, KI und Import rechnet der Server. */
-const FIRST_STEP: CreateStep = isStandalone() ? 'empty' : 'choose';
 
 const CREATE_WAYS: readonly CreateWay[] = [
   {
@@ -152,10 +148,10 @@ export function CreatePlaylistSheet({
   onClose: () => void;
   onNavigate: (route: PlaylistRoute) => void;
 }) {
-  const [step, setStep] = useState<CreateStep>(FIRST_STEP);
+  const [step, setStep] = useState<CreateStep>('choose');
 
   function close() {
-    setStep(FIRST_STEP);
+    setStep('choose');
     onClose();
   }
 
@@ -264,12 +260,7 @@ function EmptyPlaylistForm({ onCreated }: { onCreated: (id: string) => void }) {
           setDescription(event.target.value);
         }}
       />
-      <Switch
-        checked={isPublic}
-        onChange={setIsPublic}
-        label="Für alle sichtbar"
-        description="Alle mit einem Konto auf diesem Server können sie hören."
-      />
+      <VisibilitySwitch checked={isPublic} onChange={setIsPublic} />
       <Button type="submit" variant="primary" disabled={busy}>
         {busy ? 'Wird erstellt …' : 'Erstellen'}
       </Button>
@@ -398,12 +389,7 @@ function ImportPlaylistForm({
           setName(event.target.value);
         }}
       />
-      <Switch
-        checked={isPublic}
-        onChange={setIsPublic}
-        label="Für alle sichtbar"
-        description="Alle mit einem Konto auf diesem Server können sie hören."
-      />
+      <VisibilitySwitch checked={isPublic} onChange={setIsPublic} />
       {error ? (
         <p role="alert" className="sn-text-danger text-[14px]">
           {error}

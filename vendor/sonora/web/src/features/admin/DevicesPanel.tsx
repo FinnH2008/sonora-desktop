@@ -24,6 +24,7 @@ import { RemoteIcon } from '../../studio/icons.js';
 import { SPRING, staggerDelay } from '../../studio/motion.js';
 import { describeWhen } from '../account/account-model.js';
 import { CopyButton, KeyShape } from '../account/SecretParts.js';
+import { isStandalone } from '../../utils/app-features.js';
 import { AdminBlock } from './AdminBlock.js';
 import { titles } from './admin-model.js';
 import { useAdminAction } from './useAdminAction.js';
@@ -562,7 +563,7 @@ export function DevicesPanel() {
       <AdminBlock
         id="admin-dlna"
         title="Fernseher und Receiver"
-        hint="Geräte im Heimnetz können deine Musik direkt vom Server abspielen."
+        hint="Geräte im Heimnetz können deine Musik direkt von Sonora abspielen."
       >
         {dlnaQuery.data ? (
           <HomeNetwork status={dlnaQuery.data} />
@@ -577,13 +578,15 @@ export function DevicesPanel() {
           <Skeleton variant="row" count={2} />
         )}
       </AdminBlock>
-      <AdminBlock
-        id="admin-keys"
-        title="Alle Schlüssel"
-        hint="Mit welchen Apps und Geräten die Personen auf diesem Server hören."
-      >
-        <AllKeys />
-      </AdminBlock>
+      {isStandalone() ? null : (
+        <AdminBlock
+          id="admin-keys"
+          title="Alle Schlüssel"
+          hint="Mit welchen Apps und Geräten die Personen auf diesem Server hören."
+        >
+          <AllKeys />
+        </AdminBlock>
+      )}
       <AdminBlock
         id="admin-hooks"
         title="Andere Dienste benachrichtigen"

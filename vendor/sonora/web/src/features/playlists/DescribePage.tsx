@@ -22,6 +22,7 @@ import {
 } from './PlaylistParts.js';
 import { ResultSection } from './ResultSection.js';
 import { summarizeAiStrategyDe } from './smart-rule-utils.js';
+import { isStandalone } from '../../utils/app-features.js';
 
 const EXAMPLES = [
   'Ruhiges Klavier für einen verregneten Sonntag',
@@ -104,14 +105,15 @@ export function DescribePage({
   return (
     <div className="space-y-7">
       <ToolHeading title="Beschreiben">
-        Sag in eigenen Worten, was du hören möchtest. Die KI läuft auf deinem
-        eigenen Server und sucht in deiner Mediathek.
+        Sag in eigenen Worten, was du hören möchtest. Die KI läuft bei dir zu
+        Hause und sucht in deiner Mediathek.
       </ToolHeading>
 
       {statusQuery.data?.enabled === false ? (
         <p className="max-w-[56ch] text-[15px] leading-relaxed">
-          Die KI ist auf diesem Server noch ausgeschaltet. Wer den Server
-          verwaltet, kann sie in der Verwaltung unter Einstellungen einschalten.
+          {isStandalone()
+            ? 'Die KI ist noch ausgeschaltet. Installiere Ollama auf diesem Rechner und trag es in der Verwaltung unter Einstellungen ein.'
+            : 'Die KI ist auf diesem Server noch ausgeschaltet. Wer den Server verwaltet, kann sie in der Verwaltung unter Einstellungen einschalten.'}
         </p>
       ) : (
         <form

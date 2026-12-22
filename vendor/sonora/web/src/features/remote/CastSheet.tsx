@@ -23,7 +23,6 @@ import { SpeakerBody } from './SpeakerBody.js';
 import { readStyleChoices, SPEAKER_STYLES } from './speaker-styles.js';
 import { useUpnpCast } from './UpnpCastContext.js';
 import { useSendable } from './useSendable.js';
-import { isStandalone } from '../../utils/app-features.js';
 
 /** Blatt zum Schicken von Musik an einen Lautsprecher. Tippen genügt. */
 export function CastSheet({
@@ -260,7 +259,6 @@ export function CastMenuItem({
   onOpened: () => void;
 }) {
   const { openCastDrawer } = useUpnpCast();
-  if (isStandalone()) return null;
   return (
     <SheetAction
       icon={<AirPlayAudioIcon className="h-5 w-5" />}

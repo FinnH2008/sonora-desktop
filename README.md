@@ -17,11 +17,17 @@ Die Dateien sind nicht signiert, denn ein Zertifikat kostet jedes Jahr Geld. Win
 
 **Mit Server.** Gib beim ersten Start die Adresse deines Servers ein, etwa `192.168.1.20:3000`, oder lass die App im Heimnetz suchen. Danach meldest du dich wie im Browser an.
 
-**Ohne Server.** Wähle „Ohne Server starten“ und deinen Musikordner. Playlists, Favoriten, Hörverlauf, Filter und Equalizer funktionieren auch so. Alles bleibt auf deinem Rechner, und deine Musikdateien werden nur gelesen. Party, Lautsprecher im Netz, Wecker, Internetradio und KI-Playlists brauchen den Server und sind dann ausgeblendet.
+**Ohne Server.** Wähle „Ohne Server starten“ und deinen Musikordner. In der App steckt derselbe Kern wie auf einem Sonora-Server. Deshalb geht fast alles auch so: Playlists samt Regeln und Mixen, Galaxie, Sammlungen, Hörverlauf, Songtexte und Karaoke, Internetradio, Party mit Gästen im WLAN, Fernbedienung für Lautsprecher, Wecker und die Verwaltung. Deine Daten bleiben auf deinem Rechner, und deine Musikdateien werden nur gelesen.
 
 Wechseln kannst du jederzeit: oben links auf den Namen klicken.
 
-Ohne Server spielt die App MP3, FLAC, AAC/M4A, Ogg Vorbis, Opus und WAV. ALAC, WMA, AIFF und APE kann sie nicht spielen und zählt sie in den Einstellungen nur auf.
+Ohne Server gilt:
+
+- **Wecker und Party** laufen nur, solange der Rechner an ist und Sonora läuft, zur Not im Infobereich.
+- **KI-Playlists** brauchen [Ollama](https://ollama.com) auf diesem Rechner. Eintragen lässt es sich in der Verwaltung unter Einstellungen.
+- **Radio, Songtexte und fehlende Cover** kommen aus dem Internet.
+- Weitere Konten, Zugänge für andere Musik-Apps und Downloads gibt es nicht. Die Dateien liegen ja schon hier.
+- ALAC, WMA, AIFF und APE wandelt die App beim Abspielen in MP3 mit 320 kbit/s um. Alles andere spielt sie im Original.
 
 ## Der Koffer
 
@@ -46,7 +52,9 @@ Geprüft ist das gegen den freien Empfänger Shairport Sync, nicht gegen echte G
 
 - Der Anmeldeschlüssel liegt mit deinem Windows-Konto verschlüsselt auf der Platte. Die Oberfläche bekommt ihn nie zu sehen.
 - Die Oberfläche läuft abgeschottet ohne Zugriff auf Dateien oder Programme.
-- Die App spricht nur mit deinem Server und den Lautsprechern, die du anklickst. Es gibt keine Messung und keine automatischen Updates.
+- Mit Server spricht die App nur mit ihm und den Lautsprechern, die du anklickst.
+- Ohne Server hört der Kern nur auf diesen Rechner. Erst wenn du eine Party, eine Fernbedienung, einen Wecker oder die Freigabe für Fernseher benutzt, öffnet er sich im Heimnetz, und dort nur für Gäste und Lautsprecher. Für Radio, Songtexte und Cover fragt er freie Dienste im Internet: Radio Browser, LRCLIB, MusicBrainz, Wikidata und Cover Art Archive.
+- Es gibt keine Messung und keine automatischen Updates.
 
 ## Entwickeln
 
@@ -55,22 +63,23 @@ Node.js 24 und pnpm.
 ```sh
 pnpm install
 pnpm start          # bauen und starten
-pnpm test           # Tests ohne Fenster
+pnpm test           # Tests ohne Fenster, brauchen ffmpeg im Pfad
 pnpm test:app       # bedient die gebaute App
 pnpm run dist       # Installer und tragbare Fassung, nur unter Windows
 ```
 
-| Ordner      | Inhalt                                                                         |
-| ----------- | ------------------------------------------------------------------------------ |
-| `src/main`  | Hauptprozess: Verbindung, Offline-Bibliothek, Downloads, Einlesen von Ordnern  |
-| `src/shell` | Rahmen: Titelleiste, erster Start, Koffer, Einstellungen                       |
-| `src/web`   | Die Stellen, an denen die Oberfläche in der App anders arbeitet als im Browser |
-| `vendor/`   | Die Weboberfläche aus dem Sonora-Repository, nie von Hand ändern               |
+| Ordner       | Inhalt                                                                         |
+| ------------ | ------------------------------------------------------------------------------ |
+| `src/main`   | Hauptprozess: Verbindung, Offline-Bibliothek, Downloads, AirPlay               |
+| `src/engine` | Startet den Sonora-Kern für den Betrieb ohne Server, in einem eigenen Prozess  |
+| `src/shell`  | Rahmen: Titelleiste, erster Start, Koffer, Einstellungen                       |
+| `src/web`    | Die Stellen, an denen die Oberfläche in der App anders arbeitet als im Browser |
+| `vendor/`    | Oberfläche und Kern aus dem Sonora-Repository, nie von Hand ändern             |
 
-Eine neue Fassung der Oberfläche holt `pnpm sync ../Sonora---Audio`. Welcher Stand drinsteckt, steht in `vendor/sonora/VERSION.json`.
+Eine neue Fassung davon holt `pnpm sync ../Sonora---Audio`. Welcher Stand drinsteckt, steht in `vendor/sonora/VERSION.json`.
 
 Eine neue Version erscheint, sobald ein Tag wie `v1.1.0` hochgeladen ist. GitHub baut sie auf Windows, bedient sie zur Probe und legt sie unter Releases ab.
 
 ## Lizenz
 
-[AGPL-3.0-only](LICENSE). Die Lizenzen der enthaltenen Pakete stehen in [THIRD-PARTY.txt](THIRD-PARTY.txt).
+[AGPL-3.0-only](LICENSE). Die Lizenzen der enthaltenen Pakete stehen in [THIRD-PARTY.txt](THIRD-PARTY.txt). FFmpeg liegt als eigenes Programm unter der GPL-3.0 bei; `pnpm ffmpeg` holt es mit fester Prüfsumme.

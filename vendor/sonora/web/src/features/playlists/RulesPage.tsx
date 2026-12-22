@@ -22,7 +22,6 @@ import {
   Select,
   Sheet,
   Skeleton,
-  Switch,
   useToast,
 } from '../../design-system/components.js';
 import { SPRING } from '../../studio/motion.js';
@@ -40,6 +39,7 @@ import {
   translateSmartSortLabel,
 } from './smart-rule-utils.js';
 import { useDebouncedValue } from './TrackPicker.js';
+import { VisibilitySwitch } from './VisibilitySwitch.js';
 
 const SORT_OPTIONS: readonly SmartPlaylistSortBy[] = [
   'recently_added',
@@ -361,12 +361,7 @@ function RulesEditor({
                 setDescription(event.target.value);
               }}
             />
-            <Switch
-              checked={isPublic}
-              onChange={setIsPublic}
-              label="Für alle sichtbar"
-              description="Alle mit einem Konto auf diesem Server können sie hören."
-            />
+            <VisibilitySwitch checked={isPublic} onChange={setIsPublic} />
             <Button
               variant="primary"
               disabled={busy}

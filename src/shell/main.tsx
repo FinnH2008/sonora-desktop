@@ -144,7 +144,26 @@ function Shell() {
         {state && !home ? <ConnectStage key="connect" /> : null}
       </AnimatePresence>
 
-      {home ? (
+      {state?.local?.broken ? (
+        <main className="sh-app flex flex-col items-center justify-center gap-5 bg-[var(--st-bg)] px-8 text-center">
+          <h1 className="text-[34px] font-bold tracking-tight">
+            Sonora kommt nicht in Gang
+          </h1>
+          <p className="max-w-[46ch] text-[16px] leading-relaxed text-[var(--st-text-2)]">
+            Deine Musik und deine Playlists sind noch da. Oft hilft ein neuer
+            Versuch oder ein Neustart des Rechners.
+          </p>
+          <button
+            type="button"
+            className="h-12 rounded-full bg-[var(--st-text)] px-7 text-[15px] font-semibold text-[var(--st-bg)]"
+            onClick={() => {
+              act('retry');
+            }}
+          >
+            Noch einmal versuchen
+          </button>
+        </main>
+      ) : home ? (
         <motion.main
           key={home}
           className="sh-app"

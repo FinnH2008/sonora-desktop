@@ -84,7 +84,6 @@ import { StudioBackdrop } from './studio/StudioBackdrop.js';
 import { StudioTopBar } from './studio/StudioTopBar.js';
 import { loadWizardStep } from './features/setup/wizard-progress.js';
 import { ViewStage } from './studio/ViewStage.js';
-import { isStandalone } from './utils/app-features.js';
 
 /** Bereiche, die über „Mehr“ erreicht werden; der Mehr-Tab leuchtet dort. */
 const MORE_NAV_SECTIONS = new Set<StudioNavSection>([
@@ -1242,12 +1241,6 @@ function StudioShellFrame({
     { id: 'history', label: 'Hörverlauf' },
   ];
 
-  const shownLibraryNavItems = isStandalone()
-    ? libraryNavItems.filter(
-        ({ id }) => id !== 'galaxy' && id !== 'collections',
-      )
-    : libraryNavItems;
-
   const libraryNavIds = new Set<StudioNavSection>(
     libraryNavItems.map((item) => item.id),
   );
@@ -1317,11 +1310,9 @@ function StudioShellFrame({
     onOpenAlbums: () => {
       navigateTo('albums');
     },
-    onOpenGalaxy: isStandalone()
-      ? undefined
-      : () => {
-          navigateTo('galaxy');
-        },
+    onOpenGalaxy: () => {
+      navigateTo('galaxy');
+    },
     onOpenTitles: () => {
       navigateTo('favorites');
     },
@@ -1482,7 +1473,7 @@ function StudioShellFrame({
         <div className="mx-auto max-w-[1400px] pt-2 sm:pt-4">
           {isLibraryNavActive && !hasDetail && activeNav !== 'galaxy' ? (
             <LibrarySegments
-              segments={shownLibraryNavItems.map((item) => ({
+              segments={libraryNavItems.map((item) => ({
                 id: item.id,
                 label: item.label,
                 count: item.badge,
