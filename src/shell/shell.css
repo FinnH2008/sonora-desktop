@@ -52,6 +52,20 @@ body {
     color 200ms ease;
 }
 
+/* Schmales Fenster: Die Zeichen sprechen für sich. */
+.sh-label {
+  overflow: hidden;
+  max-width: 180px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 620px) {
+  .sh-label {
+    display: none;
+  }
+}
+
 .sh-pill:hover,
 .sh-pill[aria-expanded='true'] {
   background: var(--st-fill);
@@ -345,5 +359,226 @@ body {
   .cn-record,
   .kf-disc[data-spinning='true'] {
     animation: none;
+  }
+}
+
+/* ------------------------------------------------------------- Lautsprecher */
+
+.ap-room {
+  --ap-shade: #2c2c31;
+
+  position: relative;
+  display: grid;
+  flex: 1;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-height: 0;
+}
+
+:root[data-theme='light'] .ap-room {
+  --ap-shade: #a5a5ab;
+}
+
+.ap-wall {
+  position: absolute;
+  inset: 0 0 48%;
+  opacity: calc(var(--ap-glow) * 0.5);
+}
+
+.ap-floor {
+  position: absolute;
+  inset: 52% 0 0;
+  overflow: hidden;
+  background:
+    radial-gradient(
+      60% 80% at 50% 0,
+      color-mix(in srgb, var(--st-text) 9%, transparent),
+      transparent
+    ),
+    linear-gradient(
+      color-mix(in srgb, var(--st-text) 6%, var(--st-bg)),
+      var(--st-bg) 70%
+    );
+}
+
+/* Lichtstreif über den Boden, solange gesucht wird */
+.ap-sweep {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    100deg,
+    transparent 40%,
+    color-mix(in srgb, var(--st-accent) 34%, transparent) 50%,
+    transparent 60%
+  );
+  animation: ap-sweep 2.2s ease-in-out infinite;
+}
+
+@keyframes ap-sweep {
+  from {
+    transform: translateX(-60%);
+  }
+  to {
+    transform: translateX(60%);
+  }
+}
+
+.ap-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: clamp(8px, 2vw, 40px);
+  overflow: auto hidden;
+  padding: 0 clamp(24px, 6vw, 96px);
+  scrollbar-width: none;
+}
+
+/* Mittig, solange alle hineinpassen, sonst scrollbar ab dem ersten. */
+.ap-row > :first-child {
+  margin-left: auto;
+}
+
+.ap-row > :last-child {
+  margin-right: auto;
+}
+
+.ap-place {
+  position: relative;
+  display: grid;
+  flex: none;
+  justify-items: center;
+  align-self: center;
+  grid-template-columns: minmax(0, 1fr);
+  width: clamp(190px, 23vw, 330px);
+  min-height: calc(clamp(190px, 23vw, 330px) + 172px);
+  align-content: start;
+}
+
+.ap-body {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  transform-origin: 50% 96%;
+}
+
+.ap-body .spk {
+  position: relative;
+  transition: filter 500ms ease;
+}
+
+.ap-place[data-on='false'] .spk {
+  filter: brightness(0.5) saturate(0.5);
+}
+
+:root[data-theme='light'] .ap-place[data-on='false'] .spk {
+  filter: brightness(0.86) saturate(0.35);
+}
+
+.ap-place[data-on='true'] .ap-body::before {
+  content: '';
+  position: absolute;
+  inset: 2% -14% -4%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--ap-light), transparent);
+  opacity: calc(var(--ap-glow) * 0.42);
+}
+
+/* Hier bewegt der wirkliche Ton die Membranen, keine Uhr. */
+.ap-place .spk--on .spk-cone {
+  animation: none;
+  transform: scale(var(--ap-cone));
+}
+
+.ap-place .spk--on .spk-side {
+  animation: none;
+  transform: scaleX(var(--ap-cone));
+}
+
+.ap-place .spk--on .spk-bar {
+  animation: none;
+  transform: scaleY(var(--ap-bar));
+  transition: transform 90ms linear;
+}
+
+.ap-place .spk--on .spk-bar:nth-child(odd) {
+  transform: scaleY(calc(var(--ap-bar) * 0.62));
+}
+
+.ap-place .spk--on .spk-bar:nth-child(3n) {
+  transform: scaleY(calc(var(--ap-bar) * 0.84));
+}
+
+.ap-screen {
+  transition: opacity 500ms ease;
+}
+
+.ap-shadow {
+  position: absolute;
+  inset: auto 14% -1%;
+  height: 12px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.6);
+  filter: blur(8px);
+}
+
+.ap-reflection {
+  width: 100%;
+  height: 46px;
+  overflow: hidden;
+  opacity: 0.22;
+  mask-image: linear-gradient(#000, transparent);
+}
+
+.ap-reflection .spk {
+  transform: scaleY(-1);
+}
+
+.ap-waves > span {
+  position: absolute;
+  inset: 4% 4% 10%;
+  border-style: solid;
+  border-color: var(--ap-light) transparent;
+  border-radius: 50%;
+}
+
+/* Schmaler als der Lautsprecher, damit Nachbarn getrennt bleiben. */
+.ap-controls {
+  width: min(100%, 210px);
+  margin: 8px auto 0;
+}
+
+.ap-volume {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 40px;
+  overflow: hidden;
+  border-radius: 20px;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--ap-light) 46%, var(--ap-shade)) var(--ap-volume),
+    var(--st-fill) var(--ap-volume)
+  );
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.ap-volume:focus-within {
+  outline: 2px solid var(--ap-light);
+  outline-offset: 2px;
+}
+
+.ap-volume input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: ew-resize;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ap-sweep {
+    animation: none;
+    opacity: 0;
   }
 }

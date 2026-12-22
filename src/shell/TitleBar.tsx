@@ -7,7 +7,7 @@ import { SPRING } from '../../vendor/sonora/web/src/studio/motion.js';
 import type { Connection, DesktopState } from '../shared/state.js';
 import { overallProgress } from './format.js';
 
-export type Panel = 'case' | 'settings';
+export type Panel = 'case' | 'speakers' | 'settings';
 
 const DOT: Record<Connection, string> = {
   online: 'var(--sn-success)',
@@ -69,6 +69,33 @@ function CaseIcon({ progress }: { progress: number | null }) {
   );
 }
 
+function SpeakerIcon({ isOn }: { isOn: boolean }) {
+  return (
+    <motion.svg
+      width="18"
+      height="18"
+      viewBox="0 0 18 18"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      initial={false}
+      style={{ color: isOn ? 'var(--st-accent)' : undefined }}
+    >
+      <path d="M4.6 13.2H3.8A1.8 1.8 0 0 1 2 11.4V5.3a1.8 1.8 0 0 1 1.8-1.8h10.4A1.8 1.8 0 0 1 16 5.3v6.1a1.8 1.8 0 0 1-1.8 1.8h-.8" />
+      <motion.path
+        d="M9 10.6 13 15.6H5Z"
+        initial={false}
+        animate={{ y: isOn ? [0, -2.5, 0] : 0 }}
+        transition={SPRING.bouncy}
+        fill={isOn ? 'currentColor' : 'none'}
+      />
+    </motion.svg>
+  );
+}
+
 export function TitleBar({
   state,
   panel,
@@ -97,6 +124,15 @@ export function TitleBar({
     : state
       ? overallProgress(state.collections)
       : null;
+  const playing = (state?.speakers.found ?? []).filter(
+    ({ status }) => status === 'playing',
+  );
+  const speakerLabel =
+    playing.length === 0
+      ? 'Lautsprecher'
+      : playing.length === 1
+        ? playing[0]?.name
+        : `${String(playing.length)} Lautsprecher`;
   const count = isLocal ? 0 : (state?.collections.length ?? 0);
 
   return (
@@ -115,6 +151,7 @@ export function TitleBar({
           <button
             type="button"
             className="sh-pill"
+            aria-label={label || 'Einstellungen'}
             aria-expanded={panel === 'settings'}
             onClick={() => {
               if (connection === 'lost') onRetry();
@@ -125,6 +162,7 @@ export function TitleBar({
             <AnimatePresence mode="popLayout" initial={false}>
               <motion.span
                 key={label}
+                className="sh-label"
                 initial={{ y: 12, opacity: 0, filter: 'blur(4px)' }}
                 animate={{ y: 0, opacity: 1, filter: 'blur(0px)' }}
                 exit={{ y: -12, opacity: 0, filter: 'blur(4px)' }}
@@ -138,13 +176,26 @@ export function TitleBar({
           <button
             type="button"
             className="sh-pill"
+            aria-label={speakerLabel ?? 'Lautsprecher'}
+            aria-expanded={panel === 'speakers'}
+            onClick={() => {
+              onPanel('speakers');
+            }}
+          >
+            <SpeakerIcon isOn={state.speakers.active} />
+            <span className="sh-label">{speakerLabel}</span>
+          </button>
+          <button
+            type="button"
+            className="sh-pill"
+            aria-label={`${isLocal ? 'Regal' : 'Koffer'}${count > 0 ? ` ${String(count)}` : ''}`}
             aria-expanded={panel === 'case'}
             onClick={() => {
               onPanel('case');
             }}
           >
             <CaseIcon progress={progress} />
-            {isLocal ? 'Regal' : 'Koffer'}
+            <span className="sh-label">{isLocal ? 'Regal' : 'Koffer'}</span>
             <AnimatePresence mode="popLayout" initial={false}>
               {count > 0 ? (
                 <motion.span

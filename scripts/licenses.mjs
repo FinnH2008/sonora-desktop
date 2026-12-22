@@ -5,6 +5,7 @@ import path from 'node:path';
 
 const root = path.resolve(import.meta.dirname, '..');
 const BUNDLED = [
+  '@noble/ciphers',
   '@tanstack/react-query',
   'motion',
   'music-metadata',

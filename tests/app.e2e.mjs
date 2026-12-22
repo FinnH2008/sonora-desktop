@@ -11,6 +11,7 @@ import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { _electron } from 'playwright-core';
+import { runnerImport } from 'vite';
 import { makeSong, writeSong } from './audio-fixture.ts';
 import { FakeSonora } from './fake-sonora.ts';
 
@@ -50,7 +51,13 @@ async function launch(name) {
           ).json(),
         [route, body],
       ),
-    shot: (file) => page.screenshot({ path: path.join(shots, `${file}.png`) }),
+    // Bilder sind nur zum Ansehen da und dürfen den Lauf nie scheitern lassen.
+    shot: (file) =>
+      page
+        .screenshot({ path: path.join(shots, `${file}.png`), timeout: 8000 })
+        .catch(() => {
+          console.log(`  (kein Bild: ${file})`);
+        }),
   };
 }
 
@@ -138,6 +145,41 @@ try {
     await run.page.waitForTimeout(600);
   });
 
+  await step('schickt den Ton an einen AirPlay-Lautsprecher', async () => {
+    const { FakeSpeaker } = (
+      await runnerImport(path.join(root, 'tests/fake-speaker.ts'))
+    ).module;
+    const { announce } = (
+      await runnerImport(path.join(root, 'tests/announce.ts'))
+    ).module;
+    const speaker = await FakeSpeaker.start(null, '0.0.0.0');
+    const quiet = await announce('Probe', speaker.port);
+    try {
+      await run.page
+        .getByRole('button', { name: 'Lautsprecher' })
+        .first()
+        .click();
+      await run.page.getByRole('button', { name: 'Probe' }).click();
+      await run.page.getByText('Spielt mit').waitFor();
+      await run.call('command', { command: 'toggle' });
+      await run.page.waitForTimeout(2500);
+      await run.shot('4-lautsprecher');
+      assert.ok(speaker.requests.includes('POST /pair-setup'));
+      assert.ok(!speaker.requests.includes('ANNOUNCE'), 'nur altes AirPlay');
+      const loudest = Math.max(
+        ...speaker.packets.map(({ pcm }) => Math.abs(pcm.readInt16LE(200))),
+      );
+      assert.ok(loudest > 300, `Es kommt nur Stille an (${loudest})`);
+      const numbers = speaker.packets.map(({ sequence }) => sequence);
+      assert.equal(new Set(numbers).size, numbers.length);
+      await run.page.getByRole('button', { name: 'Dieser Rechner' }).click();
+      await run.page.getByText('Spielt hier').waitFor();
+    } finally {
+      quiet();
+      speaker.stop();
+    }
+  });
+
   await step('findet nach dem Neustart alles wieder', async () => {
     assert.deepEqual(run.errors, []);
     await run.app.close();
@@ -198,13 +240,13 @@ try {
     await run.page.getByRole('button', { name: /^Koffer/ }).click();
     await run.page.getByRole('button', { name: 'Abspielen' }).click();
     assert.equal(await playing(run), 'Titel 1');
-    await run.shot('4-offline');
+    await run.shot('5-offline');
     assert.deepEqual(run.errors, []);
   });
 } catch (error) {
   failed = true;
   console.error(error);
-  await run?.shot('fehler').catch(() => undefined);
+  await run?.shot('fehler');
 } finally {
   await run?.app.close().catch(() => undefined);
   if (proxy.listening) proxy.close();

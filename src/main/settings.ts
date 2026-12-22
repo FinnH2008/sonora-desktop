@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import type { DesktopSettings } from '../shared/state.js';
+import type { RememberedSpeaker } from './airplay/speakers.js';
 
 export interface StoredSettings extends DesktopSettings {
   /** `local`: ohne Server, mit Musikordnern dieses Rechners. */
@@ -10,6 +11,8 @@ export interface StoredSettings extends DesktopSettings {
   sealedToken: string | null;
   user: { id: string; name: string } | null;
   offlineChosen: boolean;
+  /** Lautstärke und Passwort je Lautsprecher. */
+  speakers: Record<string, RememberedSpeaker>;
   bounds: {
     x?: number;
     y?: number;
@@ -26,6 +29,7 @@ const DEFAULTS: StoredSettings = {
   sealedToken: null,
   user: null,
   offlineChosen: false,
+  speakers: {},
   quality: 'original',
   closeToTray: true,
   autostart: false,

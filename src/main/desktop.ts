@@ -9,6 +9,7 @@ import type {
   PlayerCommand,
   PlayerReport,
 } from '../shared/state.js';
+import { Speakers } from './airplay/speakers.js';
 import { discoverServers } from './discovery.js';
 import { Downloads, FAVORITES_ID } from './downloads.js';
 import { DesktopError, OfflineError } from './errors.js';
@@ -89,6 +90,14 @@ export class Desktop {
   private catalog: OfflineCatalog | null = null;
   private downloads: Downloads | null = null;
   private local: LocalMusic | null = null;
+  private readonly speakers: Speakers;
+  private player: PlayerReport = {
+    title: null,
+    artist: null,
+    album: null,
+    cover: null,
+    playing: false,
+  };
   private token: string | null;
   private readonly listeners = new Set<(event: DesktopEvent) => void>();
   private stateTimer: NodeJS.Timeout | null = null;
@@ -115,6 +124,21 @@ export class Desktop {
         this.connectionChanged();
       },
     });
+    this.speakers = new Speakers(
+      {
+        read: (id) => settings.current.speakers[id] ?? null,
+        write: (id, entry) => {
+          settings.update({
+            speakers: { ...settings.current.speakers, [id]: entry },
+          });
+        },
+        seal: host.seal,
+        unseal: host.unseal,
+      },
+      () => {
+        this.scheduleState();
+      },
+    );
     this.openLibrary();
     this.refreshTimer = setInterval(() => {
       void this.downloads?.refresh();
@@ -150,6 +174,12 @@ export class Desktop {
       },
       unsent: this.library?.outboxSize ?? 0,
       settings: { quality, closeToTray, autostart },
+      speakers: {
+        found: this.speakers.views(),
+        searching: this.speakers.isSearching,
+        active: this.speakers.isActive,
+      },
+      player: this.player,
     };
   }
 
@@ -157,6 +187,7 @@ export class Desktop {
     clearInterval(this.refreshTimer);
     if (this.stateTimer) clearTimeout(this.stateTimer);
     this.link.dispose();
+    await this.speakers.turnAllOff();
     await this.closeLibrary();
   }
 
@@ -213,6 +244,17 @@ export class Desktop {
       }
       return json({}, 404);
     }
+    if (route === 'speakers/audio') {
+      this.speakers.push(Buffer.from(await request.arrayBuffer()));
+      return new Response(null, { status: 204 });
+    }
+    if (route === 'speakers/artwork') {
+      this.speakers.setArtwork({
+        mime: 'image/jpeg',
+        data: Buffer.from(await request.arrayBuffer()),
+      });
+      return new Response(null, { status: 204 });
+    }
     const body: unknown = await request.json().catch(() => ({}));
     const data = isRecord(body) ? body : {};
     switch (route) {
@@ -243,11 +285,29 @@ export class Desktop {
         this.updateSettings(data);
         return json(this.state);
       case 'player':
-        this.host.onPlayer({
-          title: typeof data.title === 'string' ? data.title : null,
-          artist: typeof data.artist === 'string' ? data.artist : null,
-          playing: data.playing === true,
-        });
+        this.reportPlayer(data);
+        return json({});
+      case 'speakers/search':
+        void this.speakers.search();
+        return json(this.state);
+      case 'speakers/on':
+        await this.speakers.turnOn(
+          String(data.id ?? ''),
+          typeof data.password === 'string' ? data.password : undefined,
+        );
+        return json(this.state);
+      case 'speakers/off':
+        if (typeof data.id === 'string') await this.speakers.turnOff(data.id);
+        else await this.speakers.turnAllOff();
+        return json(this.state);
+      case 'speakers/volume':
+        await this.speakers.setVolume(
+          String(data.id ?? ''),
+          Number(data.volume) || 0,
+        );
+        return json({});
+      case 'speakers/cut':
+        this.speakers.cut();
         return json({});
       case 'theme':
         this.host.onTheme(data.theme === 'light' ? 'light' : 'dark');
@@ -293,6 +353,29 @@ export class Desktop {
       default:
         return json({}, 404);
     }
+  }
+
+  private reportPlayer(data: Record<string, unknown>): void {
+    const text = (value: unknown) => (typeof value === 'string' ? value : null);
+    const before = this.player;
+    this.player = {
+      title: text(data.title),
+      artist: text(data.artist),
+      album: text(data.album),
+      cover: text(data.cover),
+      playing: data.playing === true,
+    };
+    const { title, artist, album } = this.player;
+    if (before.playing && !this.player.playing) this.speakers.cut();
+    if (title !== before.title || artist !== before.artist) {
+      this.speakers.describe(
+        title === null
+          ? null
+          : { title, artist: artist ?? '', album: album ?? '' },
+      );
+    }
+    this.host.onPlayer(this.player);
+    this.scheduleState();
   }
 
   private readCollection(data: Record<string, unknown>) {

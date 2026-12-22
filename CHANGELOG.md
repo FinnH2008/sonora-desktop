@@ -8,4 +8,5 @@ Die erste Fassung von Sonora für Windows.
 - Ohne Server starten: Musikordner auswählen, die App liest ihn ein und bemerkt neue Musik von selbst.
 - Der Koffer: Alben, Playlists, Favoriten und einzelne Titel mitnehmen und ohne Verbindung hören.
 - Was unterwegs passiert (gehörte Titel, Favoriten, Sterne), trägt die App beim Server nach.
+- AirPlay: Musik an einen oder mehrere Lautsprecher im Heimnetz schicken, samt Filtern und Equalizer.
 - Medientasten, Infobereich, Knöpfe in der Taskleiste und Start mit Windows.

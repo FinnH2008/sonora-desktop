@@ -17,8 +17,10 @@ import { CaseStage } from './CaseStage.js';
 import { ConnectStage } from './ConnectStage.js';
 import { collectionHash } from './format.js';
 import { SettingsStage } from './SettingsStage.js';
+import { SpeakerStage } from './SpeakerStage.js';
 import { type Panel, TitleBar } from './TitleBar.js';
 import { useDesktopState } from './useDesktop.js';
+import { useSpeakerSound } from './useSpeakerSound.js';
 import './shell.css';
 
 /** Einstellungen der Oberfläche; ihre Änderungen kommen über den Speicher an. */
@@ -65,6 +67,7 @@ function useConnectionNote(connection: Connection | null): string | null {
 function Shell() {
   const state = useDesktopState();
   const prefs = useUiPrefs();
+  useSpeakerSound(state);
   const [panel, setPanel] = useState<Panel | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const frameRef = useRef<HTMLIFrameElement>(null);
@@ -174,7 +177,9 @@ function Shell() {
                 ? state.local
                   ? 'Regal'
                   : 'Koffer'
-                : 'Einstellungen der App'
+                : panel === 'speakers'
+                  ? 'Lautsprecher'
+                  : 'Einstellungen der App'
             }
             className="sh-stage flex flex-col bg-[var(--st-bg)]"
             initial={{ y: '100%' }}
@@ -186,6 +191,7 @@ function Shell() {
               {(
                 [
                   ['case', state.local ? 'Regal' : 'Koffer'],
+                  ['speakers', 'Lautsprecher'],
                   ['settings', 'Einstellungen'],
                 ] as const
               ).map(([id, label]) => (
@@ -225,6 +231,8 @@ function Shell() {
             </div>
             {panel === 'case' ? (
               <CaseStage state={state} onAction={act} onOpen={open} />
+            ) : panel === 'speakers' ? (
+              <SpeakerStage state={state} onAction={act} />
             ) : (
               <SettingsStage state={state} onAction={act} />
             )}

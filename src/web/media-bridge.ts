@@ -22,6 +22,8 @@ export function bridgeMediaSession(): (command: PlayerCommand) => void {
     const state: PlayerReport = {
       title: media.metadata?.title ?? null,
       artist: media.metadata?.artist ?? null,
+      album: media.metadata?.album ?? null,
+      cover: media.metadata?.artwork[0]?.src ?? null,
       playing: media.playbackState === 'playing',
     };
     const next = JSON.stringify(state);
@@ -45,6 +47,7 @@ export function bridgeMediaSession(): (command: PlayerCommand) => void {
     });
   }
 
+  cutOnJump();
   return (command) => {
     const action: MediaSessionAction =
       command === 'next'
@@ -56,4 +59,25 @@ export function bridgeMediaSession(): (command: PlayerCommand) => void {
             : 'play';
     handlers.get(action)?.({ action });
   };
+}
+
+/** So nah am Ende gilt ein Wechsel als natürliches Ausklingen. */
+const FADE_OUT_SECONDS = 15;
+
+/**
+ * AirPlay-Lautsprecher haben zwei Sekunden Ton im Vorrat. Wer springt oder
+ * weiterschaltet, will den Rest nicht mehr hören. Läuft ein Titel dagegen
+ * einfach zu Ende, muss der Vorrat ausspielen.
+ */
+function cutOnJump(): void {
+  const isEarly = ({ duration, currentTime, ended }: HTMLMediaElement) =>
+    !ended && !(duration - currentTime < FADE_OUT_SECONDS);
+  const cut = (event: Event) => {
+    const { target } = event;
+    if (!(target instanceof HTMLMediaElement)) return;
+    if (event.type === 'seeking' ? target.paused : !isEarly(target)) return;
+    void callDesktop('speakers/cut').catch(() => undefined);
+  };
+  document.addEventListener('pause', cut, true);
+  document.addEventListener('seeking', cut, true);
 }

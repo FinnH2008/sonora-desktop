@@ -1,5 +1,7 @@
 /** Was die App selbst über sich weiß; Rahmen und Hauptprozess teilen es. */
 
+import type { UpnpRendererProfile } from '@sonora/core';
+
 export type CollectionKind = 'album' | 'playlist' | 'favorites' | 'track';
 
 /** `chosen`: Der Mensch hat den Offline-Modus eingeschaltet. */
@@ -48,6 +50,19 @@ export interface LocalState {
   };
 }
 
+/** Ein AirPlay-Lautsprecher im Heimnetz. */
+export interface SpeakerView {
+  id: string;
+  name: string;
+  /** Welche Zeichnung am besten passt. */
+  look: UpnpRendererProfile;
+  status: 'off' | 'connecting' | 'playing' | 'failed';
+  problem: string | null;
+  /** 0 bis 1. */
+  volume: number;
+  asksPassword: boolean;
+}
+
 export interface DesktopState {
   version: string;
   /** `null`, solange die App mit einem Server arbeitet. */
@@ -66,6 +81,8 @@ export interface DesktopState {
   /** Änderungen, die der Server noch nicht kennt. */
   unsent: number;
   settings: DesktopSettings;
+  speakers: { found: SpeakerView[]; searching: boolean; active: boolean };
+  player: PlayerReport;
 }
 
 export type PlayerCommand = 'toggle' | 'next' | 'previous';
@@ -73,6 +90,9 @@ export type PlayerCommand = 'toggle' | 'next' | 'previous';
 export interface PlayerReport {
   title: string | null;
   artist: string | null;
+  album: string | null;
+  /** Adresse des Covers innerhalb der App. */
+  cover: string | null;
   playing: boolean;
 }
 

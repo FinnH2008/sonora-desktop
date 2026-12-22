@@ -72,7 +72,13 @@ let window: BrowserWindow | null = null;
 let tray: Tray | null = null;
 let desktop: Desktop | null = null;
 let quitting = false;
-let player: PlayerReport = { title: null, artist: null, playing: false };
+let player: PlayerReport = {
+  title: null,
+  artist: null,
+  album: null,
+  cover: null,
+  playing: false,
+};
 
 function showWindow(): void {
   if (!window) return;
@@ -326,16 +332,27 @@ function start(): void {
   });
 
   session.defaultSession.setPermissionRequestHandler(
-    (_contents, permission, allow) => {
+    (_contents, permission, allow, { isMainFrame }) => {
       allow(
-        [
-          'fullscreen',
-          'clipboard-sanitized-write',
-          'screen-wake-lock',
-        ].includes(permission),
+        (permission === 'display-capture' && isMainFrame) ||
+          [
+            'fullscreen',
+            'clipboard-sanitized-write',
+            'screen-wake-lock',
+          ].includes(permission),
       );
     },
   );
+  // Für AirPlay nimmt der Rahmen den Ton des eigenen Fensters auf, nie den
+  // anderer Programme. Solange das läuft, schweigt der Rechner selbst.
+  session.defaultSession.setDisplayMediaRequestHandler((request, answer) => {
+    const frame = window?.webContents.mainFrame;
+    if (!frame || request.frame?.frameTreeNodeId !== frame.frameTreeNodeId) {
+      answer({});
+      return;
+    }
+    answer({ audio: frame, enableLocalEcho: false });
+  });
   powerMonitor.on('resume', () => {
     void active.link.probe();
   });

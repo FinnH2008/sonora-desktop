@@ -31,11 +31,22 @@ Ohne Server spielt die App MP3, FLAC, AAC/M4A, Ogg Vorbis, Opus und WAV. ALAC, W
 - **Gehörte Titel** aus der Zeit ohne Verbindung trägt die App später nach. Der Server vermerkt sie mit dem Zeitpunkt, zu dem die Verbindung zurückkam.
 - **Offline-Modus** in den Einstellungen: Die App fragt den Server dann gar nicht erst.
 
+## AirPlay
+
+Oben rechts auf **Lautsprecher** klicken, dann auf ein Gerät im Heimnetz, gern auch auf mehrere zugleich. Zu hören ist genau das, was sonst aus dem Rechner käme, also auch Filter und Equalizer.
+
+- Klassisches AirPlay (AirPort Express, Verstärker, viele Boxen) und AirPlay 2 mit Kopplung ohne Code (HomePod und ähnliche).
+- Beim HomePod muss in der Home-App der Zugriff für „Alle im selben Netzwerk“ erlaubt sein. Geräte, die einen Code auf dem Fernseher zeigen, kann die App noch nicht koppeln.
+- Lautsprecher halten zwei Sekunden Ton im Vorrat. Deshalb beginnt ein Titel dort etwas später, und mitlaufende Songtexte sind so lange voraus.
+- Fragt Windows beim ersten Mal nach der Firewall, erlaube Sonora den Zugriff in privaten Netzwerken.
+
+Geprüft ist das gegen den freien Empfänger Shairport Sync, nicht gegen echte Geräte von Apple.
+
 ## Sicherheit
 
 - Der Anmeldeschlüssel liegt mit deinem Windows-Konto verschlüsselt auf der Platte. Die Oberfläche bekommt ihn nie zu sehen.
 - Die Oberfläche läuft abgeschottet ohne Zugriff auf Dateien oder Programme.
-- Die App spricht nur mit deinem Server. Es gibt keine Messung und keine automatischen Updates.
+- Die App spricht nur mit deinem Server und den Lautsprechern, die du anklickst. Es gibt keine Messung und keine automatischen Updates.
 
 ## Entwickeln
 
