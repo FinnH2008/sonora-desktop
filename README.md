@@ -1,6 +1,6 @@
 # Sonora für Windows
 
-Die Windows-App zu [Sonora](https://github.com/FinnH2008/Sonora---Audio). Sie bringt die ganze Oberfläche mit und braucht keinen Browser.
+Die Windows-App zu [Sonora](https://github.com/FinnH2008/Sonora). Sie bringt die ganze Oberfläche mit und braucht keinen Browser.
 
 ## Herunterladen
 
@@ -76,7 +76,7 @@ pnpm run dist       # Installer und tragbare Fassung, nur unter Windows
 | `src/web`    | Die Stellen, an denen die Oberfläche in der App anders arbeitet als im Browser |
 | `vendor/`    | Oberfläche und Kern aus dem Sonora-Repository, nie von Hand ändern             |
 
-Eine neue Fassung davon holt `pnpm sync ../Sonora---Audio`. Welcher Stand drinsteckt, steht in `vendor/sonora/VERSION.json`.
+Eine neue Fassung davon holt `pnpm sync ../sonora`. Welcher Stand drinsteckt, steht in `vendor/sonora/VERSION.json`.
 
 Eine neue Version erscheint, sobald ein Tag wie `v1.1.0` hochgeladen ist. GitHub baut sie auf Windows, bedient sie zur Probe und legt sie unter Releases ab.
 

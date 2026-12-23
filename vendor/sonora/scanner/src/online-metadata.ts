@@ -16,7 +16,7 @@ export const DEFAULT_COVER_ART_ARCHIVE_BASE_URL = 'https://coverartarchive.org';
 export const DEFAULT_WIKIDATA_BASE_URL = 'https://www.wikidata.org';
 export const DEFAULT_COMMONS_BASE_URL = 'https://commons.wikimedia.org';
 export const SONORA_METADATA_USER_AGENT =
-  'Sonora/1.0 (+https://github.com/FinnH2008/Sonora---Audio)';
+  'Sonora/1.0 (+https://github.com/FinnH2008/Sonora)';
 
 const REQUEST_TIMEOUT_MS = 8_000;
 const DEFAULT_MIN_INTERVAL_MS = 1_100;

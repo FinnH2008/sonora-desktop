@@ -1,7 +1,7 @@
 /**
  * Holt Oberfläche und Kern aus einem Sonora-Checkout nach vendor/sonora.
  *
- *   node scripts/sync-sonora.mjs ../Sonora---Audio
+ *   node scripts/sync-sonora.mjs ../sonora
  *
  * Unter vendor/ wird nichts von Hand geändert: Was die Desktop-App anders
  * macht, liegt in src/web und wird beim Bauen eingesetzt (vite.config.ts).
@@ -12,7 +12,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const source = path.resolve(process.argv[2] ?? '../Sonora---Audio');
+const source = path.resolve(process.argv[2] ?? '../sonora');
 const target = path.join(root, 'vendor/sonora');
 
 if (!fs.existsSync(path.join(source, 'packages/web/src/App.tsx'))) {
