@@ -21,6 +21,7 @@ import { Desktop } from './desktop.js';
 import type { LaunchEngine } from './local-engine.js';
 import { serveStatic } from './static-files.js';
 import { SettingsStore } from './settings.js';
+import { closeWhenUnread, twoLanes } from './web-fetch.js';
 
 const SCHEME = 'sonora';
 const ORIGIN = `${SCHEME}://app`;
@@ -304,7 +305,12 @@ function start(): void {
       return filePaths[0] ?? null;
     },
     launchEngine,
-    fetch: (url, init) => net.fetch(url, init),
+    fetch: closeWhenUnread(
+      twoLanes(
+        (url, init) => net.fetch(url, init),
+        (url, init) => session.fromPartition('ton').fetch(url, init),
+      ),
+    ),
     seal: (secret) =>
       safeStorage.isEncryptionAvailable()
         ? safeStorage.encryptString(secret).toString('base64')
