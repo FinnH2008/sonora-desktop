@@ -40,7 +40,7 @@ jobs:
       - name: Die fertige App bedienen
         run: pnpm test:app release/win-unpacked/Sonora.exe
 
-      - name: Installieren, starten, entfernen
+      - name: Installieren und starten
         shell: pwsh
         run: |
           $setup = Get-ChildItem release/Sonora-Setup-*.exe
@@ -53,6 +53,18 @@ jobs:
           Start-Sleep 8
           if ($app.HasExited) { throw 'Die installierte App ist gleich wieder beendet.' }
           Stop-Process -Name Sonora -Force
+          Add-Content $env:GITHUB_ENV "SONORA_EXE=$exe"
+          Add-Content $env:GITHUB_ENV "SONORA_SETUP=$($setup.FullName)"
+
+      - name: Die installierte App erneuert sich selbst
+        shell: pwsh
+        run: node tests/update.e2e.mjs $env:SONORA_EXE $env:SONORA_SETUP
+
+      - name: Entfernen
+        shell: pwsh
+        run: |
+          $exe = $env:SONORA_EXE
+          Stop-Process -Name Sonora -Force -ErrorAction SilentlyContinue
           Start-Sleep 2
           $uninstall = Get-ChildItem (Split-Path $exe) -Filter 'Uninstall*.exe'
           Start-Process $uninstall.FullName -ArgumentList '/S' -Wait
