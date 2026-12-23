@@ -5,6 +5,7 @@ import { SPEAKER_STYLES } from '../../vendor/sonora/web/src/features/remote/spea
 import { SPRING } from '../../vendor/sonora/web/src/studio/motion.js';
 import { useCoverPalette } from '../../vendor/sonora/web/src/studio/CatalogParts.js';
 import type { DesktopState, SpeakerView } from '../shared/state.js';
+import { useShelf } from './useShelf.js';
 import { soundLevel } from './useSpeakerSound.js';
 
 const SEARCH_AGAIN_MS = 12_000;
@@ -238,6 +239,61 @@ function Place({
   );
 }
 
+/** Zeigt, dass auf dieser Seite noch Lautsprecher stehen. */
+function ShelfButton({
+  side,
+  isShown,
+  onClick,
+}: {
+  side: 'left' | 'right';
+  isShown: boolean;
+  onClick: () => void;
+}) {
+  const away = side === 'left' ? -24 : 24;
+  return (
+    <AnimatePresence>
+      {isShown ? (
+        <motion.button
+          type="button"
+          aria-label={
+            side === 'left'
+              ? 'Lautsprecher weiter links'
+              : 'Lautsprecher weiter rechts'
+          }
+          className="ap-more"
+          data-side={side}
+          onClick={onClick}
+          initial={{ opacity: 0, x: away }}
+          animate={{ opacity: 1, x: 0 }}
+          exit={{ opacity: 0, x: away }}
+          whileTap={{ scale: 0.86 }}
+          transition={SPRING.bouncy}
+        >
+          <svg
+            width="20"
+            height="20"
+            viewBox="0 0 20 20"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path
+              d={
+                side === 'left'
+                  ? 'M12.5 4L6.5 10L12.5 16'
+                  : 'M7.5 4L13.5 10L7.5 16'
+              }
+            />
+          </svg>
+        </motion.button>
+      ) : null}
+    </AnimatePresence>
+  );
+}
+
 /** Alle Lautsprecher im Raum: antippen, und die Musik zieht um. */
 export function SpeakerStage({
   state,
@@ -247,6 +303,9 @@ export function SpeakerStage({
   onAction: Act;
 }) {
   const { speakers, player } = state;
+  const roomRef = useRef<HTMLDivElement | null>(null);
+  const rowRef = useRef<HTMLUListElement | null>(null);
+  const shelf = useShelf(roomRef, rowRef, speakers.found.length);
   const level = useSpring(soundLevel, { stiffness: 500, damping: 26 });
   const palette = useCoverPalette(player.cover, player.title ?? 'Raum');
   const cone = useTransform(level, [0, 1], [1, 1.16]);
@@ -275,6 +334,7 @@ export function SpeakerStage({
 
   return (
     <motion.div
+      ref={roomRef}
       className="ap-room"
       style={{
         ['--ap-cone' as string]: cone,
@@ -313,63 +373,85 @@ export function SpeakerStage({
         </p>
       </header>
 
-      <ul className="ap-row">
-        <Place
-          index={0}
-          light="var(--st-accent)"
-          isOn={!speakers.active}
-          isBusy={false}
-          label="Dieser Rechner"
-          note={speakers.active ? 'Schweigt solange' : 'Spielt hier'}
-          isProblem={false}
-          onToggle={() => {
-            if (speakers.active) onAction('speakers/off');
+      <div className="ap-shelf">
+        <motion.ul
+          ref={rowRef}
+          layoutScroll
+          className="ap-row"
+          data-left={shelf.ends.left}
+          data-right={shelf.ends.right}
+        >
+          <Place
+            index={0}
+            light="var(--st-accent)"
+            isOn={!speakers.active}
+            isBusy={false}
+            label="Dieser Rechner"
+            note={speakers.active ? 'Schweigt solange' : 'Spielt hier'}
+            isProblem={false}
+            onToggle={() => {
+              if (speakers.active) onAction('speakers/off');
+            }}
+            drawing={<Laptop cover={player.cover} isOn={!speakers.active} />}
+          />
+          <AnimatePresence>
+            {speakers.found.map((speaker, index) => {
+              const isOn = speaker.status === 'playing';
+              const isBusy = speaker.status === 'connecting';
+              return (
+                <Place
+                  key={speaker.id}
+                  index={index + 1}
+                  light={SPEAKER_STYLES[speaker.look].light}
+                  isOn={isOn}
+                  isBusy={isBusy}
+                  label={speaker.name}
+                  note={
+                    speaker.asksPassword && !speaker.problem
+                      ? 'Will ein Passwort'
+                      : describe(speaker)
+                  }
+                  isProblem={speaker.problem !== null}
+                  onToggle={() => {
+                    onAction(isOn || isBusy ? 'speakers/off' : 'speakers/on', {
+                      id: speaker.id,
+                    });
+                  }}
+                  drawing={
+                    <SpeakerBody
+                      profile={speaker.look}
+                      isPlaying={isOn}
+                      volume={speaker.volume * 100}
+                      coverSrc={player.cover}
+                      className="w-full"
+                    />
+                  }
+                >
+                  {speaker.asksPassword ? (
+                    <PasswordForm speaker={speaker} act={onAction} />
+                  ) : isOn ? (
+                    <Volume speaker={speaker} act={onAction} />
+                  ) : null}
+                </Place>
+              );
+            })}
+          </AnimatePresence>
+        </motion.ul>
+        <ShelfButton
+          side="left"
+          isShown={shelf.ends.left}
+          onClick={() => {
+            shelf.step(-1);
           }}
-          drawing={<Laptop cover={player.cover} isOn={!speakers.active} />}
         />
-        <AnimatePresence>
-          {speakers.found.map((speaker, index) => {
-            const isOn = speaker.status === 'playing';
-            const isBusy = speaker.status === 'connecting';
-            return (
-              <Place
-                key={speaker.id}
-                index={index + 1}
-                light={SPEAKER_STYLES[speaker.look].light}
-                isOn={isOn}
-                isBusy={isBusy}
-                label={speaker.name}
-                note={
-                  speaker.asksPassword && !speaker.problem
-                    ? 'Will ein Passwort'
-                    : describe(speaker)
-                }
-                isProblem={speaker.problem !== null}
-                onToggle={() => {
-                  onAction(isOn || isBusy ? 'speakers/off' : 'speakers/on', {
-                    id: speaker.id,
-                  });
-                }}
-                drawing={
-                  <SpeakerBody
-                    profile={speaker.look}
-                    isPlaying={isOn}
-                    volume={speaker.volume * 100}
-                    coverSrc={player.cover}
-                    className="w-full"
-                  />
-                }
-              >
-                {speaker.asksPassword ? (
-                  <PasswordForm speaker={speaker} act={onAction} />
-                ) : isOn ? (
-                  <Volume speaker={speaker} act={onAction} />
-                ) : null}
-              </Place>
-            );
-          })}
-        </AnimatePresence>
-      </ul>
+        <ShelfButton
+          side="right"
+          isShown={shelf.ends.right}
+          onClick={() => {
+            shelf.step(1);
+          }}
+        />
+      </div>
 
       <p
         role="status"

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { type CollectionView, SILENCE } from '../src/shared/state.js';
-import { sleevePose } from '../src/shell/crate-model.js';
+import { panSteps, sleevePose } from '../src/shell/crate-model.js';
+import { shelfEnds, wheelShift } from '../src/shell/useShelf.js';
 import { armAngle, playerProgress } from '../src/shell/player-time.js';
 import {
   collectionHash,
@@ -73,6 +74,12 @@ describe('Koffer', () => {
   });
 });
 
+it('blättert im Koffer mit, während man zieht', () => {
+  expect(panSteps({ x: 3, y: -20 })).toBe(0);
+  expect(panSteps({ x: 10, y: -120 })).toBe(2);
+  expect(panSteps({ x: 60, y: 5 })).toBe(-1);
+});
+
 describe('Zeit des Titels', () => {
   const song = {
     ...SILENCE,
@@ -94,5 +101,29 @@ describe('Zeit des Titels', () => {
   it('führt den Tonarm von außen nach innen', () => {
     expect(armAngle(SILENCE, 0)).toBeLessThan(0);
     expect(armAngle(song, 1000)).toBeLessThan(armAngle(song, 100_000));
+  });
+});
+
+describe('Lautsprecher-Regal', () => {
+  const turn = { deltaX: 0, deltaY: 0, deltaMode: 0 };
+
+  it('macht aus dem Mausrad eine Bewegung zur Seite', () => {
+    expect(wheelShift({ ...turn, deltaY: 100 })).toBe(100);
+    expect(wheelShift({ ...turn, deltaX: -40, deltaY: 3 })).toBe(-40);
+    expect(wheelShift({ ...turn, deltaY: 3, deltaMode: 1 })).toBe(102);
+  });
+
+  it('weiß, auf welcher Seite noch Lautsprecher stehen', () => {
+    const row = { scrollLeft: 0, scrollWidth: 1800, clientWidth: 1000 };
+    expect(shelfEnds(row)).toEqual({ left: false, right: true });
+    expect(shelfEnds({ ...row, scrollLeft: 400 })).toEqual({
+      left: true,
+      right: true,
+    });
+    expect(shelfEnds({ ...row, scrollLeft: 800 }).right).toBe(false);
+    expect(shelfEnds({ ...row, scrollWidth: 1000 })).toEqual({
+      left: false,
+      right: false,
+    });
   });
 });

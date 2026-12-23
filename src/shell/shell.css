@@ -426,9 +426,56 @@ body {
   }
 }
 
+.ap-shelf {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+}
+
+.ap-more {
+  position: absolute;
+  top: 42%;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--st-text);
+  color: var(--st-bg);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+}
+
+.ap-more[data-side='left'] {
+  left: 18px;
+}
+
+.ap-more[data-side='right'] {
+  right: 18px;
+}
+
+/* Am Rand läuft das Regal aus, wenn dort noch etwas steht. */
+.ap-row[data-left='true'] {
+  --ap-fade-left: 110px;
+}
+
+.ap-row[data-right='true'] {
+  --ap-fade-right: 110px;
+}
+
 .ap-row {
   position: relative;
   display: flex;
+  min-width: 0;
+  user-select: none;
+  mask-image: linear-gradient(
+    90deg,
+    transparent,
+    #000 var(--ap-fade-left, 0px),
+    #000 calc(100% - var(--ap-fade-right, 0px)),
+    transparent
+  );
   align-items: center;
   gap: clamp(8px, 2vw, 40px);
   overflow: auto hidden;
