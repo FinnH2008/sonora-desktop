@@ -1,3 +1,4 @@
+import { restWhileHidden } from '../shared/quiet.js';
 import {
   onlineManager,
   QueryClient,
@@ -8,6 +9,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from '../../vendor/sonora/web/src/App.js';
 import { SonoraApiClientError } from '../../vendor/sonora/web/src/client.js';
+import { restPulse } from '../../vendor/sonora/web/src/studio/audio-pulse.js';
 import { listenToDesktop } from '../shared/desktop-client.js';
 import type { Connection } from '../shared/state.js';
 import { bridgeMediaSession } from './media-bridge.js';
@@ -49,6 +51,8 @@ function refreshSoon(): void {
     Math.max(0, refreshedAt + REFRESH_GAP_MS - Date.now()),
   );
 }
+
+restWhileHidden(restPulse);
 
 const runCommand = bridgeMediaSession();
 let connection: Connection | null = null;

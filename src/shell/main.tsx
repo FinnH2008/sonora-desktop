@@ -1,3 +1,4 @@
+import { restWhileHidden } from '../shared/quiet.js';
 import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 import {
   StrictMode,
@@ -354,6 +355,8 @@ function Shell() {
     </>
   );
 }
+
+restWhileHidden();
 
 const root = document.getElementById('root');
 if (root) {

@@ -335,6 +335,13 @@ function createWindow(store: SettingsStore): BrowserWindow {
     window = null;
     mini?.destroy();
   });
+  const reportVisible = () => {
+    desktop?.setVisible(created.isVisible() && !created.isMinimized());
+  };
+  created.on('show', reportVisible);
+  created.on('hide', reportVisible);
+  created.on('minimize', reportVisible);
+  created.on('restore', reportVisible);
   // Fährt Windows herunter, bliebe ein begonnenes Update halb liegen.
   created.on('session-end', () => {
     isWindowsEnding = true;
@@ -342,6 +349,7 @@ function createWindow(store: SettingsStore): BrowserWindow {
   // Mit „--hidden“ startet Windows die App beim Anmelden im Infobereich.
   created.once('ready-to-show', () => {
     if (!process.argv.includes('--hidden')) created.show();
+    reportVisible();
     updateThumbar();
   });
 

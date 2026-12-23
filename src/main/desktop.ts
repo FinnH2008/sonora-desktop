@@ -134,6 +134,7 @@ export class Desktop {
   private local: LocalEngine | null = null;
   private readonly speakers: Speakers;
   private player: PlayerReport = SILENCE;
+  private isVisible = true;
   private token: string | null;
   /** Für diese Sitzung, falls Windows gerade nichts verschlüsseln kann. */
   private readonly parkedTokens = new Map<string, string>();
@@ -210,6 +211,7 @@ export class Desktop {
         userName: known.user?.name ?? null,
       })),
       hasLocalMusic: this.hasLocalMusic,
+      visible: this.isVisible,
       update: this.host.update?.state ?? null,
       connection: this.local ? 'online' : this.link.connection,
       userName: this.local ? this.host.userName : (user?.name ?? null),
@@ -246,6 +248,12 @@ export class Desktop {
   }
 
   /** Von außen: Etwas am Zustand hat sich geändert. */
+  setVisible(isVisible: boolean): void {
+    if (this.isVisible === isVisible) return;
+    this.isVisible = isVisible;
+    this.refresh();
+  }
+
   refresh(): void {
     this.scheduleState();
   }

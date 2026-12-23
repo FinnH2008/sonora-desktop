@@ -92,6 +92,8 @@ export interface DesktopState {
   knownServers: KnownServer[];
   /** Auf diesem Rechner liegt schon eine eingelesene Mediathek. */
   hasLocalMusic: boolean;
+  /** Ist das große Fenster zu sehen? Sonst ruht alle Bewegung darin. */
+  visible: boolean;
   /** `null`, wenn sich diese Fassung nicht selbst erneuert. */
   update: UpdateState | null;
   connection: Connection;

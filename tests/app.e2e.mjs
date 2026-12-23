@@ -262,6 +262,13 @@ try {
     await run.ui().getByText('Ruhig').first().waitFor();
     await run.page.waitForTimeout(1500);
     await run.shot('5-galaxie');
+    // Schnelles Blättern darf die Bühne nicht aus dem Tritt bringen.
+    for (let round = 0; round < 6; round += 1) {
+      for (const view of ['radio', 'alarm', 'overview', 'galaxy']) {
+        await open(view);
+        await run.page.waitForTimeout(round * 40);
+      }
+    }
     await open('radio');
     await run.ui().getByRole('heading', { name: 'Radio' }).first().waitFor();
     await open('alarm');
@@ -362,6 +369,27 @@ try {
     assert.ok(Date.now() - start < 3000, 'Der Ton blockiert die Seiten');
     await run.call('command', { command: 'toggle' });
     server.audio = () => song;
+  });
+
+  await step('ruht versteckt und spielt trotzdem weiter', async () => {
+    const setShown = (shown) =>
+      run.app.evaluate(({ BrowserWindow }, next) => {
+        const [main] = BrowserWindow.getAllWindows();
+        if (next) main.show();
+        else main.hide();
+      }, shown);
+    const frame = run.page.frames().find((item) => item.url().includes('ui.'));
+    const isQuiet = () =>
+      frame.evaluate(() => document.documentElement.hasAttribute('data-quiet'));
+    await setShown(false);
+    await untilReady(isQuiet);
+    await run.call('command', { command: 'toggle' });
+    await playing(run);
+    await run.call('command', { command: 'next' });
+    await playing(run);
+    await run.call('command', { command: 'toggle' });
+    await setShown(true);
+    await untilReady(async () => !(await isQuiet()));
   });
 
   await step('schrumpft zum kleinen Plattenspieler und zurück', async () => {

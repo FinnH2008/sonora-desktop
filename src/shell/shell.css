@@ -2,6 +2,7 @@
 @import '../../vendor/sonora/web/src/studio/studio.css';
 
 @import './record.css';
+@import '../shared/quiet.css';
 
 @source '../../vendor/sonora/web/src/design-system';
 @source '.';
