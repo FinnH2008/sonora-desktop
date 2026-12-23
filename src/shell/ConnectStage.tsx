@@ -5,9 +5,14 @@ import {
   logoDataUrl,
 } from '../../vendor/sonora/web/src/components/BrandLogo.js';
 import { loadUiPrefs } from '../../vendor/sonora/web/src/prefs.js';
+import { ConfirmDialog } from '../../vendor/sonora/web/src/design-system/components.js';
 import { SPRING } from '../../vendor/sonora/web/src/studio/motion.js';
 import { callDesktop } from '../shared/desktop-client.js';
-import type { FoundServer } from '../shared/state.js';
+import type {
+  DesktopState,
+  FoundServer,
+  KnownServer,
+} from '../shared/state.js';
 import { Sonar, type SonarMood, sonarSpot } from './Sonar.js';
 
 const rise = (delay: number) => ({
@@ -17,12 +22,14 @@ const rise = (delay: number) => ({
 });
 
 /** Erster Start: Wo steht der Server? */
-export function ConnectStage() {
+export function ConnectStage({ state }: { state: DesktopState }) {
+  const { knownServers, hasLocalMusic } = state;
   const [address, setAddress] = useState('');
   const [pulse, setPulse] = useState(0);
   const [busy, setBusy] = useState<'connect' | 'search' | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [found, setFound] = useState<FoundServer[] | null>(null);
+  const [leaving, setLeaving] = useState<KnownServer | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const logo = loadUiPrefs().logoVariant ?? LOGO_VARIANTS[0]?.id ?? 'rille';
 
@@ -56,7 +63,7 @@ export function ConnectStage() {
     setPulse((value) => value + 1);
     setProblem(null);
     try {
-      await callDesktop('folders/add');
+      await callDesktop(hasLocalMusic ? 'local/open' : 'folders/add');
     } catch {
       setProblem('Dieser Ordner lässt sich nicht öffnen.');
     }
@@ -87,8 +94,12 @@ export function ConnectStage() {
     <motion.section
       aria-label="Mit dem Server verbinden"
       className="sh-stage grid items-center overflow-y-auto bg-[var(--st-bg)] lg:grid-cols-[minmax(400px,5fr)_6fr]"
-      exit={{ opacity: 0, scale: 1.12, filter: 'blur(14px)' }}
-      transition={SPRING.glide}
+      exit={{
+        opacity: 0,
+        scale: 1.12,
+        filter: 'blur(14px)',
+        transition: { duration: 0.35 },
+      }}
     >
       <div className="relative order-2 mx-auto w-full max-w-[460px] px-8 pb-12 lg:order-1 lg:mr-0 lg:pb-0">
         <motion.h1
@@ -105,6 +116,66 @@ export function ConnectStage() {
           kannst später jederzeit wechseln.
         </motion.p>
 
+        {knownServers.length > 0 ? (
+          <motion.ul
+            {...rise(0.25)}
+            aria-label="Deine Server"
+            className="mt-7 border-y border-[var(--st-hairline)]"
+          >
+            <AnimatePresence initial={false}>
+              {knownServers.map((known) => (
+                <motion.li
+                  key={known.origin}
+                  layout
+                  exit={{ opacity: 0, x: 60, height: 0 }}
+                  transition={SPRING.soft}
+                  className="flex items-center border-b border-[var(--st-hairline)] last:border-0"
+                >
+                  <motion.button
+                    type="button"
+                    disabled={busy !== null}
+                    whileHover="over"
+                    whileTap={{ scale: 0.98 }}
+                    className="flex min-w-0 flex-1 items-center gap-4 py-3 text-left disabled:opacity-50"
+                    onClick={() => {
+                      setPulse((value) => value + 1);
+                      void connect(known.origin);
+                    }}
+                  >
+                    <motion.span
+                      aria-hidden="true"
+                      className="relative h-11 w-11 shrink-0"
+                      variants={{ over: { rotate: 140, scale: 1.08 } }}
+                      transition={SPRING.glide}
+                    >
+                      <span className="kf-disc" />
+                    </motion.span>
+                    <span className="min-w-0">
+                      <span className="block truncate text-[16px] font-semibold">
+                        {known.name}
+                      </span>
+                      <span className="block truncate text-[14px] text-[var(--st-text-2)]">
+                        {new URL(known.origin).host}
+                        {known.userName ? `, als ${known.userName}` : ''}
+                      </span>
+                    </span>
+                  </motion.button>
+                  <button
+                    type="button"
+                    aria-label={`${known.name} vergessen`}
+                    className="h-10 shrink-0 rounded-full px-3 text-[14px] font-semibold text-[var(--st-text-2)] hover:text-[var(--sn-danger)]"
+                    onClick={() => {
+                      setLeaving(known);
+                    }}
+                  >
+                    Entfernen
+                  </button>
+                </motion.li>
+              ))}
+            </AnimatePresence>
+          </motion.ul>
+        ) : null}
+
         <motion.form {...rise(0.3)} onSubmit={submit} className="mt-8">
           <label htmlFor="address" className="sr-only">
             Adresse deines Servers
@@ -113,7 +184,7 @@ export function ConnectStage() {
             <input
               id="address"
               ref={inputRef}
-              autoFocus
+              autoFocus={knownServers.length === 0}
               value={address}
               onChange={(event) => {
                 setAddress(event.target.value);
@@ -204,10 +275,14 @@ export function ConnectStage() {
           </span>
           <span>
             <span className="block text-[17px] font-semibold">
-              Ohne Server starten
+              {hasLocalMusic
+                ? 'Zurück zur Musik auf diesem Rechner'
+                : 'Ohne Server starten'}
             </span>
             <span className="block text-[14.5px] leading-snug text-[var(--st-text-2)]">
-              Wähle deinen Musikordner. Alles bleibt auf diesem Rechner.
+              {hasLocalMusic
+                ? 'Deine Ordner und Playlists sind noch da.'
+                : 'Wähle deinen Musikordner. Alles bleibt auf diesem Rechner.'}
             </span>
           </span>
         </motion.button>
@@ -268,6 +343,22 @@ export function ConnectStage() {
           })}
         </AnimatePresence>
       </div>
+      <ConfirmDialog
+        open={leaving !== null}
+        title={`„${leaving?.name ?? 'Server'}“ entfernen?`}
+        description="Die App vergisst Adresse und Anmeldung und löscht den Koffer dazu von diesem Rechner. Auf dem Server ändert sich nichts."
+        confirmLabel="Entfernen"
+        onCancel={() => {
+          setLeaving(null);
+        }}
+        onConfirm={() => {
+          const origin = leaving?.origin;
+          setLeaving(null);
+          void callDesktop('servers/remove', { origin }).catch(() => {
+            setProblem('Das hat nicht geklappt.');
+          });
+        }}
+      />
     </motion.section>
   );
 }

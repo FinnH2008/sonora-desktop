@@ -1,13 +1,15 @@
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import type {
-  CollectionKind,
-  DesktopEvent,
-  DesktopSettings,
-  DesktopState,
-  PlayerCommand,
-  PlayerReport,
+import {
+  type CollectionKind,
+  type DesktopEvent,
+  type DesktopSettings,
+  type DesktopState,
+  type PlayerCommand,
+  type PlayerReport,
+  SILENCE,
+  type UpdateState,
 } from '../shared/state.js';
 import { Speakers } from './airplay/speakers.js';
 import { discoverServers } from './discovery.js';
@@ -36,6 +38,16 @@ export interface Host {
   onPlayer: (report: PlayerReport) => void;
   onTheme: (theme: 'dark' | 'light') => void;
   onState: (state: DesktopState) => void;
+  /** `null`, wenn sich diese Fassung nicht selbst erneuert. */
+  update: {
+    readonly state: UpdateState | null;
+    look: () => void;
+    /** Beendet die App, spielt die neue Fassung ein und startet sie. */
+    install: () => void;
+  } | null;
+  /** Öffnet den kleinen Plattenspieler oder schließt ihn wieder. */
+  toggleMini: () => void;
+  showMain: () => void;
 }
 
 /** Leseantworten, die unterwegs noch einmal gebraucht werden. */
@@ -46,6 +58,7 @@ const REMEMBERED = [
   /^\/api\/v1\/(?:history\/continue|discover\/hubs|player\/state|stats|scrobbling\/status|ai-playlists\/status)$/,
 ];
 const MAX_REMEMBERED_BYTES = 8 * 1024 * 1024;
+const MAX_KNOWN_SERVERS = 6;
 const REFRESH_EVERY_MS = 30 * 60_000;
 const COVER_FRESH_MS = 24 * 60 * 60_000;
 const COVER_CACHE_BYTES = 300 * 1024 * 1024;
@@ -120,14 +133,10 @@ export class Desktop {
   private downloads: Downloads | null = null;
   private local: LocalEngine | null = null;
   private readonly speakers: Speakers;
-  private player: PlayerReport = {
-    title: null,
-    artist: null,
-    album: null,
-    cover: null,
-    playing: false,
-  };
+  private player: PlayerReport = SILENCE;
   private token: string | null;
+  /** Für diese Sitzung, falls Windows gerade nichts verschlüsseln kann. */
+  private readonly parkedTokens = new Map<string, string>();
   private readonly listeners = new Set<(event: DesktopEvent) => void>();
   private stateTimer: NodeJS.Timeout | null = null;
   private readonly refreshTimer: NodeJS.Timeout;
@@ -182,12 +191,26 @@ export class Desktop {
   }
 
   get state(): DesktopState {
-    const { server, user, quality, closeToTray, autostart } =
-      this.settings.current;
+    const {
+      server,
+      user,
+      knownServers,
+      quality,
+      closeToTray,
+      autostart,
+      autoUpdate,
+    } = this.settings.current;
     return {
       version: this.host.version,
       local: this.local?.status.local ?? null,
       server: this.local ? null : server,
+      knownServers: knownServers.map((known) => ({
+        origin: known.origin,
+        name: known.name,
+        userName: known.user?.name ?? null,
+      })),
+      hasLocalMusic: this.hasLocalMusic,
+      update: this.host.update?.state ?? null,
       connection: this.local ? 'online' : this.link.connection,
       userName: this.local ? this.host.userName : (user?.name ?? null),
       collections:
@@ -204,7 +227,7 @@ export class Desktop {
         freeBytes: this.freeBytes,
       },
       unsent: this.library?.outboxSize ?? 0,
-      settings: { quality, closeToTray, autostart },
+      settings: { quality, closeToTray, autostart, autoUpdate },
       speakers: {
         found: this.speakers.views(),
         searching: this.speakers.isSearching,
@@ -220,6 +243,11 @@ export class Desktop {
     this.link.dispose();
     await this.speakers.turnAllOff();
     await this.closeLibrary();
+  }
+
+  /** Von außen: Etwas am Zustand hat sich geändert. */
+  refresh(): void {
+    this.scheduleState();
   }
 
   sendCommand(command: PlayerCommand): void {
@@ -295,6 +323,24 @@ export class Desktop {
       case 'disconnect':
         await this.disconnect();
         return json(this.state);
+      case 'servers/remove':
+        await this.removeServer(String(data.origin ?? ''));
+        return json(this.state);
+      case 'local/open':
+        if (this.hasLocalMusic) await this.openLocal();
+        return json(this.state);
+      case 'update/look':
+        this.host.update?.look();
+        return json(this.state);
+      case 'update/install':
+        this.host.update?.install();
+        return json({});
+      case 'window/mini':
+        this.host.toggleMini();
+        return json({});
+      case 'window/main':
+        this.host.showMain();
+        return json({});
       case 'folders/add':
         await this.addFolder();
         return json(this.state);
@@ -389,6 +435,8 @@ export class Desktop {
 
   private reportPlayer(data: Record<string, unknown>): void {
     const text = (value: unknown) => (typeof value === 'string' ? value : null);
+    const number = (value: unknown) =>
+      typeof value === 'number' && Number.isFinite(value) ? value : null;
     const before = this.player;
     this.player = {
       title: text(data.title),
@@ -396,6 +444,9 @@ export class Desktop {
       album: text(data.album),
       cover: text(data.cover),
       playing: data.playing === true,
+      position: number(data.position),
+      duration: number(data.duration),
+      at: number(data.at) ?? 0,
     };
     const { title, artist, album } = this.player;
     if (before.playing && !this.player.playing) this.speakers.cut();
@@ -434,29 +485,52 @@ export class Desktop {
   }
 
   private updateSettings(data: Record<string, unknown>): void {
-    const { quality, closeToTray, autostart } = data;
+    const { quality, closeToTray, autostart, autoUpdate } = data;
     this.settings.update({
       ...(quality === 'original' || quality === 'compact' ? { quality } : {}),
       ...(typeof closeToTray === 'boolean' ? { closeToTray } : {}),
       ...(typeof autostart === 'boolean' ? { autostart } : {}),
+      ...(typeof autoUpdate === 'boolean' ? { autoUpdate } : {}),
     });
+    if (autoUpdate === true) this.host.update?.look();
     this.host.applySettings(this.state.settings);
     this.scheduleState();
   }
 
   private async connect(address: string): Promise<void> {
-    const server = await findServer(this.host.fetch, address);
     const { current } = this.settings;
-    const isSame =
-      current.mode === 'server' && current.server?.origin === server.origin;
-    if (!isSame) await this.forgetSession();
-    this.settings.update({ mode: 'server', server, offlineChosen: false });
+    const known = current.knownServers.find(({ origin }) => origin === address);
+    // Einen bekannten Server öffnet die App auch, wenn er gerade aus ist.
+    const server = known
+      ? { origin: known.origin, name: known.name }
+      : await findServer(this.host.fetch, address);
+    if (current.mode === 'server' && current.server?.origin === server.origin) {
+      return;
+    }
+    await this.leaveServer();
+    const { knownServers } = this.settings.current;
+    const before = knownServers.find(({ origin }) => origin === server.origin);
+    this.token =
+      this.parkedTokens.get(server.origin) ??
+      (before?.sealedToken ? this.host.unseal(before.sealedToken) : null);
+    this.parkedTokens.delete(server.origin);
+    this.settings.update({
+      mode: 'server',
+      server,
+      user: this.token ? (before?.user ?? null) : null,
+      sealedToken: this.token ? (before?.sealedToken ?? null) : null,
+      knownServers: knownServers.filter((entry) => entry !== before),
+      offlineChosen: false,
+    });
+    this.openLibrary();
     this.link.reset();
-    this.scheduleState();
+    this.connectionChanged();
+    if (known) void this.link.probe();
   }
 
+  /** Zurück zur Frage nach der Musik. Die Anmeldung bleibt gemerkt. */
   private async disconnect(): Promise<void> {
-    await this.forgetSession();
+    await this.leaveServer();
     this.settings.update({
       mode: 'server',
       server: null,
@@ -465,16 +539,80 @@ export class Desktop {
     this.scheduleState();
   }
 
+  private async leaveServer(): Promise<void> {
+    const { mode, server, user, sealedToken, knownServers } =
+      this.settings.current;
+    if (mode === 'server' && server) {
+      if (this.token) this.parkedTokens.set(server.origin, this.token);
+      this.settings.update({
+        knownServers: [
+          { ...server, user, sealedToken },
+          ...knownServers.filter(({ origin }) => origin !== server.origin),
+        ].slice(0, MAX_KNOWN_SERVERS),
+      });
+    }
+    await this.forgetSession();
+  }
+
+  /** Vergisst einen Server ganz: Adresse, Anmeldung und Koffer. */
+  private async removeServer(origin: string): Promise<void> {
+    if (
+      this.settings.current.mode === 'server' &&
+      this.settings.current.server?.origin === origin
+    ) {
+      // Klappt das Abmelden nicht, läuft die Sitzung dort von selbst ab.
+      if (this.token && this.link.isOnline) {
+        await this.link
+          .request('/api/auth/logout', {
+            method: 'POST',
+            signal: AbortSignal.timeout(2500),
+          })
+          .catch(() => undefined);
+      }
+      await this.disconnect();
+    }
+    const { knownServers } = this.settings.current;
+    const gone = knownServers.find((known) => known.origin === origin);
+    if (!gone) return;
+    this.parkedTokens.delete(origin);
+    this.settings.update({
+      knownServers: knownServers.filter((known) => known !== gone),
+    });
+    if (gone.user) {
+      await fs.promises.rm(this.accountDirectory(origin, gone.user.id), {
+        recursive: true,
+        force: true,
+        maxRetries: 3,
+      });
+    }
+    this.scheduleState();
+  }
+
+  private accountDirectory(origin: string, userId: string): string {
+    return path.join(this.directory, 'accounts', hash(`${origin}|${userId}`));
+  }
+
+  private get hasLocalMusic(): boolean {
+    return this.local !== null || fs.existsSync(this.localDirectory);
+  }
+
+  private get localDirectory(): string {
+    return path.join(this.directory, 'kern');
+  }
+
+  private async openLocal(): Promise<void> {
+    if (this.local) return;
+    await this.leaveServer();
+    this.settings.update({ mode: 'local', server: null });
+    this.openLibrary();
+    this.scheduleState();
+  }
+
   /** Der erste gewählte Ordner startet Sonora ohne Server. */
   private async addFolder(): Promise<void> {
     const picked = await this.host.pickFolder();
     if (!picked) return;
-    if (!this.local) {
-      await this.forgetSession();
-      this.settings.update({ mode: 'local', server: null });
-      this.openLibrary();
-      this.scheduleState();
-    }
+    await this.openLocal();
     await this.local?.call('addFolder', picked);
   }
 
@@ -543,7 +681,7 @@ export class Desktop {
     const { mode, server, user, folders } = this.settings.current;
     if (mode === 'local') {
       this.local = new LocalEngine(this.host.launchEngine, this.host.fetch, {
-        directory: path.join(this.directory, 'kern'),
+        directory: this.localDirectory,
         userName: this.host.userName,
         folders,
         onChange: () => {
@@ -557,13 +695,7 @@ export class Desktop {
       return;
     }
     if (!server || !user) return;
-    const library = new Library(
-      path.join(
-        this.directory,
-        'accounts',
-        hash(`${server.origin}|${user.id}`),
-      ),
-    );
+    const library = new Library(this.accountDirectory(server.origin, user.id));
     this.library = library;
     this.catalog = new OfflineCatalog(library);
     this.downloads = new Downloads({

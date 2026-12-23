@@ -1,8 +1,11 @@
 @import '../../vendor/sonora/web/src/index.css';
 @import '../../vendor/sonora/web/src/studio/studio.css';
 
+@import './record.css';
+
 @source '../../vendor/sonora/web/src/design-system';
 @source '.';
+@source '../mini';
 
 :root {
   --sh-bar: 40px;
@@ -580,5 +583,172 @@ body {
   .ap-sweep {
     animation: none;
     opacity: 0;
+  }
+}
+
+/* ----------------------------------------------------- Titel in der Leiste */
+
+/* Das Licht der Musik fällt in die Leiste. */
+.sh-glow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    46% 240% at 50% -60%,
+    color-mix(in srgb, var(--sh-glow) 52%, transparent),
+    transparent
+  );
+  transition: opacity 900ms ease;
+}
+
+.np {
+  position: absolute;
+  left: 50%;
+  top: 5px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  max-width: min(38vw, 400px);
+  height: 30px;
+  overflow: hidden;
+  padding: 0 5px 0 4px;
+  border-radius: 15px;
+  background: color-mix(in srgb, var(--st-text) 9%, transparent);
+  font-size: 12.5px;
+}
+
+.np-record {
+  flex: none;
+  width: 22px;
+}
+
+.np-title {
+  overflow: hidden;
+  font-weight: 620;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.np-title span {
+  margin-left: 4px;
+  font-weight: 450;
+  color: var(--st-text-2);
+}
+
+.np button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  color: var(--st-text-2);
+  transition:
+    background-color 200ms ease,
+    color 200ms ease;
+}
+
+.np button:hover {
+  background: var(--st-fill);
+  color: var(--st-text);
+}
+
+.np-line {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 1.5px;
+  background: var(--sh-glow, var(--st-accent));
+}
+
+@media (max-width: 860px) {
+  .np {
+    display: none;
+  }
+}
+
+.sh-new {
+  overflow: hidden;
+  background: var(--st-accent);
+  color: var(--sn-accent-contrast);
+}
+
+.sh-new:hover,
+.sh-new[aria-expanded='true'] {
+  background: var(--st-accent);
+  color: var(--sn-accent-contrast);
+}
+
+.sh-new::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    100deg,
+    transparent 35%,
+    rgba(255, 255, 255, 0.45) 50%,
+    transparent 65%
+  );
+  animation: sh-shine 4.5s ease-in-out infinite;
+}
+
+@keyframes sh-shine {
+  0%,
+  60% {
+    transform: translateX(-110%);
+  }
+  90%,
+  to {
+    transform: translateX(110%);
+  }
+}
+
+/* ----------------------------------------------------------------- Auftakt */
+
+.ct {
+  position: fixed;
+  inset: var(--sh-bar) 0 0;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: var(--st-bg);
+  pointer-events: none;
+}
+
+.ct > * {
+  grid-area: 1 / 1;
+}
+
+.ct svg {
+  width: 440px;
+  height: 440px;
+  overflow: visible;
+}
+
+.ct img {
+  width: 92px;
+  border-radius: 24%;
+}
+
+/* ------------------------------------------------------- Server bei Anmeldung */
+
+.sv-bar {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  height: 64px;
+  padding: 0 20px;
+  border-top: 1px solid var(--st-hairline);
+  background: var(--st-bg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sh-new::after {
+    display: none;
   }
 }

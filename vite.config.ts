@@ -54,7 +54,7 @@ export default defineConfig({
     target: 'chrome140',
     modulePreload: { polyfill: false },
     rollupOptions: {
-      input: { index: 'index.html', ui: 'ui.html' },
+      input: { index: 'index.html', ui: 'ui.html', mini: 'mini.html' },
     },
   },
 });

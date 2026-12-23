@@ -86,6 +86,9 @@ function start(): Desktop {
       onPlayer: () => undefined,
       onTheme: () => undefined,
       onState: () => undefined,
+      update: null,
+      toggleMini: () => undefined,
+      showMain: () => undefined,
     },
   );
 }

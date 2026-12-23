@@ -8,25 +8,36 @@ import {
   powerMonitor,
   protocol,
   safeStorage,
+  screen,
   session,
   shell,
   Tray,
   utilityProcess,
 } from 'electron';
+import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { PlayerReport } from '../shared/state.js';
+import { type PlayerReport, SILENCE } from '../shared/state.js';
 import { Desktop } from './desktop.js';
 import type { LaunchEngine } from './local-engine.js';
 import { serveStatic } from './static-files.js';
 import { SettingsStore } from './settings.js';
+import {
+  installUpdate,
+  type InstallKind,
+  removeOldPortable,
+  UPDATE_FEED,
+  Updater,
+} from './updater.js';
 import { closeWhenUnread, twoLanes } from './web-fetch.js';
 
 const SCHEME = 'sonora';
 const ORIGIN = `${SCHEME}://app`;
 const TITLE_BAR_HEIGHT = 40;
 const APP_ID = 'de.sonora.desktop';
+const MINI_SIZE = { width: 248, height: 316 };
+const PORTABLE_FILE = process.env.PORTABLE_EXECUTABLE_FILE ?? null;
 
 const THEMES = {
   dark: { color: '#0b0b0d', symbolColor: '#f4f2ee' },
@@ -73,13 +84,12 @@ let window: BrowserWindow | null = null;
 let tray: Tray | null = null;
 let desktop: Desktop | null = null;
 let quitting = false;
-let player: PlayerReport = {
-  title: null,
-  artist: null,
-  album: null,
-  cover: null,
-  playing: false,
-};
+let player: PlayerReport = SILENCE;
+let mini: BrowserWindow | null = null;
+let updater: Updater | null = null;
+/** Nach „Jetzt einspielen“ startet die App neu, nach „Beenden“ nicht. */
+let restartAfterUpdate = false;
+let isWindowsEnding = false;
 
 function showWindow(): void {
   if (!window) return;
@@ -135,7 +145,13 @@ function updateControls(): void {
           active.setOfflineChosen(item.checked);
         },
       },
-      { label: 'Sonora öffnen', click: showWindow },
+      {
+        label: 'Kleiner Plattenspieler',
+        type: 'checkbox',
+        checked: mini !== null,
+        click: toggleMini,
+      },
+      { label: 'Sonora öffnen', click: openMain },
       {
         label: 'Beenden',
         click: () => {
@@ -185,6 +201,104 @@ function openOutside(url: string): void {
   if (/^https?:\/\//i.test(url)) void shell.openExternal(url);
 }
 
+const SAFE_PAGE: Electron.WebPreferences = {
+  sandbox: true,
+  contextIsolation: true,
+  nodeIntegration: false,
+  backgroundThrottling: false,
+  spellcheck: false,
+};
+
+/** Kein Fenster verlässt die App; Adressen von außen öffnet der Browser. */
+function stayInside({ webContents }: BrowserWindow): void {
+  webContents.setWindowOpenHandler(({ url }) => {
+    openOutside(url);
+    return { action: 'deny' };
+  });
+  webContents.on('will-frame-navigate', (event) => {
+    if (event.url.startsWith(`${ORIGIN}/`)) return;
+    event.preventDefault();
+    openOutside(event.url);
+  });
+  webContents.on('render-process-gone', (_event, { reason }) => {
+    if (reason !== 'clean-exit') webContents.reload();
+  });
+}
+
+/** Unten rechts, oder dort, wo er zuletzt stand, falls es den Platz noch gibt. */
+function miniPosition(store: SettingsStore): { x: number; y: number } {
+  const saved = store.current.miniPosition;
+  const isVisible =
+    saved &&
+    screen.getAllDisplays().some(({ workArea: area }) => {
+      const x = saved.x + MINI_SIZE.width / 2;
+      const y = saved.y + MINI_SIZE.height / 2;
+      return (
+        x > area.x &&
+        x < area.x + area.width &&
+        y > area.y &&
+        y < area.y + area.height
+      );
+    });
+  if (isVisible) return saved;
+  const { x, y, width, height } = screen.getPrimaryDisplay().workArea;
+  return {
+    x: x + width - MINI_SIZE.width - 24,
+    y: y + height - MINI_SIZE.height - 24,
+  };
+}
+
+let settings: SettingsStore | null = null;
+
+/** Das große Fenster schrumpft zum Plattenspieler auf dem Schreibtisch. */
+function toggleMini(): void {
+  if (mini) {
+    openMain();
+    return;
+  }
+  if (!settings) return;
+  const store = settings;
+  const created = new BrowserWindow({
+    ...MINI_SIZE,
+    ...miniPosition(store),
+    show: false,
+    frame: false,
+    transparent: true,
+    hasShadow: false,
+    resizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    alwaysOnTop: true,
+    title: 'Sonora',
+    icon: iconPath,
+    webPreferences: SAFE_PAGE,
+  });
+  mini = created;
+  created.removeMenu();
+  stayInside(created);
+  created.on('close', () => {
+    const { x, y } = created.getBounds();
+    store.update({ miniPosition: { x, y } });
+  });
+  created.on('closed', () => {
+    mini = null;
+    if (!quitting) showWindow();
+    updateControls();
+  });
+  created.once('ready-to-show', () => {
+    created.show();
+    window?.hide();
+  });
+  void created.loadURL(`${ORIGIN}/mini.html`);
+  updateControls();
+}
+
+function openMain(): void {
+  // Beim Schließen des kleinen kommt das große Fenster von selbst zurück.
+  if (mini) mini.close();
+  else showWindow();
+}
+
 function createWindow(store: SettingsStore): BrowserWindow {
   const { bounds } = store.current;
   const created = new BrowserWindow({
@@ -197,13 +311,7 @@ function createWindow(store: SettingsStore): BrowserWindow {
     backgroundColor: THEMES.dark.color,
     titleBarStyle: 'hidden',
     titleBarOverlay: { ...THEMES.dark, height: TITLE_BAR_HEIGHT },
-    webPreferences: {
-      sandbox: true,
-      contextIsolation: true,
-      nodeIntegration: false,
-      backgroundThrottling: false,
-      spellcheck: false,
-    },
+    webPreferences: SAFE_PAGE,
   });
   if (bounds.maximized) created.maximize();
   created.removeMenu();
@@ -225,6 +333,11 @@ function createWindow(store: SettingsStore): BrowserWindow {
   });
   created.on('closed', () => {
     window = null;
+    mini?.destroy();
+  });
+  // Fährt Windows herunter, bliebe ein begonnenes Update halb liegen.
+  created.on('session-end', () => {
+    isWindowsEnding = true;
   });
   // Mit „--hidden“ startet Windows die App beim Anmelden im Infobereich.
   created.once('ready-to-show', () => {
@@ -232,19 +345,7 @@ function createWindow(store: SettingsStore): BrowserWindow {
     updateThumbar();
   });
 
-  const { webContents } = created;
-  webContents.setWindowOpenHandler(({ url }) => {
-    openOutside(url);
-    return { action: 'deny' };
-  });
-  webContents.on('will-frame-navigate', (event) => {
-    if (event.url.startsWith(`${ORIGIN}/`)) return;
-    event.preventDefault();
-    openOutside(event.url);
-  });
-  webContents.on('render-process-gone', (_event, { reason }) => {
-    if (reason !== 'clean-exit') webContents.reload();
-  });
+  stayInside(created);
   void created.loadURL(`${ORIGIN}/`);
   return created;
 }
@@ -287,9 +388,61 @@ const launchEngine: LaunchEngine = (options, onMessage, onExit) => {
   };
 };
 
+const installKind: InstallKind = PORTABLE_FILE ? 'portable' : 'setup';
+
+const webFetch = closeWhenUnread(
+  twoLanes(
+    (url, init) => net.fetch(url, init),
+    (url, init) => session.fromPartition('ton').fetch(url, init),
+  ),
+);
+
+function startUpdater(directory: string, store: SettingsStore): void {
+  // Tests stellen hier ihre eigene Adresse ein.
+  const feed = process.env.SONORA_UPDATE_FEED;
+  if (!feed && (!app.isPackaged || process.platform !== 'win32')) return;
+  if (PORTABLE_FILE) removeOldPortable(PORTABLE_FILE);
+  updater = new Updater({
+    version: app.getVersion(),
+    kind: installKind,
+    directory: path.join(directory, 'updates'),
+    feed: feed ?? UPDATE_FEED,
+    fetch: webFetch,
+    isAutomatic: () => store.current.autoUpdate,
+    onChange: () => {
+      desktop?.refresh();
+    },
+  });
+  updater.start();
+}
+
+/** Als Letztes vor dem Ende: Was geladen ist, wird eingespielt. */
+function installOnExit(): void {
+  const file = updater?.readyFile;
+  updater?.close();
+  if (!file || !settings || isWindowsEnding) return;
+  if (!restartAfterUpdate && !settings.current.autoUpdate) return;
+  try {
+    installUpdate({
+      kind: installKind,
+      file,
+      portableFile: PORTABLE_FILE,
+      restart: restartAfterUpdate,
+      launch: (program, args) => {
+        app.releaseSingleInstanceLock();
+        spawn(program, args, { detached: true, stdio: 'ignore' }).unref();
+      },
+    });
+  } catch (error) {
+    console.error('Das Update ließ sich nicht einspielen:', error);
+  }
+}
+
 function start(): void {
   const directory = app.getPath('userData');
   const store = new SettingsStore(path.join(directory, 'settings.json'));
+  settings = store;
+  startUpdater(directory, store);
   const active = new Desktop(directory, store, {
     version: app.getVersion(),
     userName: os.userInfo().username,
@@ -305,12 +458,22 @@ function start(): void {
       return filePaths[0] ?? null;
     },
     launchEngine,
-    fetch: closeWhenUnread(
-      twoLanes(
-        (url, init) => net.fetch(url, init),
-        (url, init) => session.fromPartition('ton').fetch(url, init),
-      ),
-    ),
+    fetch: webFetch,
+    update: updater && {
+      get state() {
+        return updater?.state ?? null;
+      },
+      look: () => {
+        void updater?.look();
+      },
+      install: () => {
+        if (!updater?.readyFile) return;
+        restartAfterUpdate = true;
+        app.quit();
+      },
+    },
+    toggleMini,
+    showMain: openMain,
     seal: (secret) =>
       safeStorage.isEncryptionAvailable()
         ? safeStorage.encryptString(secret).toString('base64')
@@ -393,7 +556,7 @@ function start(): void {
   });
 
   tray = new Tray(nativeImage.createFromPath(iconPath).resize({ width: 32 }));
-  tray.on('click', showWindow);
+  tray.on('click', openMain);
   window = createWindow(store);
   updateControls();
 }
@@ -401,7 +564,7 @@ function start(): void {
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  app.on('second-instance', showWindow);
+  app.on('second-instance', openMain);
   app.on('before-quit', () => {
     quitting = true;
   });
@@ -416,6 +579,7 @@ if (!app.requestSingleInstanceLock()) {
     desktop = null;
     const patience = new Promise((resolve) => setTimeout(resolve, 4000));
     void Promise.race([closing, patience]).finally(() => {
+      installOnExit();
       app.exit();
     });
   });

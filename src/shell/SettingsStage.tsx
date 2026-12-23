@@ -1,13 +1,14 @@
 import { AnimatePresence, motion } from 'motion/react';
-import { type ReactNode, useState } from 'react';
+import type { ReactNode } from 'react';
 import {
-  ConfirmDialog,
   SegmentedControl,
   Switch,
 } from '../../vendor/sonora/web/src/design-system/components.js';
 import { SPRING } from '../../vendor/sonora/web/src/studio/motion.js';
 import type { DesktopState, LocalState } from '../shared/state.js';
 import { describeScan, formatTracks } from './format.js';
+import { ServerRow } from './ServerRow.js';
+import { UpdateRow } from './UpdateRow.js';
 
 function Row({ index, children }: { index: number; children: ReactNode }) {
   return (
@@ -21,12 +22,6 @@ function Row({ index, children }: { index: number; children: ReactNode }) {
     </motion.li>
   );
 }
-
-const CONNECTION_TEXT = {
-  online: 'Verbunden',
-  lost: 'Gerade nicht erreichbar, die App versucht es weiter',
-  chosen: 'Offline-Modus ist an',
-} as const;
 
 /** Die Musikordner dieses Rechners. */
 function Folders({
@@ -119,14 +114,6 @@ function Folders({
   );
 }
 
-function describeConnection({ connection, unsent }: DesktopState): string {
-  const waiting =
-    unsent === 0
-      ? ''
-      : `. ${String(unsent)} ${unsent === 1 ? 'Änderung wartet' : 'Änderungen warten'} auf den Server`;
-  return `${CONNECTION_TEXT[connection]}${waiting}`;
-}
-
 export function SettingsStage({
   state,
   onAction,
@@ -134,8 +121,7 @@ export function SettingsStage({
   state: DesktopState;
   onAction: (route: string, body?: Record<string, unknown>) => void;
 }) {
-  const [isLeaving, setLeaving] = useState(false);
-  const { settings, server, local } = state;
+  const { settings, local } = state;
   return (
     <div className="relative min-h-0 flex-1 overflow-y-auto px-6 pb-12 md:px-12">
       <ul className="mx-auto max-w-[680px]">
@@ -196,48 +182,18 @@ export function SettingsStage({
           />
         </Row>
         <Row index={4}>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="min-w-0">
-              <p className="truncate text-[16px] font-semibold">
-                {local ? 'Lieber mit Server?' : server?.origin}
-              </p>
-              <p className="text-[14px] text-[var(--st-text-2)]">
-                {local
-                  ? 'Dann hörst du dieselbe Musik auf allen deinen Geräten.'
-                  : describeConnection(state)}
-              </p>
-            </div>
-            <button
-              type="button"
-              className="h-11 rounded-full bg-[var(--st-fill)] px-5 text-[15px] font-semibold"
-              onClick={() => {
-                if (local) onAction('disconnect');
-                else setLeaving(true);
-              }}
-            >
-              {local ? 'Verbinden' : 'Server wechseln'}
-            </button>
-          </div>
+          <ServerRow state={state} onAction={onAction} />
         </Row>
+        {state.update ? (
+          <Row index={5}>
+            <UpdateRow state={state} onAction={onAction} />
+          </Row>
+        ) : null}
       </ul>
       <p className="mx-auto max-w-[680px] pt-4 text-[13px] text-[var(--st-text-3)]">
         Sonora für Windows {state.version}. Freie Software unter der
         AGPL-3.0-only.
       </p>
-      <ConfirmDialog
-        open={isLeaving}
-        title="Server wechseln?"
-        description="Du meldest dich ab. Dein Koffer bleibt auf diesem Rechner und ist wieder da, wenn du dich mit demselben Konto anmeldest."
-        confirmLabel="Wechseln"
-        variant="primary"
-        onCancel={() => {
-          setLeaving(false);
-        }}
-        onConfirm={() => {
-          setLeaving(false);
-          onAction('disconnect');
-        }}
-      />
     </div>
   );
 }

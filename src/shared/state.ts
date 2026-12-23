@@ -29,6 +29,26 @@ export interface DesktopSettings {
   quality: DownloadQuality;
   closeToTray: boolean;
   autostart: boolean;
+  /** Neue Fassungen von selbst laden und beim Beenden einspielen. */
+  autoUpdate: boolean;
+}
+
+export interface UpdateState {
+  /** `current`: nachgesehen, nichts Neues. */
+  status: 'idle' | 'checking' | 'current' | 'loading' | 'ready' | 'failed';
+  version: string | null;
+  /** 0 bis 1, solange geladen wird. */
+  progress: number;
+  notes: string[];
+  problem: string | null;
+}
+
+/** Ein Server, mit dem diese App schon verbunden war. */
+export interface KnownServer {
+  origin: string;
+  name: string;
+  /** `null`: Dort ist gerade niemand angemeldet. */
+  userName: string | null;
 }
 
 /** Musik von diesem Rechner, ohne Server. */
@@ -68,6 +88,12 @@ export interface DesktopState {
   /** `null`, solange die App mit einem Server arbeitet. */
   local: LocalState | null;
   server: { origin: string; name: string } | null;
+  /** Frühere Server, der letzte zuerst. */
+  knownServers: KnownServer[];
+  /** Auf diesem Rechner liegt schon eine eingelesene Mediathek. */
+  hasLocalMusic: boolean;
+  /** `null`, wenn sich diese Fassung nicht selbst erneuert. */
+  update: UpdateState | null;
   connection: Connection;
   userName: string | null;
   collections: CollectionView[];
@@ -94,7 +120,22 @@ export interface PlayerReport {
   /** Adresse des Covers innerhalb der App. */
   cover: string | null;
   playing: boolean;
+  /** Stand in Sekunden zum Zeitpunkt `at`; `null` bei Radio und Stille. */
+  position: number | null;
+  duration: number | null;
+  at: number;
 }
+
+export const SILENCE: PlayerReport = {
+  title: null,
+  artist: null,
+  album: null,
+  cover: null,
+  playing: false,
+  position: null,
+  duration: null,
+  at: 0,
+};
 
 export type DesktopEvent =
   | { type: 'state'; state: DesktopState }

@@ -6,6 +6,7 @@ import {
 import { SPRING } from '../../vendor/sonora/web/src/studio/motion.js';
 import type { Connection, DesktopState } from '../shared/state.js';
 import { overallProgress } from './format.js';
+import { NowPlaying } from './NowPlaying.js';
 
 export type Panel = 'case' | 'speakers' | 'settings';
 
@@ -100,14 +101,19 @@ export function TitleBar({
   state,
   panel,
   logo,
+  glow,
   onPanel,
   onRetry,
+  onAction,
 }: {
   state: DesktopState | null;
   panel: Panel | null;
   logo: LogoVariantOption['id'];
+  /** Farbe des laufenden Covers. */
+  glow: string;
   onPanel: (panel: Panel) => void;
   onRetry: () => void;
+  onAction: (route: string, body?: Record<string, unknown>) => void;
 }) {
   const isLocal = Boolean(state?.local);
   const name = isLocal ? 'Auf diesem Rechner' : (state?.server?.name ?? null);
@@ -138,13 +144,21 @@ export function TitleBar({
   return (
     <header
       className="sh-bar"
-      style={{ ['--sh-dot' as string]: DOT[connection] }}
+      style={{
+        ['--sh-dot' as string]: DOT[connection],
+        ['--sh-glow' as string]: glow,
+      }}
     >
+      <span
+        aria-hidden="true"
+        className="sh-glow"
+        style={{ opacity: state?.player.playing ? 1 : 0 }}
+      />
       <img
         src={logoDataUrl(logo)}
         alt="Sonora"
         draggable={false}
-        className="h-[20px] w-[20px] rounded-[5px]"
+        className="relative h-[20px] w-[20px] rounded-[5px]"
       />
       {name && state ? (
         <>
@@ -172,7 +186,22 @@ export function TitleBar({
               </motion.span>
             </AnimatePresence>
           </button>
+          <NowPlaying player={state.player} onAction={onAction} />
           <span className="flex-1" />
+          {state.update?.status === 'ready' ? (
+            <motion.button
+              type="button"
+              className="sh-pill sh-new"
+              initial={{ scale: 0 }}
+              animate={{ scale: 1 }}
+              transition={SPRING.bouncy}
+              onClick={() => {
+                onPanel('settings');
+              }}
+            >
+              Update bereit
+            </motion.button>
+          ) : null}
           <button
             type="button"
             className="sh-pill"

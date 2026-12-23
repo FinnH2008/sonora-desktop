@@ -4,6 +4,7 @@
  *   node tests/app.e2e.mjs                          (gebaut mit „pnpm build“)
  *   node tests/app.e2e.mjs release/win-unpacked/Sonora.exe
  */
+/* global CustomEvent */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -156,7 +157,9 @@ async function step(name, work_) {
 }
 
 const server = new FakeSonora();
-server.audio = () => new Uint8Array(makeSong({}, { seconds: 30 }));
+const song = new Uint8Array(makeSong({}, { seconds: 30 }));
+const bigSong = new Uint8Array(makeSong({}, { seconds: 240 }));
+server.audio = () => song;
 const proxy = http.createServer(async (request, response) => {
   const chunks = [];
   for await (const chunk of request) chunks.push(chunk);
@@ -335,10 +338,59 @@ try {
       .ui()
       .getByRole('button', { name: /^anmelden$/i })
       .click();
-    await run.page.waitForFunction(
-      async () =>
-        (await (await fetch('/__desktop/state')).json()).userName === 'mia',
+    await untilReady(async () => (await run.call('state')).userName === 'mia');
+  });
+
+  await step('spielt viele große Titel nacheinander', async () => {
+    await endTour();
+    // So groß, dass jede Antwort offen bleibt, während der Titel läuft.
+    server.audio = () => bigSong;
+    const frame = run.page.frames().find((item) => item.url().includes('ui.'));
+    const tracks = Array.from({ length: 12 }, (_, index) =>
+      server.track(`t${String((index % 3) + 1)}`),
     );
+    await frame.evaluate((detail) => {
+      window.dispatchEvent(new CustomEvent('sonora:play-tracks', { detail }));
+    }, tracks);
+    for (let index = 0; index < 10; index += 1) {
+      assert.equal(await playing(run), `Titel ${String((index % 3) + 1)}`);
+      await run.call('command', { command: 'next' });
+      await run.page.waitForTimeout(400);
+    }
+    const start = Date.now();
+    await askSonora('/api/v1/albums/a1');
+    assert.ok(Date.now() - start < 3000, 'Der Ton blockiert die Seiten');
+    await run.call('command', { command: 'toggle' });
+    server.audio = () => song;
+  });
+
+  await step('schrumpft zum kleinen Plattenspieler und zurück', async () => {
+    const [mini] = await Promise.all([
+      run.app.waitForEvent('window'),
+      run.page.getByRole('button', { name: 'Kleiner Plattenspieler' }).click(),
+    ]);
+    await mini.getByRole('button', { name: 'Abspielen' }).click();
+    await mini.getByRole('button', { name: 'Pause' }).click();
+    await mini
+      .screenshot({ path: path.join(shots, '10-mini.png'), timeout: 8000 })
+      .catch(() => undefined);
+    await Promise.all([
+      mini.waitForEvent('close'),
+      mini.getByRole('button', { name: 'Zurück zum großen Fenster' }).click(),
+    ]);
+  });
+
+  await step('wechselt den Server und findet zurück', async () => {
+    await run.page
+      .getByRole('button', { name: 'Sonora', exact: true })
+      .first()
+      .click();
+    await run.page.getByRole('button', { name: 'Server wechseln' }).click();
+    await run.page.getByText('Wo steht deine Musik?').waitFor();
+    await run.shot('11-server');
+    await run.page.getByRole('button', { name: /als mia/ }).click();
+    await untilReady(async () => (await run.call('state')).userName === 'mia');
+    await run.ui().locator('[data-studio-dock]').waitFor();
   });
 
   await step('packt ein Album ein', async () => {
@@ -369,8 +421,12 @@ try {
     await new Promise((resolve) => proxy.close(resolve));
     await run.call('retry', {});
     assert.equal((await run.call('state')).connection, 'lost');
-    await run.page.getByRole('button', { name: /^Koffer/ }).click();
-    await run.page.getByRole('button', { name: 'Abspielen' }).click();
+    await run.page
+      .getByRole('button', { name: /^Koffer/ })
+      .first()
+      .click();
+    // Der erste Knopf mit diesem Namen sitzt in der Titelleiste.
+    await run.page.getByRole('button', { name: 'Abspielen' }).last().click();
     assert.equal(await playing(run), 'Titel 1');
     await run.shot('9-offline');
     assert.deepEqual(run.errors, []);

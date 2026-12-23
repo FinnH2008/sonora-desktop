@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { CollectionView } from '../src/shared/state.js';
+import { type CollectionView, SILENCE } from '../src/shared/state.js';
 import { sleevePose } from '../src/shell/crate-model.js';
+import { armAngle, playerProgress } from '../src/shell/player-time.js';
 import {
   collectionHash,
   describeCollection,
@@ -69,5 +70,29 @@ describe('Koffer', () => {
     }
     expect(sleevePose(5, 300).z).toBeLessThan(sleevePose(2, 300).z);
     expect(sleevePose(-1, 300).opacity).toBeCloseTo(0);
+  });
+});
+
+describe('Zeit des Titels', () => {
+  const song = {
+    ...SILENCE,
+    title: 'Lied',
+    playing: true,
+    position: 50,
+    duration: 200,
+    at: 1000,
+  };
+
+  it('läuft zwischen zwei Meldungen weiter', () => {
+    expect(playerProgress(song, 1000)).toBe(0.25);
+    expect(playerProgress(song, 51_000)).toBe(0.5);
+    expect(playerProgress(song, 9_999_999)).toBe(1);
+    expect(playerProgress({ ...song, playing: false }, 51_000)).toBe(0.25);
+    expect(playerProgress({ ...song, duration: null }, 1000)).toBeNull();
+  });
+
+  it('führt den Tonarm von außen nach innen', () => {
+    expect(armAngle(SILENCE, 0)).toBeLessThan(0);
+    expect(armAngle(song, 1000)).toBeLessThan(armAngle(song, 100_000));
   });
 });

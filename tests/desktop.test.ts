@@ -29,6 +29,9 @@ function start(): Desktop {
       onPlayer: () => undefined,
       onTheme: () => undefined,
       onState: () => undefined,
+      update: null,
+      toggleMini: () => undefined,
+      showMain: () => undefined,
     },
   );
 }
@@ -101,6 +104,55 @@ describe('Anmelden', () => {
     const response = await post('/__desktop/connect', { address: 'weg.test' });
     expect(response.status).toBe(400);
     expect(await response.text()).toContain('antwortet niemand');
+  });
+});
+
+describe('Server wechseln', () => {
+  beforeEach(signIn);
+
+  it('merkt sich Server und Anmeldung', async () => {
+    await take('album', 'a1');
+    await post('/__desktop/disconnect', {});
+    expect(desktop.state.server).toBeNull();
+    const [known] = desktop.state.knownServers;
+    expect(known).toEqual({
+      origin: 'https://musik.test',
+      name: 'Sonora',
+      userName: 'mia',
+    });
+    // Auch wenn der Server aus ist, kommt man an seinen Koffer.
+    server.down = true;
+    await post('/__desktop/connect', { address: 'https://musik.test' });
+    expect(desktop.state.knownServers).toEqual([]);
+    expect(desktop.state.userName).toBe('mia');
+    expect(desktop.state.collections).toHaveLength(1);
+  });
+
+  it('kommt auch aus der Anmeldung wieder heraus', async () => {
+    await post('/api/auth/logout', {});
+    expect(desktop.state.server).not.toBeNull();
+    await post('/__desktop/disconnect', {});
+    expect(desktop.state.server).toBeNull();
+    expect(desktop.state.knownServers[0]?.userName).toBeNull();
+    await post('/__desktop/connect', { address: 'https://musik.test' });
+    expect((await read('/api/auth/session')).authenticated).toBe(false);
+  });
+
+  it('entfernt einen Server samt Anmeldung und Koffer', async () => {
+    await take('album', 'a1');
+    const accounts = path.join(directory, 'accounts');
+    expect(fs.readdirSync(accounts)).toHaveLength(1);
+    await post('/__desktop/servers/remove', { origin: 'https://musik.test' });
+    expect(desktop.state.server).toBeNull();
+    expect(desktop.state.knownServers).toEqual([]);
+    expect(fs.readdirSync(accounts)).toEqual([]);
+    expect(server.requests.at(-1)?.path).toBe('/api/auth/logout');
+  });
+
+  it('entfernt auch einen früheren Server', async () => {
+    await post('/__desktop/disconnect', {});
+    await post('/__desktop/servers/remove', { origin: 'https://musik.test' });
+    expect(desktop.state.knownServers).toEqual([]);
   });
 });
 

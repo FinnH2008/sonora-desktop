@@ -10,13 +10,16 @@ import {
 import { createRoot } from 'react-dom/client';
 import { useAccentTheme } from '../../vendor/sonora/web/src/design-system/accent.js';
 import { loadUiPrefs } from '../../vendor/sonora/web/src/prefs.js';
+import { useCoverPalette } from '../../vendor/sonora/web/src/studio/CatalogParts.js';
 import { SPRING } from '../../vendor/sonora/web/src/studio/motion.js';
 import { callDesktop } from '../shared/desktop-client.js';
 import type { CollectionView, Connection } from '../shared/state.js';
 import { CaseStage } from './CaseStage.js';
 import { ConnectStage } from './ConnectStage.js';
 import { collectionHash } from './format.js';
+import { Curtain } from './Curtain.js';
 import { SettingsStage } from './SettingsStage.js';
+import { SignInBar } from './SignInBar.js';
 import { SpeakerStage } from './SpeakerStage.js';
 import { type Panel, TitleBar } from './TitleBar.js';
 import { useDesktopState } from './useDesktop.js';
@@ -64,6 +67,36 @@ function useConnectionNote(connection: Connection | null): string | null {
   return note;
 }
 
+/** Gehört zu einem Server und stimmt beim nächsten nicht mehr. */
+const PER_SERVER = [
+  'sonora_connected_speaker_id',
+  'sonora_party_session',
+  'sonora.search.recent.v1',
+];
+
+/** `true`, solange in der Oberfläche die Anmeldung wartet. */
+function useSignInWaiting(isSignedOut: boolean): boolean {
+  const [isWaiting, setWaiting] = useState(false);
+  useEffect(() => {
+    if (!isSignedOut) return;
+    // Partygäste haben kein Konto und brauchen den ganzen Platz.
+    const look = () => {
+      setWaiting(
+        !['localStorage', 'sessionStorage'].some((name) =>
+          window[name as 'localStorage'].getItem('sonora_party_session'),
+        ),
+      );
+    };
+    look();
+    const timer = setInterval(look, 1000);
+    return () => {
+      clearInterval(timer);
+      setWaiting(false);
+    };
+  }, [isSignedOut]);
+  return isWaiting;
+}
+
 function Shell() {
   const state = useDesktopState();
   const prefs = useUiPrefs();
@@ -73,6 +106,15 @@ function Shell() {
   const frameRef = useRef<HTMLIFrameElement>(null);
   // Mit Server oder ohne: Erst wenn die Musik einen Ort hat, geht es los.
   const home = state?.local ? 'lokal' : (state?.server?.origin ?? null);
+  const isSignInWaiting = useSignInWaiting(
+    Boolean(state?.server) && state?.userName === null,
+  );
+  const [readyHome, setReadyHome] = useState<string | null>(null);
+  const player = state?.player;
+  const glow = useCoverPalette(
+    player?.cover,
+    player?.title ?? 'Sonora',
+  ).accentHex;
   const note = useConnectionNote(state?.server ? state.connection : null);
   const { theme } = prefs;
   useAccentTheme(theme);
@@ -104,7 +146,15 @@ function Shell() {
   }, [problem]);
 
   const act = useCallback((route: string, body?: Record<string, unknown>) => {
-    if (route === 'disconnect' || route === 'collections/play') setPanel(null);
+    if (['disconnect', 'servers/remove', 'collections/play'].includes(route)) {
+      setPanel(null);
+    }
+    if (route === 'disconnect' || route === 'servers/remove') {
+      for (const key of PER_SERVER) {
+        localStorage.removeItem(key);
+        sessionStorage.removeItem(key);
+      }
+    }
     void callDesktop(route, body).catch((error: unknown) => {
       setProblem(
         error instanceof Error ? error.message : 'Das hat nicht geklappt.',
@@ -130,6 +180,8 @@ function Shell() {
         state={state}
         panel={panel}
         logo={prefs.logoVariant}
+        glow={glow}
+        onAction={act}
         onPanel={(next) => {
           // Frische Zahlen zum freien Platz, sobald jemand hinschaut.
           void fetch('/__desktop/state').catch(() => undefined);
@@ -141,7 +193,7 @@ function Shell() {
       />
 
       <AnimatePresence>
-        {state && !home ? <ConnectStage key="connect" /> : null}
+        {state && !home ? <ConnectStage key="connect" state={state} /> : null}
       </AnimatePresence>
 
       {state?.local?.broken ? (
@@ -167,8 +219,9 @@ function Shell() {
         <motion.main
           key={home}
           className="sh-app"
+          style={{ bottom: isSignInWaiting ? 64 : 0 }}
           inert={panel !== null}
-          initial={{ opacity: 0, scale: 0.94 }}
+          initial={{ opacity: 0, scale: 1.06 }}
           animate={{
             opacity: panel ? 0.35 : 1,
             scale: panel ? 0.9 : 1,
@@ -182,10 +235,33 @@ function Shell() {
             src={home === 'lokal' ? '/ui.html?lokal' : '/ui.html'}
             title="Sonora"
             allow="fullscreen; autoplay; clipboard-write; screen-wake-lock"
-            onLoad={focusFrame}
+            onLoad={(event) => {
+              setReadyHome(home);
+              focusFrame(event);
+            }}
           />
         </motion.main>
       ) : null}
+
+      {home && !state?.local?.broken ? (
+        <Curtain
+          key={`${home}-vorhang`}
+          isReady={readyHome === home}
+          logo={prefs.logoVariant}
+        />
+      ) : null}
+
+      <AnimatePresence>
+        {state?.server && isSignInWaiting && !panel ? (
+          <SignInBar
+            key="server"
+            server={state.server}
+            onSwitch={() => {
+              act('disconnect');
+            }}
+          />
+        ) : null}
+      </AnimatePresence>
 
       <AnimatePresence>
         {state && home && panel ? (

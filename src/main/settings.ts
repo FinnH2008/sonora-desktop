@@ -2,6 +2,13 @@ import fs from 'node:fs';
 import type { DesktopSettings } from '../shared/state.js';
 import type { RememberedSpeaker } from './airplay/speakers.js';
 
+export interface RememberedServer {
+  origin: string;
+  name: string;
+  user: { id: string; name: string } | null;
+  sealedToken: string | null;
+}
+
 export interface StoredSettings extends DesktopSettings {
   /** `local`: ohne Server, mit Musikordnern dieses Rechners. */
   mode: 'server' | 'local';
@@ -10,9 +17,13 @@ export interface StoredSettings extends DesktopSettings {
   /** Verschlüsselt mit dem Windows-Konto, nie im Klartext. */
   sealedToken: string | null;
   user: { id: string; name: string } | null;
+  /** Frühere Server samt Anmeldung, der letzte zuerst. */
+  knownServers: RememberedServer[];
   offlineChosen: boolean;
   /** Lautstärke und Passwort je Lautsprecher. */
   speakers: Record<string, RememberedSpeaker>;
+  /** Wo der kleine Plattenspieler zuletzt stand. */
+  miniPosition: { x: number; y: number } | null;
   bounds: {
     x?: number;
     y?: number;
@@ -28,11 +39,14 @@ const DEFAULTS: StoredSettings = {
   server: null,
   sealedToken: null,
   user: null,
+  knownServers: [],
   offlineChosen: false,
   speakers: {},
   quality: 'original',
   closeToTray: true,
   autostart: false,
+  autoUpdate: true,
+  miniPosition: null,
   bounds: { width: 1320, height: 860, maximized: false },
 };
 
