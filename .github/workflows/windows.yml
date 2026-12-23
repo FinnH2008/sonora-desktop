@@ -103,4 +103,10 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
-        run: gh release create "$TAG" release/*.exe --title "Sonora für Windows ${TAG#v}" --notes-file CHANGELOG.md
+        # Im Browser angelegt gibt es das Release schon, dann fehlen nur die Dateien.
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" release/*.exe --clobber
+          else
+            gh release create "$TAG" release/*.exe --title "Sonora für Windows ${TAG#v}" --notes-file CHANGELOG.md
+          fi

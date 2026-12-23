@@ -65,7 +65,7 @@ pnpm install
 pnpm start          # bauen und starten
 pnpm test           # Tests ohne Fenster, brauchen ffmpeg im Pfad
 pnpm test:app       # bedient die gebaute App
-pnpm run dist       # Installer und tragbare Fassung, nur unter Windows
+pnpm run dist       # Installer und tragbare Fassung; unter Linux braucht es Wine
 ```
 
 | Ordner       | Inhalt                                                                         |
