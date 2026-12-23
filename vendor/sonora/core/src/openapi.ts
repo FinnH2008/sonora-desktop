@@ -353,6 +353,20 @@ export function buildOpenApiV1Spec(
             updatedAt: { type: 'string', format: 'date-time' },
           },
         },
+        JobProgress: {
+          type: 'object',
+          description: 'Progress of one background run (`done` of `total`)',
+          required: ['kind', 'done', 'total', 'elapsedMs'],
+          properties: {
+            kind: {
+              type: 'string',
+              enum: ['new', 'covers', 'tags', 'portraits', 'analysis'],
+            },
+            done: { type: 'integer' },
+            total: { type: 'integer' },
+            elapsedMs: { type: 'integer' },
+          },
+        },
         EnrichmentStatus: {
           type: 'object',
           required: [
@@ -370,6 +384,12 @@ export function buildOpenApiV1Spec(
             totalActiveTracks: { type: 'integer' },
             currentTrackId: { type: ['string', 'null'] },
             currentTrackTitle: { type: ['string', 'null'] },
+            progress: {
+              oneOf: [
+                { $ref: '#/components/schemas/JobProgress' },
+                { type: 'null' },
+              ],
+            },
           },
         },
         RadioStreamCodec: {
@@ -3555,7 +3575,7 @@ export function buildOpenApiV1Spec(
         get: {
           operationId: 'adminGetAnalysisStatus',
           summary:
-            'Get background audio feature analysis status and counts (admin only)',
+            'Get background audio feature analysis status, counts and progress of the current run (admin only)',
           security: [{ sessionCookie: [] }, { bearerApiKey: [] }],
           responses: {
             '200': { description: 'Analysis status' },

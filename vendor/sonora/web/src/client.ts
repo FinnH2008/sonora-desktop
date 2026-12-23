@@ -180,6 +180,8 @@ export interface ScanProgressDto {
   status: string;
   filesScanned: number;
   totalFilesDiscovered: number;
+  /** `null`, solange gezählt wird; ältere Server kennen das Feld nicht. */
+  totalFilesExpected?: number | null;
   tracksAdded: number;
   tracksUpdated: number;
   tracksMoved: number;

@@ -902,6 +902,7 @@ export function registerAdminRoutes(ctx: ApiV1RouteContext): void {
 
       enrichmentManager?.start(parsed.data.libraryId, {
         localOnly: parsed.data.localOnly,
+        purpose: parsed.data.localOnly ? 'tags' : 'covers',
       });
       if (parsed.data.waitForCompletion && enrichmentManager) {
         await enrichmentManager.waitForIdle();

@@ -67,6 +67,20 @@ type SimilarCandidateRow = Pick<
   | 'danceability'
 >;
 
+const NEEDS_ANALYSIS_SQL = `
+  FROM tracks t
+  JOIN libraries l ON l.id = t.library_id
+  LEFT JOIN track_audio_features taf ON taf.track_id = t.id
+  WHERE t.deleted_at IS NULL
+    AND l.is_enabled = 1
+    AND t.metadata_status = 'enriched'
+    AND (
+      taf.track_id IS NULL
+      OR taf.status IN ('pending', 'running')
+      OR taf.file_hash_sha256 != t.file_hash_sha256
+      OR (taf.status = 'completed' AND taf.mix_version < ?)
+    )`;
+
 export function createDiscoveryRepositories(
   db: SqliteDatabase,
   catalog: CatalogRepo,
@@ -347,24 +361,23 @@ export function createDiscoveryRepositories(
     listTracksNeedingAnalysis(limit = 500, mixVersion = 1): Track[] {
       const rows = stmtCache
         .prepare<[number, number], TrackRow>(
-          `SELECT t.*
-           FROM tracks t
-           JOIN libraries l ON l.id = t.library_id
-           LEFT JOIN track_audio_features taf ON taf.track_id = t.id
-           WHERE t.deleted_at IS NULL
-             AND l.is_enabled = 1
-             AND t.metadata_status = 'enriched'
-             AND (
-               taf.track_id IS NULL
-               OR taf.status IN ('pending', 'running')
-               OR taf.file_hash_sha256 != t.file_hash_sha256
-               OR (taf.status = 'completed' AND taf.mix_version < ?)
-             )
+          `SELECT t.* ${NEEDS_ANALYSIS_SQL}
            ORDER BY t.created_at ASC
            LIMIT ?`,
         )
         .all(mixVersion, limit);
       return rows.map(mapTrackRow);
+    },
+
+    /** How many tracks `listTracksNeedingAnalysis` still has to offer. */
+    countTracksNeedingAnalysis(mixVersion = 1): number {
+      return (
+        stmtCache
+          .prepare<[number], { cnt: number }>(
+            `SELECT COUNT(*) AS cnt ${NEEDS_ANALYSIS_SQL}`,
+          )
+          .get(mixVersion)?.cnt ?? 0
+      );
     },
 
     getCounts(): {

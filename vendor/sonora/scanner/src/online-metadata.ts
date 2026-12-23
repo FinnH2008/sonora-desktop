@@ -49,6 +49,9 @@ export interface LookupReleaseMetadataParams {
   trackTitle?: string | undefined;
   existingAlbumMbid?: string | null | undefined;
   existingReleaseGroupId?: string | null | undefined;
+  recordingMbid?: string | null | undefined;
+  barcode?: string | null | undefined;
+  isrc?: string | null | undefined;
   needCover: boolean;
   signal?: AbortSignal | undefined;
 }
@@ -146,6 +149,7 @@ interface MusicBrainzRecording {
   title?: string;
   score?: number;
   releases?: MusicBrainzRelease[];
+  tags?: MusicBrainzTag[];
 }
 
 interface MusicBrainzRecordingSearchResponse {
@@ -722,6 +726,81 @@ export function createOnlineMetadataClient(
     return releases;
   }
 
+  /** Alles, was die Datei eindeutig benennt, geht vor der Suche nach Namen. */
+  async function findReleasesByIds(
+    params: LookupReleaseMetadataParams,
+    normAlbum: string | null,
+  ): Promise<MusicBrainzRelease[]> {
+    const { signal } = params;
+    if (params.existingAlbumMbid) {
+      const release = await fetchJsonSafely<MusicBrainzRelease>(
+        `${mbBase}/ws/2/release/${encodeURIComponent(params.existingAlbumMbid)}?inc=release-groups+tags&fmt=json`,
+        signal,
+        true,
+      );
+      if (release) return [release];
+    }
+    if (params.existingReleaseGroupId) {
+      const data = await fetchJsonSafely<MusicBrainzReleaseSearchResponse>(
+        `${mbBase}/ws/2/release?release-group=${encodeURIComponent(params.existingReleaseGroupId)}&inc=release-groups+tags&fmt=json&limit=25`,
+        signal,
+        true,
+      );
+      if (data?.releases?.length) {
+        return rankReleaseCandidates(data.releases, normAlbum);
+      }
+    }
+    if (params.barcode) {
+      const data = await fetchJsonSafely<MusicBrainzReleaseSearchResponse>(
+        `${mbBase}/ws/2/release/?query=${encodeURIComponent(`barcode:${params.barcode}`)}&fmt=json&limit=5`,
+        signal,
+        true,
+      );
+      if (data?.releases?.length) {
+        return rankReleaseCandidates(data.releases, normAlbum);
+      }
+    }
+    // Eine Aufnahme steckt oft auch auf Samplern: Der Albumname entscheidet.
+    const pickAlbum = (
+      recordings: ReadonlyArray<MusicBrainzRecording | null>,
+    ): MusicBrainzRelease[] =>
+      rankReleaseCandidates(
+        recordings
+          .flatMap((recording) =>
+            (recording?.releases ?? []).map((release) => ({
+              ...release,
+              tags: release.tags ?? recording?.tags ?? [],
+            })),
+          )
+          .filter(
+            (release) =>
+              normAlbum === null ||
+              (release.title &&
+                normalizeTextForCompare(release.title) === normAlbum),
+          ),
+        normAlbum,
+      );
+    if (params.recordingMbid) {
+      const found = pickAlbum([
+        await fetchJsonSafely<MusicBrainzRecording>(
+          `${mbBase}/ws/2/recording/${encodeURIComponent(params.recordingMbid)}?inc=releases+release-groups+tags&fmt=json`,
+          signal,
+          true,
+        ),
+      ]);
+      if (found.length > 0) return found;
+    }
+    if (params.isrc) {
+      const data = await fetchJsonSafely<MusicBrainzRecordingSearchResponse>(
+        `${mbBase}/ws/2/recording/?query=${encodeURIComponent(`isrc:${params.isrc}`)}&fmt=json&limit=5`,
+        signal,
+        true,
+      );
+      return pickAlbum(data?.recordings ?? []);
+    }
+    return [];
+  }
+
   return {
     async lookupReleaseMetadata(
       params: LookupReleaseMetadataParams,
@@ -742,6 +821,10 @@ export function createOnlineMetadataClient(
       if (
         params.signal?.aborted ||
         (!params.existingAlbumMbid &&
+          !params.existingReleaseGroupId &&
+          !params.recordingMbid &&
+          !params.barcode &&
+          !params.isrc &&
           (!hasUsableAlbum ||
             !cleanArtist ||
             cleanArtist === 'Unknown Artist') &&
@@ -750,18 +833,10 @@ export function createOnlineMetadataClient(
         return null;
       }
 
-      let candidateReleases: MusicBrainzRelease[] = [];
-      if (params.existingAlbumMbid) {
-        const directUrl = `${mbBase}/ws/2/release/${encodeURIComponent(params.existingAlbumMbid)}?inc=release-groups+tags&fmt=json`;
-        const directRelease = await fetchJsonSafely<MusicBrainzRelease>(
-          directUrl,
-          params.signal,
-          true,
-        );
-        if (directRelease) {
-          candidateReleases = [directRelease];
-        }
-      }
+      let candidateReleases = await findReleasesByIds(
+        params,
+        hasUsableAlbum ? normalizeTextForCompare(cleanAlbum) : null,
+      );
 
       if (candidateReleases.length === 0 && hasUsableAlbum) {
         const rawCandidates = await searchReleasesByQuery(

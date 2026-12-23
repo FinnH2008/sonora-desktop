@@ -40,6 +40,21 @@ export function resolveIngestProgress(
     status.totalActiveTracks,
     status.enrichedCount + status.discoveredCount,
   );
+  const { progress } = status;
+  if (status.running && progress && progress.total > 0) {
+    const ratio = Math.min(1, progress.done / progress.total);
+    const name =
+      progress.kind === 'covers'
+        ? 'Cover'
+        : progress.kind === 'tags'
+          ? 'Angaben'
+          : 'Einlesen';
+    return {
+      active,
+      ratio,
+      label: `${name} ${String(Math.min(99, Math.floor(ratio * 100)))} %`,
+    };
+  }
   if (status.running || status.discoveredCount > 0) {
     const ratio = total > 0 ? Math.min(1, status.enrichedCount / total) : 0;
     return {

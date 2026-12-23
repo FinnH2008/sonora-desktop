@@ -11,6 +11,7 @@ import {
 import { FilterChips } from '../../studio/CatalogToolbar.js';
 import { CountUp } from '../../studio/CountUp.js';
 import { SPRING } from '../../studio/motion.js';
+import { percentOf, scanCount } from '../admin/admin-model.js';
 import { StepFooter } from './SetupParts.js';
 
 export interface ScanProgressStepProps {
@@ -42,7 +43,8 @@ export interface LibraryScanState {
   running: boolean;
   failed: boolean;
   filesScanned: number;
-  filesTotal: number;
+  /** `null`, solange der Server noch zählt. */
+  filesTotal: number | null;
   errorCount: number;
 }
 
@@ -66,7 +68,7 @@ export function summarizeLibraryScans(
       running,
       failed: source?.status === 'failed',
       filesScanned,
-      filesTotal: Math.max(filesScanned, progress?.totalFilesDiscovered ?? 0),
+      filesTotal: progress ? scanCount(progress).total : filesScanned,
       errorCount: progress?.errors.length ?? run?.errorCount ?? 0,
     };
   });
@@ -75,8 +77,9 @@ export function summarizeLibraryScans(
 function describeScan(state: LibraryScanState): string {
   if (state.failed) return 'Abgebrochen. Lies den Ordner noch einmal ein.';
   if (state.running) {
-    return state.filesTotal > 0
-      ? `${state.filesScanned.toLocaleString('de-DE')} von ${state.filesTotal.toLocaleString('de-DE')} Dateien`
+    const percent = percentOf(state.filesScanned, state.filesTotal ?? 0);
+    return state.filesTotal !== null
+      ? `${percent === null ? '' : `${String(percent)} %, `}${state.filesScanned.toLocaleString('de-DE')} von ${state.filesTotal.toLocaleString('de-DE')} Dateien`
       : 'Suche Musik…';
   }
   if (state.filesScanned === 0) return 'Noch nicht eingelesen';
@@ -142,7 +145,7 @@ export function ScanProgressStep({
           <ul className="space-y-2.5">
             {states.map((state) => {
               const share =
-                state.filesTotal > 0
+                state.filesTotal !== null && state.filesTotal > 0
                   ? state.filesScanned / state.filesTotal
                   : 0;
               return (

@@ -1297,6 +1297,8 @@ export class BackgroundAnalysisManager {
   private runningPromise: Promise<number> | null = null;
   private abortController: AbortController | null = null;
   private throttleMs: number;
+  private progress: { done: number; total: number; startedAt: number } | null =
+    null;
   private readonly concurrency: number;
   private readonly essentiaBinaryPath: string;
   private readonly activeChildren = new Set<ChildProcess>();
@@ -1375,6 +1377,14 @@ export class BackgroundAnalysisManager {
       throttleMs: this.throttleMs,
       analyzerBackend: hasEssentia ? 'essentia-cli' : 'sonora-dsp-v1',
       ...counts,
+      progress: this.progress
+        ? {
+            kind: 'analysis',
+            done: this.progress.done,
+            total: this.progress.total,
+            elapsedMs: Date.now() - this.progress.startedAt,
+          }
+        : null,
     };
   }
 
@@ -1492,6 +1502,7 @@ export class BackgroundAnalysisManager {
         this.abortController = null;
       }
       this.runningPromise = null;
+      this.progress = null;
     });
 
     return this.runningPromise;
@@ -1499,6 +1510,8 @@ export class BackgroundAnalysisManager {
 
   private async runLoop(signal: AbortSignal): Promise<number> {
     let processedCount = 0;
+    const progress = { done: 0, total: 0, startedAt: Date.now() };
+    this.progress = progress;
 
     while (!this.paused && !signal.aborted) {
       const pendingBatch = this.repos.audioFeatures.listTracksNeedingAnalysis(
@@ -1508,6 +1521,10 @@ export class BackgroundAnalysisManager {
       if (pendingBatch.length === 0) {
         break;
       }
+      // Während der Analyse kann neue Musik dazukommen.
+      progress.total =
+        progress.done +
+        this.repos.audioFeatures.countTracksNeedingAnalysis(MIX_POINTS_VERSION);
 
       let cursor = 0;
       const workerCount = Math.min(this.concurrency, pendingBatch.length);
@@ -1523,11 +1540,18 @@ export class BackgroundAnalysisManager {
           try {
             await this.analyzeTrackById(track.id, { signal });
             processedCount += 1;
-          } catch {
+          } catch (err) {
             if (this.paused || signal.aborted) {
               return;
             }
+            // Sonst stünde der Titel sofort wieder in der Warteschlange.
+            this.repos.audioFeatures.markFailed(
+              track.id,
+              track.fileHashSha256,
+              err instanceof Error ? err.message : String(err),
+            );
           }
+          progress.done += 1;
 
           if (!this.paused && !signal.aborted && this.throttleMs > 0) {
             await sleepMs(this.throttleMs);

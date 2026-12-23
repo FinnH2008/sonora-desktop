@@ -20,6 +20,7 @@ import {
   Sheet,
   Skeleton,
   Switch,
+  useToast,
 } from '../../design-system/components.js';
 import { FilterChips } from '../../studio/CatalogToolbar.js';
 import { DiscIcon } from '../../studio/icons.js';
@@ -30,7 +31,14 @@ import { translateScanStatus } from '../../utils/i18n.js';
 import { describeWhen } from '../account/account-model.js';
 import { FolderGuide } from '../setup/FolderGuide.js';
 import { AdminBlock } from './AdminBlock.js';
-import { describeMachine, rootName, titles } from './admin-model.js';
+import {
+  describeMachine,
+  type MachineKey,
+  percentOf,
+  rootName,
+  scanCount,
+  titles,
+} from './admin-model.js';
 import { FolderSheet } from './FolderSheet.js';
 import { InspectorBlock } from './InspectorBlock.js';
 import { TapeKey, TapeMachine } from './TapeMachine.js';
@@ -59,10 +67,10 @@ function LibraryRow({
 }) {
   const isReading =
     progress?.status === 'running' || progress?.status === 'queued';
-  const percent =
-    progress && progress.totalFilesDiscovered > 0
-      ? Math.min(1, progress.filesScanned / progress.totalFilesDiscovered)
-      : 0;
+  const { done, total } = progress
+    ? scanCount(progress)
+    : { done: 0, total: null };
+  const percent = percentOf(done, total ?? 0);
   const problem =
     progress?.status === 'failed'
       ? (progress.errors[0]?.error ?? 'Das Einlesen ist fehlgeschlagen')
@@ -89,7 +97,9 @@ function LibraryRow({
           {!library.isEnabled
             ? 'Ausgeblendet. Niemand sieht diese Musik.'
             : isReading
-              ? `${progress.filesScanned.toLocaleString('de-DE')} von ${progress.totalFilesDiscovered.toLocaleString('de-DE')} Dateien`
+              ? total === null
+                ? 'Zählt die Dateien'
+                : `${done.toLocaleString('de-DE')} von ${total.toLocaleString('de-DE')} Dateien`
               : lastRun
                 ? `Eingelesen ${describeWhen(lastRun.finishedAt ?? lastRun.startedAt, Date.now())}`
                 : 'Noch nicht eingelesen'}
@@ -100,7 +110,11 @@ function LibraryRow({
           ariaLabel={`${library.name} jetzt einlesen`}
           onClick={onScan}
         >
-          {isReading ? 'Liest' : 'Einlesen'}
+          {isReading
+            ? percent === null
+              ? 'Liest'
+              : `${String(percent)} %`
+            : 'Einlesen'}
         </Button>
       </div>
       <AnimatePresence initial={false}>
@@ -115,7 +129,7 @@ function LibraryRow({
               <motion.div
                 className="h-full origin-left bg-[var(--st-accent)]"
                 initial={false}
-                animate={{ scaleX: percent }}
+                animate={{ scaleX: (percent ?? 0) / 100 }}
                 transition={SPRING.glide}
               />
             </div>
@@ -300,6 +314,7 @@ function RootHint({
 export function MusicPanel() {
   const queryClient = useQueryClient();
   const { busy, run } = useAdminAction();
+  const { pushToast } = useToast();
   const [browseFrom, setBrowseFrom] = useState<string | null>(null);
   const [isLooking, setIsLooking] = useState(false);
   useEffect(() => {
@@ -340,7 +355,9 @@ export function MusicPanel() {
     refetchInterval: (query) => {
       if (query.state.status === 'error') return false;
       const data = query.state.data;
-      return data && (data.running || data.discoveredCount > 0) ? 2000 : 10_000;
+      return data && (data.running || data.progress || data.discoveredCount > 0)
+        ? 1500
+        : 8000;
     },
   });
   const analysisQuery = useQuery({
@@ -406,7 +423,11 @@ export function MusicPanel() {
           ? 'Tippe unten auf „Erneut versuchen“.'
           : ' ',
         progress: 0.5,
+        percent: null,
+        key: null,
       };
+  const percentFor = (key: MachineKey) =>
+    state.key === key ? state.percent : null;
   const scannable = libraries.filter(
     (library) =>
       library.isEnabled &&
@@ -427,11 +448,24 @@ export function MusicPanel() {
   const enrich = (localOnly: boolean) =>
     run(
       localOnly ? 'tags' : 'covers',
-      () =>
-        sonoraApi.adminRunEnrichment({
+      async () => {
+        const result = await sonoraApi.adminRunEnrichment({
           missingCoversOnly: !localOnly,
           localOnly,
-        }),
+        });
+        if (localOnly) return;
+        const searchesOnline = settings?.metadataLookup ?? true;
+        if (result.requeuedCount === 0) {
+          if (!searchesOnline || !result.requeuedArtistCount) {
+            pushToast('Alle Titel haben schon ein Cover', 'success');
+          }
+        } else if (!searchesOnline) {
+          pushToast(
+            'Sucht nur in deinen Ordnern. Im Internet sucht Sonora erst, wenn du es unter „Einstellungen“ erlaubst.',
+            'info',
+          );
+        }
+      },
       [['admin', 'enrichment'], ['catalog']],
     );
   const saveSync = (key: string, value: unknown) =>
@@ -459,7 +493,8 @@ export function MusicPanel() {
           <TapeKey
             label={state.job === 'scan' ? 'Liest ein' : 'Neue Musik suchen'}
             icon={<RefreshIcon className="h-5 w-5" />}
-            isDown={state.job === 'scan' || busy === 'scan'}
+            isDown={state.key === 'scan' || busy === 'scan'}
+            percent={percentFor('scan')}
             disabled={scannable.length === 0 || busy !== null}
             onClick={() => {
               void scan(scannable.map((library) => library.id));
@@ -468,7 +503,8 @@ export function MusicPanel() {
           <TapeKey
             label="Fehlende Cover holen"
             icon={<SparklesIcon className="h-5 w-5" />}
-            isDown={busy === 'covers'}
+            isDown={state.key === 'covers' || busy === 'covers'}
+            percent={percentFor('covers')}
             disabled={libraries.length === 0 || busy !== null}
             onClick={() => {
               void enrich(false);
@@ -477,7 +513,8 @@ export function MusicPanel() {
           <TapeKey
             label="Angaben neu lesen"
             icon={<DiscIcon size={20} />}
-            isDown={busy === 'tags'}
+            isDown={state.key === 'tags' || busy === 'tags'}
+            percent={percentFor('tags')}
             disabled={libraries.length === 0 || busy !== null}
             onClick={() => {
               void enrich(true);
@@ -487,6 +524,7 @@ export function MusicPanel() {
             label={analysis?.running ? 'Analyse anhalten' : 'Klang auswerten'}
             icon={<WaveIcon className="h-5 w-5" />}
             isDown={analysis?.running ?? false}
+            percent={percentFor('analysis')}
             disabled={
               busy !== null ||
               !analysis?.enabled ||

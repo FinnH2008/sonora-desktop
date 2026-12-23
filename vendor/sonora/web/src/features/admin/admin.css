@@ -32,6 +32,38 @@
   min-width: 0;
 }
 
+.tape__say {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+  min-height: 92px;
+}
+
+.tape__percent {
+  flex: none;
+  font-size: clamp(40px, 11vw, 60px);
+  font-weight: 800;
+  line-height: 0.95;
+}
+
+.tape__percent span {
+  font-size: 0.45em;
+}
+
+.tape__track {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: #ffffff1f;
+  opacity: 0;
+  transition: opacity 260ms ease;
+}
+
+.tape__track[data-on='true'] {
+  opacity: 1;
+}
+
 .tape__lamp {
   fill: #55565c;
   transition: fill 300ms ease;

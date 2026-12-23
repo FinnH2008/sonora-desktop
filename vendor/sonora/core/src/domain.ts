@@ -908,6 +908,25 @@ export const WebhookSchema = z.object({
 });
 export type Webhook = z.infer<typeof WebhookSchema>;
 
+/** What a background job works on; it decides how the UI names the job. */
+export const JobKindSchema = z.enum([
+  'new',
+  'covers',
+  'tags',
+  'portraits',
+  'analysis',
+]);
+export type JobKind = z.infer<typeof JobKindSchema>;
+
+/** Progress of one run. `total` may grow while new music arrives. */
+export const JobProgressSchema = z.object({
+  kind: JobKindSchema,
+  done: z.number().int().nonnegative(),
+  total: z.number().int().nonnegative(),
+  elapsedMs: z.number().int().nonnegative(),
+});
+export type JobProgress = z.infer<typeof JobProgressSchema>;
+
 export const EnrichmentStatusSchema = z.object({
   running: z.boolean(),
   discoveredCount: z.number().int().nonnegative(),
@@ -916,6 +935,8 @@ export const EnrichmentStatusSchema = z.object({
   totalActiveTracks: z.number().int().nonnegative(),
   currentTrackId: z.string().nullable(),
   currentTrackTitle: z.string().nullable(),
+  /** `null` while nothing runs; missing on older servers. */
+  progress: JobProgressSchema.nullable().optional(),
 });
 export type EnrichmentStatus = z.infer<typeof EnrichmentStatusSchema>;
 

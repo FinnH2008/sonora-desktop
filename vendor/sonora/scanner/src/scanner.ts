@@ -368,12 +368,43 @@ export async function* streamLibraryAudioFiles(
   }
 }
 
+/** Zählt nur Namen, ohne Dateien zu öffnen. `null`, wenn abgebrochen. */
+async function countAudioFiles(
+  rootPath: string,
+  signal: AbortSignal,
+): Promise<number | null> {
+  const open = [rootPath];
+  let total = 0;
+  for (let dir = open.pop(); dir !== undefined; dir = open.pop()) {
+    if (signal.aborted) return null;
+    let entries: fs.Dirent[];
+    try {
+      entries = await fs.promises.readdir(dir, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    for (const entry of entries) {
+      if (isIgnoredMediaEntryName(entry.name)) continue;
+      if (entry.isDirectory()) {
+        open.push(path.join(dir, entry.name));
+      } else if (
+        SUPPORTED_AUDIO_EXTENSIONS.has(path.extname(entry.name).toLowerCase())
+      ) {
+        total += 1;
+      }
+    }
+  }
+  return total;
+}
+
 export interface ScanProgressSnapshot {
   scanRunId: string;
   libraryId: string;
   status: 'running' | 'completed' | 'failed';
   filesScanned: number;
   totalFilesDiscovered: number;
+  /** Erwartete Dateien insgesamt; `null`, solange noch gezählt wird. */
+  totalFilesExpected: number | null;
   tracksAdded: number;
   tracksUpdated: number;
   tracksMoved: number;
@@ -437,6 +468,8 @@ export async function scanLibrary(
   };
 
   let totalDiscoveredSoFar = 0;
+  let totalExpected: number | null = null;
+  const counting = new AbortController();
 
   const emitProgress = (status: ScanProgressSnapshot['status'] = 'running') => {
     if (options.onProgress) {
@@ -449,6 +482,8 @@ export async function scanLibrary(
           stats.filesScanned,
           totalDiscoveredSoFar,
         ),
+        totalFilesExpected:
+          status === 'completed' ? stats.filesScanned : totalExpected,
         tracksAdded: stats.tracksAdded,
         tracksUpdated: stats.tracksUpdated,
         tracksMoved: stats.tracksMoved,
@@ -528,6 +563,18 @@ export async function scanLibrary(
       }
     };
 
+    const knownCount = scanIndex.filter((entry) => !entry.deletedAt).length;
+    if (knownCount > 0) {
+      totalExpected = knownCount;
+    } else if (options.onProgress) {
+      // Beim ersten Einlesen zählt ein zweiter, leichter Durchgang voraus.
+      const signal = options.signal
+        ? AbortSignal.any([options.signal, counting.signal])
+        : counting.signal;
+      void countAudioFiles(library.rootPath, signal).then((total) => {
+        if (total !== null) totalExpected = total;
+      });
+    }
     emitProgress('running');
 
     for await (const batch of streamLibraryAudioFiles(library.rootPath, {
@@ -908,6 +955,8 @@ export async function scanLibrary(
     } catch {
       throw err;
     }
+  } finally {
+    counting.abort();
   }
 }
 

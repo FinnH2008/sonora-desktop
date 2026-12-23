@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { SonoraRuntime } from '../../vendor/sonora/server/src/runtime.js';
+import { scanCount } from '../../vendor/sonora/web/src/features/admin/admin-model.js';
 import type { EngineStatus } from '../shared/engine.js';
 import type { CollectionView, LocalState } from '../shared/state.js';
 
@@ -32,21 +33,27 @@ function describeScan({
     .map(({ id }) => scanManager.getProgress(id))
     .filter((progress) => progress?.status === 'running');
   if (running.length > 0) {
-    const sum = (key: 'filesScanned' | 'totalFilesDiscovered') =>
-      running.reduce((total, progress) => total + (progress?.[key] ?? 0), 0);
+    const counts = running.map((item) => (item ? scanCount(item) : null));
+    const isCounting = counts.some((item) => item?.total === null);
     return {
       running: true,
-      done: sum('filesScanned'),
-      total: sum('totalFilesDiscovered'),
+      done: counts.reduce((sum, item) => sum + (item?.done ?? 0), 0),
+      total: isCounting
+        ? 0
+        : counts.reduce((sum, item) => sum + (item?.total ?? 0), 0),
       lastAt,
     };
   }
   // Erst kommen die Dateien, dann ihre Angaben und Cover.
-  const { running: isReading, ...counts } = enrichmentManager.getStatus();
+  const {
+    running: isReading,
+    progress,
+    ...counts
+  } = enrichmentManager.getStatus();
   return {
     running: isReading && counts.discoveredCount > 0,
-    done: counts.enrichedCount + counts.failedCount,
-    total: counts.totalActiveTracks,
+    done: progress?.done ?? counts.enrichedCount + counts.failedCount,
+    total: progress?.total ?? counts.totalActiveTracks,
     lastAt,
   };
 }

@@ -4413,6 +4413,27 @@ export function createCatalogAndPlaylistRepositories(db: SqliteDatabase) {
         .run(error.slice(0, 1000), now, trackId);
     },
 
+    countArtistsNeedingImage(checkedBeforeIso: string): number {
+      return (
+        db
+          .prepare<[string], { cnt: number }>(
+            `SELECT COUNT(*) AS cnt
+             FROM artists a
+             WHERE a.image_path IS NULL
+               AND (a.image_checked_at IS NULL OR a.image_checked_at < ?)
+               AND a.normalized_name NOT IN ('unknown artist', 'various artists')
+               AND COALESCE(a.metadata_locked_fields_json, '[]') NOT LIKE '%"imagePath"%'
+               AND EXISTS (
+                 SELECT 1 FROM tracks t
+                 WHERE t.primary_artist_id = a.id
+                   AND t.deleted_at IS NULL
+                   AND t.library_id IN (SELECT id FROM libraries WHERE is_enabled = 1)
+               )`,
+          )
+          .get(checkedBeforeIso)?.cnt ?? 0
+      );
+    },
+
     listArtistsNeedingImage(options: {
       limit: number;
       checkedBeforeIso: string;

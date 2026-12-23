@@ -209,22 +209,52 @@ export function TapeMachine({
         </svg>
       </div>
       <div className="tape__panel">
-        <div role="status" className="min-h-[86px]">
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.p
-              key={state.headline}
-              initial={{ opacity: 0, y: 18 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -14, transition: { duration: 0.14 } }}
-              transition={SPRING.soft}
-              className="st-display text-[28px] font-extrabold leading-[1.1] sm:text-[34px]"
-            >
-              {state.headline}
-            </motion.p>
+        <div className="tape__say">
+          <div role="status" className="min-w-0">
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.p
+                key={state.headline}
+                initial={{ opacity: 0, y: 18 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -14, transition: { duration: 0.14 } }}
+                transition={SPRING.soft}
+                className="st-display text-[28px] font-extrabold leading-[1.1] sm:text-[34px]"
+              >
+                {state.headline}
+              </motion.p>
+            </AnimatePresence>
+            <p className="mt-2 break-words text-[15px] text-[#b9babf]">
+              {state.detail}
+            </p>
+          </div>
+          <AnimatePresence initial={false}>
+            {state.percent !== null ? (
+              <motion.p
+                key="prozent"
+                role="progressbar"
+                aria-label={state.headline}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={state.percent}
+                className="tape__percent st-display st-tabular"
+                initial={{ opacity: 0, scale: 0.7 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.7 }}
+                transition={SPRING.snappy}
+              >
+                {state.percent}
+                <span aria-hidden="true"> %</span>
+              </motion.p>
+            ) : null}
           </AnimatePresence>
-          <p className="mt-2 break-words text-[15px] text-[#b9babf]">
-            {state.detail}
-          </p>
+        </div>
+        <div className="tape__track" data-on={isWorking} aria-hidden="true">
+          <motion.div
+            className="h-full origin-left rounded-full bg-[#ff8a5c]"
+            initial={false}
+            animate={{ scaleX: isWorking ? state.progress : 0 }}
+            transition={SPRING.glide}
+          />
         </div>
         <div className="flex items-center gap-3">
           <TapeCounter
@@ -245,12 +275,15 @@ export function TapeMachine({
 export function TapeKey({
   label,
   icon,
+  percent = null,
   isDown = false,
   disabled = false,
   onClick,
 }: {
   label: string;
   icon: ReactNode;
+  /** Stand der Arbeit dieser Taste. */
+  percent?: number | null;
   isDown?: boolean;
   disabled?: boolean;
   onClick: () => void;
@@ -263,7 +296,12 @@ export function TapeKey({
       onClick={onClick}
       className="tape-key"
     >
-      <span aria-hidden="true">{icon}</span>
+      <span aria-hidden="true" className="flex items-center justify-between">
+        {icon}
+        {percent !== null ? (
+          <span className="st-tabular text-[15px] font-bold">{percent} %</span>
+        ) : null}
+      </span>
       <span>{label}</span>
     </button>
   );

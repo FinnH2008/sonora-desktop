@@ -1,4 +1,4 @@
-import type { LibraryPublicSummary } from '@sonora/core';
+import type { JobProgress, LibraryPublicSummary } from '@sonora/core';
 
 /** Einlese-Status, wie ihn die Kopfleiste als Fortschritt zeigt. */
 export interface LiveIngestStatusPillInfo {
@@ -8,6 +8,7 @@ export interface LiveIngestStatusPillInfo {
   enrichedCount: number;
   totalActiveTracks: number;
   currentTrackTitle?: string | null | undefined;
+  progress?: JobProgress | null | undefined;
 }
 
 /* ==========================================================================

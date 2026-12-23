@@ -365,9 +365,9 @@ export async function resolveTrackLyrics(
     rawLyrics: string;
     lines: LyricsLine[];
   } | null =
-    cached?.source === 'lrclib' && !cached.isSynced && cached.rawLyrics
+    cached && cached.source !== 'none' && !cached.isSynced && cached.rawLyrics
       ? {
-          source: 'lrclib',
+          source: cached.source,
           rawLyrics: cached.rawLyrics,
           lines: cached.lines,
         }

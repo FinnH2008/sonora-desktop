@@ -3,6 +3,8 @@ import type {
   AuditLogEntry,
   EnrichmentStatusResponse,
   FsMountRoot,
+  JobKind,
+  JobProgress,
   Library,
 } from '@sonora/core';
 import type { ScanProgressDto } from '../../client.js';
@@ -27,12 +29,108 @@ function share(done: number, total: number): number {
 
 export type MachineJob = 'empty' | 'scan' | 'details' | 'analysis' | 'idle';
 
+/** Die Taste, deren Arbeit gerade läuft. */
+export type MachineKey = 'scan' | 'covers' | 'tags' | 'analysis';
+
 export interface MachineState {
   job: MachineJob;
   headline: string;
   detail: string;
   /** Anteil des Bandes auf der rechten Spule. */
   progress: number;
+  /** `null`, solange sich noch nichts Ehrliches sagen lässt. */
+  percent: number | null;
+  key: MachineKey | null;
+}
+
+/** 100 gibt es erst, wenn wirklich alles fertig ist. */
+export function percentOf(done: number, total: number): number | null {
+  return total > 0 ? Math.min(99, Math.floor(share(done, total) * 100)) : null;
+}
+
+/** Stand beim Einlesen eines Ordners; `total` ist `null`, solange er zählt. */
+export function scanCount(
+  scan: Pick<
+    ScanProgressDto,
+    'filesScanned' | 'totalFilesDiscovered' | 'totalFilesExpected'
+  >,
+): { done: number; total: number | null } {
+  const total =
+    scan.totalFilesExpected === null
+      ? 0
+      : Math.max(scan.totalFilesExpected ?? 0, scan.totalFilesDiscovered);
+  return { done: scan.filesScanned, total: total > 0 ? total : null };
+}
+
+/** „noch etwa 4 Minuten“, sobald das Tempo verlässlich ist. */
+export function remainingTime(job: JobProgress): string | null {
+  const open = job.total - job.done;
+  if (job.done < 8 || job.elapsedMs < 8000 || open <= 0) return null;
+  const seconds = ((job.elapsedMs / job.done) * open) / 1000;
+  if (seconds < 50) return 'gleich fertig';
+  const minutes = Math.round(seconds / 60);
+  if (minutes <= 1) return 'noch etwa 1 Minute';
+  if (minutes < 60) return `noch etwa ${count(minutes)} Minuten`;
+  const hours = Math.round(minutes / 60);
+  return `noch etwa ${count(hours)} ${hours === 1 ? 'Stunde' : 'Stunden'}`;
+}
+
+const JOBS: Readonly<
+  Record<
+    JobKind,
+    { job: MachineJob; key: MachineKey | null; headline: string; unit: string }
+  >
+> = {
+  new: {
+    job: 'details',
+    key: 'scan',
+    headline: 'Liest Cover und Angaben',
+    unit: 'Titeln',
+  },
+  covers: {
+    job: 'details',
+    key: 'covers',
+    headline: 'Sucht fehlende Cover',
+    unit: 'Titeln',
+  },
+  tags: {
+    job: 'details',
+    key: 'tags',
+    headline: 'Liest alle Angaben neu',
+    unit: 'Titeln',
+  },
+  portraits: {
+    job: 'details',
+    key: 'covers',
+    headline: 'Sucht Bilder der Künstler',
+    unit: 'Künstlern',
+  },
+  analysis: {
+    job: 'analysis',
+    key: 'analysis',
+    headline: 'Hört sich deine Musik an',
+    unit: 'Titeln',
+  },
+};
+
+function describeJob(
+  progress: JobProgress,
+  current: string | null,
+): MachineState {
+  const { done, total } = progress;
+  const { job, key, headline, unit } = JOBS[progress.kind];
+  const rest = remainingTime(progress);
+  return {
+    job,
+    key,
+    headline,
+    detail: [
+      `${count(done)} von ${count(total)} ${unit}`,
+      ...(rest ? [rest] : current ? [`gerade „${current}“`] : []),
+    ].join(', '),
+    progress: share(done, total),
+    percent: percentOf(done, total),
+  };
 }
 
 /** Was der Server gerade tut, in einem Satz. Einlesen geht vor. */
@@ -53,6 +151,8 @@ export function describeMachine(input: {
       headline: 'Noch kein Band eingelegt',
       detail: 'Verbinde einen Musikordner, dann geht es los.',
       progress: 0,
+      percent: null,
+      key: null,
     };
   }
   const scan = Object.values(progress).find(
@@ -62,14 +162,19 @@ export function describeMachine(input: {
     const name =
       libraries.find((library) => library.id === scan.libraryId)?.name ??
       'deine Musik';
+    const { done, total } = scanCount(scan);
     return {
       job: 'scan',
       headline: `Liest „${name}“`,
       detail:
-        scan.totalFilesDiscovered > 0
-          ? `${count(scan.filesScanned)} von ${count(scan.totalFilesDiscovered)} Dateien`
-          : 'Zählt die Dateien',
-      progress: share(scan.filesScanned, scan.totalFilesDiscovered),
+        total !== null
+          ? `${count(done)} von ${count(total)} Dateien`
+          : done > 0
+            ? `${count(done)} Dateien gefunden, zählt noch`
+            : 'Zählt die Dateien',
+      progress: share(done, total ?? 0),
+      percent: percentOf(done, total ?? 0),
+      key: 'scan',
     };
   }
   if (input.isLooking) {
@@ -78,26 +183,37 @@ export function describeMachine(input: {
       headline: 'Sieht nach neuer Musik',
       detail: 'Vergleicht die Ordner mit deiner Sammlung',
       progress: 0.5,
+      percent: null,
+      key: 'scan',
     };
   }
-  if (enrichment?.running && enrichment.discoveredCount > 0) {
-    return {
-      job: 'details',
-      headline: 'Ergänzt Cover und Details',
-      detail: enrichment.currentTrackTitle
-        ? `Gerade: ${enrichment.currentTrackTitle}`
-        : `Noch ${titles(enrichment.discoveredCount)}`,
-      progress: share(enrichment.enrichedCount, enrichment.totalActiveTracks),
-    };
+  const details =
+    enrichment?.progress ??
+    // Ältere Server melden nur, wie viele Titel insgesamt fertig sind.
+    (enrichment?.running && enrichment.discoveredCount > 0
+      ? {
+          kind: 'new' as const,
+          done: enrichment.enrichedCount,
+          total: enrichment.enrichedCount + enrichment.discoveredCount,
+          elapsedMs: 0,
+        }
+      : null);
+  // Künstlerbilder laufen gemächlich nebenher; die Klanganalyse geht vor.
+  if (details && details.kind !== 'portraits' && details.total > 0) {
+    return describeJob(details, enrichment?.currentTrackTitle ?? null);
   }
   if (analysis?.running) {
-    return {
-      job: 'analysis',
-      headline: 'Hört sich deine Musik an',
-      detail: `${count(analysis.analyzedTracks)} von ${titles(analysis.totalTracks)} ausgewertet`,
-      progress: share(analysis.analyzedTracks, analysis.totalTracks),
-    };
+    return describeJob(
+      analysis.progress ?? {
+        kind: 'analysis',
+        done: analysis.analyzedTracks + analysis.failedTracks,
+        total: analysis.totalTracks,
+        elapsedMs: 0,
+      },
+      null,
+    );
   }
+  if (details && details.total > 0) return describeJob(details, null);
   const waiting = analysis?.enabled ? analysis.pendingTracks : 0;
   return {
     job: 'idle',
@@ -109,6 +225,8 @@ export function describeMachine(input: {
           ? `Zuletzt nachgesehen ${input.lastLook}`
           : 'Der Server hat gerade nichts zu tun.',
     progress: 1,
+    percent: null,
+    key: null,
   };
 }
 

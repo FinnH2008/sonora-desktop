@@ -1,5 +1,17 @@
 # Änderungen
 
+## 1.2.0
+
+- Der Koffer packt viel schneller: Musik kommt zuerst, Songtexte danach. Neue Favoriten und Titel in gepackten Playlists sind nach etwa einer Sekunde dabei.
+- Im Koffer lässt sich mit der Maus ziehen, ohne dass dabei ein Album aufgeht.
+- Lautsprecher: Durch das Regal geht es mit Mausrad, Ziehen, Pfeilen und Tastatur.
+- Kleiner Plattenspieler: Der Knopf oben links macht das Fenster wieder groß.
+- Songtexte laufen von selbst mit. Die Suche von Hand ist nicht mehr nötig.
+- Verwaltung: Einlesen, Cover, Angaben und Klanganalyse zeigen ihren Stand in Prozent.
+- MusicBrainz-IDs, Strichcodes und ISRCs aus deinen Dateien werden direkt genutzt.
+- Reihen mit gedrückter Maustaste ziehen, Titel nach links und rechts wischen, und hinter dem großen Player scrollt nichts mehr mit.
+- Beim Wechsel der Filter bleibt alles an seinem Platz.
+
 ## 1.1.1
 
 - Schneller und sparsamer: Mit laufender Musik braucht die Oberfläche nur noch etwa halb so viel Rechenleistung.
