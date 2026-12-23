@@ -54,7 +54,7 @@ export function readOffer(release: unknown, kind: InstallKind): Offer | null {
     const sha256 = /^sha256:([0-9a-f]{64})$/.exec(String(asset.digest))?.[1];
     if (!sha256 || typeof asset.browser_download_url !== 'string') return null;
     return {
-      version: release.tag_name.replace(/^v/, ''),
+      version: release.tag_name.replace(/^v/i, ''),
       notes: typeof release.body === 'string' ? release.body : '',
       url: asset.browser_download_url,
       size: Number(asset.size) || 0,

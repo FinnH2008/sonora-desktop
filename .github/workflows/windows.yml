@@ -3,7 +3,7 @@ name: Windows-App
 on:
   push:
     branches: [main]
-    tags: ['v*']
+    tags: ['v*', 'V*']
   pull_request:
   workflow_dispatch:
 
@@ -120,5 +120,5 @@ jobs:
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" release/*.exe --clobber
           else
-            gh release create "$TAG" release/*.exe --title "Sonora für Windows ${TAG#v}" --notes-file CHANGELOG.md
+            gh release create "$TAG" release/*.exe --title "Sonora für Windows ${TAG#[vV]}" --notes-file CHANGELOG.md
           fi

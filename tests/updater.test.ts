@@ -80,6 +80,9 @@ describe('Neue Fassungen', () => {
   it('nimmt nur die passende Datei mit Prüfsumme', () => {
     expect(readOffer(release, 'setup')?.url).toContain('Setup-1.2.0');
     expect(readOffer(release, 'portable')?.url).toContain('Tragbar-1.2.0');
+    expect(
+      readOffer({ ...release, tag_name: 'V1.2.0' }, 'setup')?.version,
+    ).toBe('1.2.0');
     // Gerade erst angelegt: Die Dateien kommen später.
     expect(readOffer({ ...release, assets: [] }, 'setup')).toBeNull();
     expect(readOffer(makeRelease('1.2.0', ''), 'setup')).toBeNull();
