@@ -217,7 +217,6 @@ export function AutoPlaylistDetail({
           onClick={() => {
             setMoreOpen(false);
             openCastDrawer({
-              kind: 'queue',
               trackIds: tracks.map((track) => track.id),
               label: smartPlaylist.name,
             });

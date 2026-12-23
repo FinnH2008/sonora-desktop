@@ -14,6 +14,7 @@ import {
   type Track,
   type TrackAudioFeatures,
   type TrackLyrics,
+  type UpnpRendererDevice,
 } from '@sonora/core';
 import { AnimatePresence } from 'motion/react';
 import {
@@ -35,6 +36,7 @@ import {
   getFallbackCoverPalette,
 } from '../features/player/cover-colors.js';
 import { FullscreenPlayer } from '../features/player/FullscreenPlayer.js';
+import type { PendingCastTarget } from '../features/remote/UpnpCastContext.js';
 import { SignalPathSheet } from '../features/player/SignalPathSheet.js';
 import {
   type EqPresetCategory,
@@ -87,6 +89,7 @@ import {
   type StreamFormatProfile,
 } from './queue.js';
 import type { JamPlaybackRemote } from './jam-remote.js';
+import { type SpeakerEvents, useSpeakerLink } from './useSpeakerLink.js';
 
 export {
   type EqPresetCategory,
@@ -207,6 +210,13 @@ export interface PlayerContextValue {
   }) => JamDriftCorrectionResult | null;
   /** Leitet die Bedienung an die laufende Party, bis eigene Musik startet. */
   setJamRemote: (remote: JamPlaybackRemote | null) => void;
+  /** Der verbundene Lautsprecher, null = dieses Gerät spielt selbst. */
+  speaker: UpnpRendererDevice | null;
+  playOn: (
+    device: UpnpRendererDevice,
+    target?: PendingCastTarget | null,
+  ) => Promise<void>;
+  playHere: () => void;
 }
 
 const PlayerContext = createContext<PlayerContextValue | null>(null);
@@ -302,6 +312,7 @@ export function PlayerProvider({
   const [lyricsPositionMs, setLyricsPositionMs] = useState(0);
   const [durationSec, setDurationSec] = useState(0);
   const positionSecRef = useRef(0);
+  const needsLyricsRef = useRef(false);
   const durationSecRef = useRef(0);
   const pendingSeekSecRef = useRef<number | null>(null);
   const playRequestGenRef = useRef(0);
@@ -378,10 +389,46 @@ export function PlayerProvider({
     [],
   );
 
-  const getPositionSec = useCallback(() => {
+  const readLocalPosition = useCallback(() => {
+    // Vor dem ersten Laden steht die gemerkte Stelle noch nicht im Element.
+    if (pendingSeekSecRef.current !== null) return pendingSeekSecRef.current;
     const audio = getActiveAudioElement();
     return audio ? audio.currentTime : positionSecRef.current;
   }, [getActiveAudioElement]);
+  const showSpeakerPosition = useCallback(
+    (seconds: number) => {
+      setPositionSec(Math.floor(seconds));
+      if (needsLyricsRef.current) {
+        setLyricsPositionMs(Math.round(seconds * 1000));
+      }
+    },
+    [setPositionSec],
+  );
+  const setStation = useCallback((station: InternetRadioStation | null) => {
+    activeRadioStationRef.current = station;
+    setActiveRadioStation(station);
+  }, []);
+  const speakerEventsRef = useRef<SpeakerEvents | null>(null);
+  const link = useSpeakerLink({
+    queue,
+    setQueue,
+    queueRef,
+    station: activeRadioStation,
+    setStation,
+    isPlaying,
+    setIsPlaying,
+    isPlayingRef,
+    pendingSeekSecRef,
+    showPosition: showSpeakerPosition,
+    readLocalPosition,
+    events: speakerEventsRef,
+  });
+  const { isRemote, isRemoteRef } = link;
+
+  const getPositionSec = useCallback(
+    () => (isRemoteRef.current ? link.readPosition() : readLocalPosition()),
+    [isRemoteRef, link, readLocalPosition],
+  );
 
   const [initialPrefs] = useState(() => loadPlayerPrefs());
   const [volumePercent, setVolumeState] = useState(initialPrefs.volumePercent);
@@ -697,6 +744,7 @@ export function PlayerProvider({
 
   const effectiveBypass =
     isEffectBypassed ||
+    isRemote ||
     (foregroundOnlyFallback &&
       isBackgrounded &&
       platformCaps.backgroundAudioContextRisk);
@@ -995,6 +1043,26 @@ export function PlayerProvider({
     prevQueueItemIdRef.current = currentQueueItemId;
     prevStreamFormatRef.current = streamFormat;
 
+    if (isRemote) {
+      // Der Lautsprecher spielt. Hier bleibt alles still und entladen.
+      cancelActiveCrossfade();
+      activeDeckReadyRef.current = false;
+      deckLoadedKeysRef.current = [null, null];
+      for (const deck of [deck0Ref.current, deck1Ref.current]) {
+        if (deck?.getAttribute('src')) {
+          deck.pause();
+          deck.removeAttribute('src');
+          deck.load();
+        }
+      }
+      setDurationSec(
+        currentItem && !activeRadioStation
+          ? Math.max(1, Math.round(currentItem.track.durationMs / 1000))
+          : 0,
+      );
+      return;
+    }
+
     if (activeRadioStation) {
       cancelActiveCrossfade();
       activeDeckReadyRef.current = false;
@@ -1098,6 +1166,7 @@ export function PlayerProvider({
     currentItem,
     getDeckElement,
     getStandbyDeckIndex,
+    isRemote,
     setPositionSec,
     streamFormat,
   ]);
@@ -1105,7 +1174,7 @@ export function PlayerProvider({
   // Sync play/pause on the active deck without resetting position
   useEffect(() => {
     const audio = getActiveAudioElement();
-    if (!audio || (!currentItem && !activeRadioStation)) return;
+    if (isRemote || !audio || (!currentItem && !activeRadioStation)) return;
 
     if (isPlaying) {
       audio.preload = 'auto';
@@ -1120,6 +1189,7 @@ export function PlayerProvider({
     currentItem,
     getActiveAudioElement,
     isPlaying,
+    isRemote,
     safePlayElement,
     streamFormat,
   ]);
@@ -1132,6 +1202,7 @@ export function PlayerProvider({
     if (!preload) return;
 
     if (
+      isRemote ||
       activeRadioStation ||
       platformCaps.backgroundAudioContextRisk ||
       !nextItem ||
@@ -1176,6 +1247,7 @@ export function PlayerProvider({
     currentItem,
     getDeckElement,
     getStandbyDeckIndex,
+    isRemote,
     nextItem,
     platformCaps.backgroundAudioContextRisk,
     queue.repeat,
@@ -1215,8 +1287,9 @@ export function PlayerProvider({
   const needsLyrics =
     isPlayerSheetOpen &&
     (sheetTab === 'lyrics' ||
-      (activePreset.presetId === 'mono-karaoke' && !isEffectBypassed));
-  const needsLyricsRef = useRef(needsLyrics);
+      (activePreset.presetId === 'mono-karaoke' &&
+        !isEffectBypassed &&
+        !isRemote));
   needsLyricsRef.current = needsLyrics;
 
   // Lazy-fetch synchronized/plain lyrics only while they are visible
@@ -1273,12 +1346,7 @@ export function PlayerProvider({
       return;
     }
     const syncLyricsClock = () => {
-      const el = getActiveAudioElement();
-      if (el && Number.isFinite(el.currentTime)) {
-        setLyricsPositionMs(Math.round(el.currentTime * 1000));
-      } else {
-        setLyricsPositionMs(Math.round(positionSecRef.current * 1000));
-      }
+      setLyricsPositionMs(Math.round(getPositionSec() * 1000));
     };
     syncLyricsClock();
     if (!isPlaying) return;
@@ -1286,7 +1354,7 @@ export function PlayerProvider({
     return () => {
       window.clearInterval(timer);
     };
-  }, [activeRadioStation, getActiveAudioElement, isPlaying, needsLyrics]);
+  }, [activeRadioStation, getPositionSec, isPlaying, needsLyrics]);
 
   // Dispatch ListenBrainz playing_now notification once per queue item when playing
   useEffect(() => {
@@ -1332,6 +1400,10 @@ export function PlayerProvider({
   // Sleep timer countdown interval
   const setSleepTimer = useCallback(
     (option: SleepTimerOption) => {
+      if (isRemoteRef.current) {
+        if (typeof option === 'number') link.setSleepTimer('timed', option);
+        else link.setSleepTimer(option, null);
+      }
       if (option === 'off') {
         setSleepTimerMode('off');
         setSleepTimerEndsAtMs(null);
@@ -1356,7 +1428,7 @@ export function PlayerProvider({
       setSleepTimerRemainingSec(initialSec);
       pushToast(`Schlaf-Timer: ${String(option)} Minuten`, 'info');
     },
-    [pushToast],
+    [isRemoteRef, link, pushToast],
   );
 
   useEffect(() => {
@@ -1365,6 +1437,8 @@ export function PlayerProvider({
     }
     const updateCountdown = () => {
       const remMs = sleepTimerEndsAtMs - Date.now();
+      // Am Lautsprecher zählt der Server, auch wenn dieses Gerät schläft.
+      if (remMs <= 0 && isRemoteRef.current) return;
       if (remMs <= 0) {
         cancelActiveCrossfade();
         const activeEl = getActiveAudioElement();
@@ -1455,11 +1529,7 @@ export function PlayerProvider({
         .map((item) => item.track.id)
         .slice(0, 500);
       const currentTrackId = currentItem ? currentItem.track.id : null;
-      const activeAudio = getActiveAudioElement();
-      const posMs = Math.max(
-        0,
-        Math.round((activeAudio?.currentTime ?? positionSecRef.current) * 1000),
-      );
+      const posMs = Math.max(0, Math.round(getPositionSec() * 1000));
       const sig = `${currentTrackId ?? 'none'}|${queueTrackIds.join(',')}|${String(Math.floor(posMs / 2000))}`;
       if (!force && lastSavedPlayerStateSigRef.current === sig) {
         return;
@@ -1476,7 +1546,7 @@ export function PlayerProvider({
           // Ignore transient offline player-state save errors
         });
     },
-    [currentItem, getActiveAudioElement, queue.items],
+    [currentItem, getPositionSec, queue.items],
   );
 
   // Hydrate last cross-device queue & position once on authenticated mount (paused)
@@ -1543,13 +1613,7 @@ export function PlayerProvider({
       if (jamSyncActiveRef.current) return;
       const cur = currentItemRef.current;
       if (cur && !activeRadioStationRef.current) {
-        const activeAudio = getActiveAudioElement();
-        const posMs = Math.max(
-          0,
-          Math.round(
-            (activeAudio?.currentTime ?? positionSecRef.current) * 1000,
-          ),
-        );
+        const posMs = Math.max(0, Math.round(getPositionSec() * 1000));
         if (posMs >= 1000) {
           flushPlaybackProgress(cur, posMs, false);
         }
@@ -1567,7 +1631,7 @@ export function PlayerProvider({
       document.removeEventListener('visibilitychange', onVisChange);
       window.removeEventListener('pagehide', flushOnHide);
     };
-  }, [flushPlaybackProgress, getActiveAudioElement, persistPlayerQueueState]);
+  }, [flushPlaybackProgress, getPositionSec, persistPlayerQueueState]);
 
   const playTrack = useCallback(
     (track: Track, meta?: { artistCredit?: string; albumTitle?: string }) => {
@@ -1769,6 +1833,10 @@ export function PlayerProvider({
   );
 
   const playCurrent = useCallback(() => {
+    if (isRemoteRef.current) {
+      link.play();
+      return;
+    }
     const audio = getActiveAudioElement();
     const activeIdx = activeDeckIndexRef.current;
     const radioStation = activeRadioStationRef.current;
@@ -1793,9 +1861,13 @@ export function PlayerProvider({
     isPlayingRef.current = true;
     setIsPlaying(true);
     void safePlayElement(audio);
-  }, [getActiveAudioElement, safePlayElement]);
+  }, [getActiveAudioElement, isRemoteRef, link, safePlayElement]);
 
   const pauseCurrent = useCallback(() => {
+    if (isRemoteRef.current) {
+      link.pause();
+      return;
+    }
     const audio = getActiveAudioElement();
     if (!audio) return;
     cancelActiveCrossfade();
@@ -1807,11 +1879,12 @@ export function PlayerProvider({
       deckLoadedKeysRef.current[activeIdx] = null;
     }
     setIsPlaying(false);
-  }, [cancelActiveCrossfade, getActiveAudioElement]);
+  }, [cancelActiveCrossfade, getActiveAudioElement, isRemoteRef, link]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const onPauseForCast = () => {
+      if (isRemoteRef.current) return;
       leaveJamSync();
       pauseCurrent();
     };
@@ -1819,7 +1892,7 @@ export function PlayerProvider({
     return () => {
       window.removeEventListener('sonora:pause-local-for-cast', onPauseForCast);
     };
-  }, [pauseCurrent]);
+  }, [isRemoteRef, pauseCurrent]);
 
   // Die Desktop-App spielt mitgenommene Sammlungen aus ihrem eigenen Fenster.
   useEffect(() => {
@@ -1865,11 +1938,16 @@ export function PlayerProvider({
     const nextCur = getCurrentQueueItem(state);
     setQueue(state);
     if (wrappedOrStopped) {
+      if (isRemoteRef.current) link.pause();
       setIsPlaying(false);
       return;
     }
     setIsPlaying(true);
     if (prevCur && nextCur && prevCur.queueItemId === nextCur.queueItemId) {
+      if (isRemoteRef.current) {
+        link.seek(0);
+        return;
+      }
       const audio = getActiveAudioElement();
       if (audio) {
         audio.currentTime = 0;
@@ -1881,6 +1959,8 @@ export function PlayerProvider({
   }, [
     cancelActiveCrossfade,
     getActiveAudioElement,
+    isRemoteRef,
+    link,
     safePlayElement,
     setPositionSec,
   ]);
@@ -1896,8 +1976,12 @@ export function PlayerProvider({
     activeRadioStationRef.current = null;
     setActiveRadioStation(null);
     pendingSeekSecRef.current = null;
+    if (isRemoteRef.current && link.readPosition() > 3) {
+      link.seek(0);
+      return;
+    }
     const audio = getActiveAudioElement();
-    if (audio && audio.currentTime > 3) {
+    if (!isRemoteRef.current && audio && audio.currentTime > 3) {
       audio.currentTime = 0;
       setPositionSec(0);
       setLyricsPositionMs(0);
@@ -1913,7 +1997,9 @@ export function PlayerProvider({
     setQueue(state);
     setIsPlaying(true);
     if (prevCur && nextCur && prevCur.queueItemId === nextCur.queueItemId) {
-      if (audio) {
+      if (isRemoteRef.current) {
+        link.seek(0);
+      } else if (audio) {
         audio.currentTime = 0;
         setPositionSec(0);
         setLyricsPositionMs(0);
@@ -1923,6 +2009,8 @@ export function PlayerProvider({
   }, [
     cancelActiveCrossfade,
     getActiveAudioElement,
+    isRemoteRef,
+    link,
     safePlayElement,
     setPositionSec,
   ]);
@@ -1943,6 +2031,10 @@ export function PlayerProvider({
       );
       setPositionSec(Math.floor(clamped));
       setLyricsPositionMs(Math.round(clamped * 1000));
+      if (isRemoteRef.current) {
+        link.seek(clamped);
+        return;
+      }
       const audio = getActiveAudioElement();
       if (!audio || audio.readyState < 1) {
         pendingSeekSecRef.current = clamped;
@@ -1959,20 +2051,34 @@ export function PlayerProvider({
         pendingSeekSecRef.current = clamped;
       }
     },
-    [cancelActiveCrossfade, getActiveAudioElement, setPositionSec],
+    [
+      cancelActiveCrossfade,
+      getActiveAudioElement,
+      isRemoteRef,
+      link,
+      setPositionSec,
+    ],
   );
 
-  const setVolumePercent = useCallback((percent: number) => {
-    const clamped = clampSliderValue(percent, 0, 100);
-    setVolumeState(clamped);
-    if (clamped > 0) {
-      setIsMuted(false);
-    }
-  }, []);
+  const setVolumePercent = useCallback(
+    (percent: number) => {
+      const clamped = clampSliderValue(percent, 0, 100);
+      if (isRemoteRef.current) {
+        link.setVolume(Math.round(clamped));
+        return;
+      }
+      setVolumeState(clamped);
+      if (clamped > 0) {
+        setIsMuted(false);
+      }
+    },
+    [isRemoteRef, link],
+  );
 
   const toggleMute = useCallback(() => {
-    setIsMuted((prev) => !prev);
-  }, []);
+    if (isRemoteRef.current) link.toggleMute();
+    else setIsMuted((prev) => !prev);
+  }, [isRemoteRef, link]);
 
   const selectQueueIndex = useCallback(
     (index: number) => {
@@ -2310,6 +2416,8 @@ export function PlayerProvider({
       playbackRate: number;
       forceSeek?: boolean;
     }): JamDriftCorrectionResult | null => {
+      // Eine Party spielt auf diesem Gerät, der Lautsprecher macht Pause.
+      link.leave();
       cancelActiveCrossfade();
       activeRadioStationRef.current = null;
       setActiveRadioStation(null);
@@ -2398,6 +2506,7 @@ export function PlayerProvider({
     [
       cancelActiveCrossfade,
       getActiveAudioElement,
+      link,
       safePlayElement,
       setPositionSec,
     ],
@@ -2413,7 +2522,7 @@ export function PlayerProvider({
       ) {
         return;
       }
-      if (activeRadioStationRef.current) return;
+      if (activeRadioStationRef.current || isRemoteRef.current) return;
       const el = audio ?? getActiveAudioElement();
       const rawDuration =
         el && Number.isFinite(el.duration) && el.duration > 0
@@ -2439,7 +2548,7 @@ export function PlayerProvider({
         // Ignore browsers that reject setPositionState transiently
       }
     },
-    [getActiveAudioElement],
+    [getActiveAudioElement, isRemoteRef],
   );
 
   // Media Session API integration for lockscreen & hardware controls
@@ -2566,14 +2675,12 @@ export function PlayerProvider({
       });
       ms.setActionHandler('seekbackward', (details) => {
         const offset = details.seekOffset ?? 10;
-        const el = getActiveAudioElement();
-        const current = el ? el.currentTime : positionSecRef.current;
+        const current = getPositionSec();
         seekToSeconds(Math.max(0, current - offset));
       });
       ms.setActionHandler('seekforward', (details) => {
         const offset = details.seekOffset ?? 10;
-        const el = getActiveAudioElement();
-        const current = el ? el.currentTime : positionSecRef.current;
+        const current = getPositionSec();
         seekToSeconds(current + offset);
       });
       ms.setActionHandler('seekto', (details) => {
@@ -2587,7 +2694,7 @@ export function PlayerProvider({
   }, [
     activeRadioStation,
     currentItem,
-    getActiveAudioElement,
+    getPositionSec,
     isPlaying,
     nextTrack,
     pauseCurrent,
@@ -3134,6 +3241,58 @@ export function PlayerProvider({
     ],
   );
 
+  speakerEventsRef.current = {
+    onTick: (seconds) => {
+      const cur = currentItemRef.current;
+      if (!cur || activeRadioStationRef.current) return;
+      if (seconds >= Math.min(30, durationSecRef.current * 0.5)) {
+        recordScrobble(cur, false, seconds * 1000);
+      }
+      if (
+        seconds >= 2 &&
+        Date.now() - lastProgressSavedAtRef.current >= 10_000
+      ) {
+        flushPlaybackProgress(cur, seconds * 1000, false);
+      }
+    },
+    onTitleEnded: (item) => {
+      recordScrobble(item, true, item.track.durationMs);
+      flushPlaybackProgress(item, item.track.durationMs, true);
+    },
+    onQueueEnded: () => {
+      isPlayingRef.current = false;
+      setIsPlaying(false);
+      setIsRunOut(true);
+    },
+    onSleepTimer: (mode, remainingSec) => {
+      if (mode !== sleepTimerModeRef.current) setSleepTimerMode(mode);
+      if (mode !== 'timed' || remainingSec === null) {
+        setSleepTimerEndsAtMs(null);
+        setSleepTimerSnapshotSec(null);
+        setSleepTimerRemainingSec(null);
+        return;
+      }
+      const endsAtMs = Date.now() + remainingSec * 1000;
+      setSleepTimerSnapshotSec((prev) => prev ?? remainingSec);
+      setSleepTimerEndsAtMs((prev) =>
+        prev !== null && Math.abs(prev - endsAtMs) < 2500 ? prev : endsAtMs,
+      );
+    },
+    readSleepTimer: () => ({
+      mode: sleepTimerModeRef.current,
+      minutes:
+        sleepTimerEndsAtMs === null
+          ? null
+          : Math.max(0, sleepTimerEndsAtMs - Date.now()) / 60_000,
+    }),
+    onTakeOver: () => {
+      leaveJamSync();
+      cancelActiveCrossfade();
+      queueStartedByUserRef.current = true;
+      hasHydratedPlayerStateRef.current = true;
+    },
+  };
+
   const renderDeckElement = (deckIndex: 0 | 1) => (
     <audio
       ref={deckIndex === 0 ? deck0Ref : deck1Ref}
@@ -3141,10 +3300,13 @@ export function PlayerProvider({
       playsInline
       className="hidden"
       onTimeUpdate={(e) => {
+        if (isRemoteRef.current) return;
         handleDeckTimeUpdate(deckIndex, e.currentTarget);
       }}
       onLoadedMetadata={(e) => {
-        if (deckIndex !== activeDeckIndexRef.current) return;
+        if (deckIndex !== activeDeckIndexRef.current || isRemoteRef.current) {
+          return;
+        }
         if (activeRadioStationRef.current) return;
         const el = e.currentTarget;
         if (Number.isFinite(el.duration) && el.duration > 0) {
@@ -3156,7 +3318,9 @@ export function PlayerProvider({
         syncMediaSessionPosition(el);
       }}
       onDurationChange={(e) => {
-        if (deckIndex !== activeDeckIndexRef.current) return;
+        if (deckIndex !== activeDeckIndexRef.current || isRemoteRef.current) {
+          return;
+        }
         if (activeRadioStationRef.current) return;
         const el = e.currentTarget;
         if (Number.isFinite(el.duration) && el.duration > 0) {
@@ -3165,7 +3329,9 @@ export function PlayerProvider({
         applyPendingSeekToElement(el);
       }}
       onCanPlay={(e) => {
-        if (deckIndex !== activeDeckIndexRef.current) return;
+        if (deckIndex !== activeDeckIndexRef.current || isRemoteRef.current) {
+          return;
+        }
         if (activeRadioStationRef.current) return;
         applyPendingSeekToElement(e.currentTarget);
         if (!activeDeckReadyRef.current) {
@@ -3224,7 +3390,9 @@ export function PlayerProvider({
         }
       }}
       onPlay={(e) => {
-        if (deckIndex !== activeDeckIndexRef.current) return;
+        if (deckIndex !== activeDeckIndexRef.current || isRemoteRef.current) {
+          return;
+        }
         setIsPlaying(true);
         reapplyActiveEffectsRef.current();
         syncDeckVolumes();
@@ -3232,7 +3400,9 @@ export function PlayerProvider({
         syncMediaSessionPosition(e.currentTarget);
       }}
       onPause={(e) => {
-        if (deckIndex !== activeDeckIndexRef.current) return;
+        if (deckIndex !== activeDeckIndexRef.current || isRemoteRef.current) {
+          return;
+        }
         if (crossfadeInProgressRef.current) return;
         setIsPlaying(false);
         if (activeRadioStationRef.current) return;
@@ -3250,11 +3420,14 @@ export function PlayerProvider({
         }
       }}
       onEnded={(e) => {
+        if (isRemoteRef.current) return;
         handleDeckEnded(deckIndex, e.currentTarget);
       }}
     />
   );
 
+  const shownVolumePercent = isRemote ? link.volumePercent : volumePercent;
+  const shownMuted = isRemote ? link.isMuted : isMuted;
   const value = useMemo<PlayerContextValue>(
     () => ({
       queue,
@@ -3262,8 +3435,8 @@ export function PlayerProvider({
       activeRadioStation,
       isPlaying,
       getPositionSec,
-      volumePercent,
-      isMuted,
+      volumePercent: shownVolumePercent,
+      isMuted: shownMuted,
       streamFormat,
       replayGainEnabled,
       replayGainMode,
@@ -3313,7 +3486,7 @@ export function PlayerProvider({
       activePreset,
       activeCustomPresetId,
       effectIntensityPercent,
-      isEffectBypassed,
+      isEffectBypassed: isEffectBypassed || isRemote,
       resolvedEffectSpec,
       customPresets,
       selectBuiltInPreset,
@@ -3326,6 +3499,9 @@ export function PlayerProvider({
       sampleSpectrumBars,
       syncFromJamState,
       setJamRemote,
+      speaker: link.speaker,
+      playOn: link.playOn,
+      playHere: link.playHere,
     }),
     [
       activeCustomPresetId,
@@ -3344,7 +3520,12 @@ export function PlayerProvider({
       enqueueMany,
       getPositionSec,
       isEffectBypassed,
-      isMuted,
+      isRemote,
+      link.playHere,
+      link.playOn,
+      link.speaker,
+      shownMuted,
+      shownVolumePercent,
       isPlayerSheetOpen,
       isPlaying,
       isSignalPathOpen,
@@ -3392,7 +3573,6 @@ export function PlayerProvider({
       toggleShuffle,
       updatePresetParameter,
       borrowSound,
-      volumePercent,
     ],
   );
 
@@ -3459,8 +3639,9 @@ export function PlayerProvider({
               isPlaying={isPlaying}
               positionSec={positionSec}
               durationSec={durationSec}
-              volumePercent={volumePercent}
-              isMuted={isMuted}
+              volumePercent={shownVolumePercent}
+              isMuted={shownMuted}
+              speaker={link.speaker}
               streamFormat={streamFormat}
               coverPalette={coverPalette}
               isCurrentStarred={isCurrentStarred}
@@ -3477,7 +3658,7 @@ export function PlayerProvider({
               activeCustomPresetId={activeCustomPresetId}
               customPresets={customPresets}
               effectIntensityPercent={effectIntensityPercent}
-              isEffectBypassed={isEffectBypassed}
+              isEffectBypassed={isEffectBypassed || isRemote}
               resolvedEffectSpec={resolvedEffectSpec}
               platformCaps={platformCaps}
               sampleSpectrumBars={sampleSpectrumBars}
@@ -3521,6 +3702,7 @@ export function PlayerProvider({
             setSignalPathOpen(false);
           }}
           currentItem={currentItem}
+          speakerName={link.speaker?.friendlyName ?? null}
           isPlaying={isPlaying}
           streamFormat={streamFormat}
           onChangeStreamFormat={setStreamFormat}

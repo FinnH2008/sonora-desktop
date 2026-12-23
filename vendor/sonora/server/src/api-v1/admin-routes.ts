@@ -220,6 +220,7 @@ export function registerAdminRoutes(ctx: ApiV1RouteContext): void {
     '/api/v1/admin/fs/roots',
     { preHandler: requireAdmin },
     async (_request, reply) => {
+      const musicHostPath = config.MUSIC_HOST_PATH || null;
       const existingLibraries = repos.libraries.listLibraries();
       const librariesKey = existingLibraries
         .map((lib) => `${lib.id}:${lib.rootPath}:${lib.updatedAt}`)
@@ -230,7 +231,9 @@ export function registerAdminRoutes(ctx: ApiV1RouteContext): void {
         cachedFsRoots.librariesKey === librariesKey &&
         nowMs < cachedFsRoots.expiresAtMs
       ) {
-        return reply.status(200).send({ roots: cachedFsRoots.roots });
+        return reply
+          .status(200)
+          .send({ roots: cachedFsRoots.roots, musicHostPath });
       }
 
       const roots = await discoverAudioMountCandidatesAsync(
@@ -242,7 +245,7 @@ export function registerAdminRoutes(ctx: ApiV1RouteContext): void {
         expiresAtMs: nowMs + FS_ROOTS_CACHE_TTL_MS,
         roots,
       };
-      return reply.status(200).send({ roots });
+      return reply.status(200).send({ roots, musicHostPath });
     },
   );
 

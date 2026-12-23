@@ -1,18 +1,22 @@
 import './tour.css';
+import { useQuery } from '@tanstack/react-query';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { sonoraApi } from '../../client.js';
 import { Button } from '../../design-system/components.js';
 import { getFocusableElements } from '../../design-system/Sheet.js';
+import { getBuiltInAudioPresetEntry } from '@sonora/core';
 import { usePlayer } from '../../player/PlayerContext.js';
-import { SPRING } from '../../studio/motion.js';
+import { SPRING, staggerDelay } from '../../studio/motion.js';
 import { triggerHapticFeedback } from '../../utils/gestures.js';
 import {
   type Box,
   placeCard,
+  placeCardBelowPage,
   type TourPage,
   type TourSituation,
+  tourChapters,
   tourSteps,
 } from './tour-model.js';
 
@@ -72,7 +76,7 @@ export function Tour({
   onOpenMore,
   onClose,
 }: {
-  situation: Omit<TourSituation, 'hasTrack'>;
+  situation: Pick<TourSituation, 'hasMusic' | 'isAdmin' | 'isStandalone'>;
   onOpenPage: (page: TourPage) => void;
   onOpenMore: (open: boolean) => void;
   onClose: () => void;
@@ -89,12 +93,41 @@ export function Tour({
   });
   const hasTrack =
     player.currentItem !== null && player.activeRadioStation === null;
-  const steps = tourSteps({ ...situation, hasTrack });
+  const [hasKeyboard] = useState(
+    () => window.matchMedia('(hover: hover) and (pointer: fine)').matches,
+  );
+  const trackId = hasTrack ? player.currentItem?.track.id : undefined;
+  const lyrics = useQuery({
+    queryKey: ['tour', 'lyrics', trackId],
+    queryFn: () => sonoraApi.getTrackLyrics(trackId ?? '', false),
+    enabled: trackId !== undefined,
+    retry: false,
+  });
+  const scene: TourSituation = {
+    ...situation,
+    hasTrack,
+    isPlaying: player.isPlaying,
+    hasKeyboard,
+    hasSpeaker: player.speaker !== null,
+    hasLyrics: lyrics.data?.lyrics?.isSynced === true,
+  };
+  const steps = tourSteps(scene);
+  const chapters = tourChapters(steps, 0);
+  // Zur Auswahl steht auch, was erst mit laufender Musik zu sehen ist.
+  const allSteps = tourSteps({
+    ...scene,
+    hasTrack: situation.hasMusic,
+    isPlaying: true,
+  });
+  // Startet die Musik von selbst, ist die Frage danach erledigt.
+  const shownId =
+    stepId === 'play' && hasTrack && player.isPlaying ? 'dock' : stepId;
   const index = Math.max(
     0,
-    steps.findIndex((step) => step.id === stepId),
+    steps.findIndex((step) => step.id === shownId),
   );
   const step = steps[index];
+  const chapter = chapters.find(({ id }) => id === step?.chapter);
   const box = useTargetBox(step?.target);
 
   const actions = useRef({ player, onOpenPage, onOpenMore, onClose });
@@ -103,6 +136,7 @@ export function Tour({
   const finish = () => {
     onOpenMore(false);
     player.setPlayerSheetOpen(false);
+    onOpenPage('overview');
     onClose();
   };
   const go = (nextIndex: number) => {
@@ -124,10 +158,35 @@ export function Tour({
     more(stage === 'more');
     if (stage === 'player') live.openFullscreenAtTab('now-playing');
     else if (stage === 'lyrics') live.openFullscreenAtTab('lyrics');
+    else if (stage === 'queue') live.openFullscreenAtTab('queue');
     else if (stage === 'lab') live.openFullscreenAtTab('effects');
     else live.setPlayerSheetOpen(false);
     if (page) openPage(page);
   }, [page, stage]);
+
+  // Vorführen, und danach klingt und steht alles wieder wie zuvor.
+  const sound = step?.sound;
+  useEffect(() => {
+    if (!sound) return undefined;
+    return actions.current.player.borrowSound(
+      getBuiltInAudioPresetEntry(sound).defaultDefinition,
+    );
+  }, [sound]);
+  const showsTurntable = step?.showsTurntable === true;
+  useEffect(() => {
+    if (!showsTurntable) return undefined;
+    const show = (isShown: boolean) => {
+      window.dispatchEvent(
+        new CustomEvent('sonora:show-turntable', { detail: isShown }),
+      );
+    };
+    // Der Player muss dafür schon offen sein.
+    const timer = window.setTimeout(show, 350, true);
+    return () => {
+      window.clearTimeout(timer);
+      show(false);
+    };
+  }, [showsTurntable]);
 
   // Geöffnete Blätter holen sich den Fokus, die Karte bekommt ihn danach.
   useEffect(() => {
@@ -152,11 +211,15 @@ export function Tour({
       }
     };
     measure();
+    // Die Karte wächst mit ihrem Text, auch während er noch wechselt.
+    const observer = new ResizeObserver(measure);
+    if (cardRef.current) observer.observe(cardRef.current);
     window.addEventListener('resize', measure);
     return () => {
+      observer.disconnect();
       window.removeEventListener('resize', measure);
     };
-  }, [stepId]);
+  }, []);
 
   const keys = useRef({ go, finish, index });
   keys.current = { go, finish, index };
@@ -188,7 +251,12 @@ export function Tour({
 
   if (!step) return null;
 
-  const startMusic = async () => {
+  const startMusic = async (nextId = 'dock') => {
+    if (hasTrack) {
+      if (!player.isPlaying) player.togglePlayPause();
+      setStepId(nextId);
+      return;
+    }
     setIsStarting(true);
     try {
       const { items } = await sonoraApi.listTracks({
@@ -196,13 +264,13 @@ export function Tour({
         sortBy: 'recent',
       });
       if (items.length === 0) {
-        setStepId('more');
+        setStepId('radio');
         return;
       }
       player.playTrackList(items, 0);
-      setStepId('dock');
+      setStepId(nextId);
     } catch {
-      setStepId('more');
+      setStepId('radio');
     } finally {
       setIsStarting(false);
     }
@@ -214,7 +282,11 @@ export function Tour({
     width: 0,
     height: 0,
   };
-  const at = placeCard(box, card, view);
+  const showsPage = step.showsPage === true;
+  const at = showsPage
+    ? placeCardBelowPage(card, view)
+    : placeCard(box, card, view);
+  const canTry = step.tryIt !== undefined && box !== null;
   const transition = reduceMotion ? { duration: 0 } : SPRING.glide;
   const isLast = index === steps.length - 1;
 
@@ -226,10 +298,22 @@ export function Tour({
       exit={{ opacity: 0 }}
       transition={{ duration: 0.3 }}
     >
+      <div
+        aria-hidden="true"
+        className="tour__shield"
+        style={
+          canTry
+            ? {
+                clipPath: `path(evenodd, 'M0 0H${String(view.width)}V${String(view.height)}H0Z M${String(box.left)} ${String(box.top)}h${String(box.width)}v${String(box.height)}h${String(-box.width)}Z')`,
+              }
+            : undefined
+        }
+      />
       <motion.div
         aria-hidden="true"
         className="tour__light"
         data-lit={box !== null}
+        data-page={showsPage}
         initial={false}
         animate={{
           x: spot.left,
@@ -258,6 +342,11 @@ export function Tour({
             exit={{ opacity: 0, transition: { duration: 0.1 } }}
             transition={SPRING.soft}
           >
+            {index > 0 ? (
+              <p className="mb-1 text-[13px] font-semibold text-[var(--st-accent)]">
+                {chapter?.title}
+              </p>
+            ) : null}
             <h2
               id="tour-title"
               className="st-display text-[24px] font-bold leading-tight"
@@ -270,6 +359,61 @@ export function Tour({
             >
               {step.text}
             </p>
+            {canTry ? (
+              <motion.p
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ ...SPRING.bouncy, delay: 0.5 }}
+                className="mt-3 text-[15px] font-semibold text-[var(--st-text)]"
+              >
+                {step.tryIt}
+              </motion.p>
+            ) : null}
+            {index === 0 ? (
+              <ul className="mt-4 grid grid-cols-2 gap-2">
+                {tourChapters(allSteps, 0)
+                  .slice(1)
+                  .map((entry, position) => (
+                    <motion.li
+                      key={entry.id}
+                      initial={{ opacity: 0, y: 14, scale: 0.9 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      transition={{
+                        ...SPRING.bouncy,
+                        delay: 0.25 + staggerDelay(position, 0.06),
+                      }}
+                      className="last:odd:col-span-2"
+                    >
+                      <button
+                        type="button"
+                        className="tour__chapter st-focus"
+                        disabled={isStarting}
+                        onClick={() => {
+                          const first = allSteps[entry.firstIndex]?.id;
+                          triggerHapticFeedback(8);
+                          if (
+                            situation.hasMusic &&
+                            (entry.id === 'player' || entry.id === 'sound')
+                          ) {
+                            void startMusic(first);
+                          } else if (steps.some(({ id }) => id === first)) {
+                            setStepId(first ?? 'overview');
+                          } else {
+                            // Ohne Musik fehlt der erste Schritt, der nächste passt.
+                            go(
+                              steps.findIndex(
+                                ({ chapter: id }) => id === entry.id,
+                              ),
+                            );
+                          }
+                        }}
+                      >
+                        {entry.title}
+                      </button>
+                    </motion.li>
+                  ))}
+              </ul>
+            ) : null}
           </motion.div>
         </AnimatePresence>
         <div
@@ -277,8 +421,10 @@ export function Tour({
           role="img"
           aria-label={`Schritt ${String(index + 1)} von ${String(steps.length)}`}
         >
-          {steps.map((entry, position) => (
-            <i key={entry.id} data-done={position <= index} />
+          {tourChapters(steps, index).map((entry) => (
+            <i key={entry.id}>
+              <b style={{ transform: `scaleX(${String(entry.filled)})` }} />
+            </i>
           ))}
         </div>
         <div className="flex items-center justify-between gap-2">
@@ -324,7 +470,7 @@ export function Tour({
                 : isLast
                   ? 'Los geht’s'
                   : index === 0
-                    ? 'Zeig mal'
+                    ? 'Alles zeigen'
                     : 'Weiter'}
             </button>
           </span>

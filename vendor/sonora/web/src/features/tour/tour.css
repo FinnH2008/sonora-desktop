@@ -1,7 +1,14 @@
+/* Nur Schutzschild und Karte fangen Finger ab, durch das Loch geht es zur App. */
 .tour {
+  pointer-events: none;
   position: fixed;
   inset: 0;
   z-index: 97;
+}
+.tour__shield {
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
 }
 .tour__light {
   position: absolute;
@@ -9,6 +16,10 @@
   left: 0;
   border-radius: 24px;
   box-shadow: 0 0 0 200vmax rgba(5, 5, 8, 0.62);
+  transition: box-shadow 500ms ease;
+}
+.tour__light[data-page='true'] {
+  box-shadow: 0 0 0 200vmax rgba(5, 5, 8, 0.12);
 }
 .tour__light[data-lit='true']::after {
   content: '';
@@ -20,7 +31,23 @@
     color-mix(in srgb, var(--st-accent) 60%, transparent);
   animation: tour-glow 2.4s ease-in-out infinite alternate;
 }
+.tour__chapter {
+  width: 100%;
+  min-height: 46px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: var(--st-fill);
+  color: var(--st-text);
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 240ms ease;
+}
+.tour__chapter:hover {
+  background: var(--st-accent-soft);
+}
 .tour__card {
+  pointer-events: auto;
   position: absolute;
   top: 0;
   left: 0;
@@ -39,12 +66,16 @@
 .tour__groove i {
   flex: 1;
   height: 3px;
+  overflow: hidden;
   border-radius: 2px;
   background: var(--st-hairline-strong);
-  transition: background 400ms ease;
 }
-.tour__groove i[data-done='true'] {
+.tour__groove b {
+  display: block;
+  height: 100%;
   background: var(--st-accent);
+  transform-origin: left;
+  transition: transform 500ms cubic-bezier(0.2, 0.9, 0.25, 1);
 }
 
 @keyframes tour-glow {

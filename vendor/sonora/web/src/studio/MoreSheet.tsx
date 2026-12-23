@@ -40,6 +40,7 @@ export interface MoreSheetProps {
   theme: ThemeMode;
   onToggleTheme: () => void;
   onNavigate: (next: StudioNavSection) => void;
+  onOpenSpeakers: () => void;
   onOpenCommandPalette: () => void;
   onOpenShortcuts: () => void;
   onStartTour: () => void;
@@ -49,7 +50,8 @@ export interface MoreSheetProps {
 }
 
 interface Destination {
-  id: StudioNavSection;
+  /** Lautsprecher haben keine eigene Seite, sie öffnen das Geräte-Blatt. */
+  id: StudioNavSection | 'speakers';
   label: string;
   hint: string;
   icon: ReactNode;
@@ -74,9 +76,9 @@ export function resolveMoreDestinations(isAdmin: boolean): Destination[] {
       tint: '#c86bff',
     },
     {
-      id: 'upnp-remote',
-      label: 'Fernbedienung',
-      hint: 'Lautsprecher im Netz',
+      id: 'speakers',
+      label: 'Lautsprecher',
+      hint: 'Musik im ganzen Haus',
       icon: <RemoteIcon size={22} />,
       tint: '#4fc3f7',
     },
@@ -169,6 +171,7 @@ export function MoreSheet({
   theme,
   onToggleTheme,
   onNavigate,
+  onOpenSpeakers,
   onOpenCommandPalette,
   onOpenShortcuts,
   onStartTour,
@@ -190,9 +193,10 @@ export function MoreSheet({
   }, []);
 
   const destinations = resolveMoreDestinations(isAdmin);
-  const go = (id: StudioNavSection) => {
+  const go = (id: Destination['id']) => {
     onClose();
-    onNavigate(id);
+    if (id === 'speakers') onOpenSpeakers();
+    else onNavigate(id);
   };
   let rowIndex = 0;
 

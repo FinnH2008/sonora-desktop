@@ -213,6 +213,7 @@ function LensStrip({
       ref={stripRef}
       role="group"
       aria-label="Klangfilter"
+      data-tour="lab-worlds"
       data-no-sheet-swipe="true"
       className="relative -mx-6 flex gap-3 overflow-x-auto px-6 pb-2 pt-3 [scrollbar-width:none] lg:mx-0 lg:grid lg:grid-cols-6 lg:gap-y-5 lg:overflow-visible lg:px-1 [&::-webkit-scrollbar]:hidden"
     >
@@ -587,6 +588,7 @@ export function EffectsStudioPanel({
       <div
         role="tablist"
         aria-label="Klang anpassen"
+        data-tour="lab-tools"
         className="flex rounded-full bg-[var(--st-fill)] p-1"
       >
         {sections.map((item) => {

@@ -31,6 +31,8 @@ export interface SignalPathSheetProps {
   open: boolean;
   onClose: () => void;
   currentItem: QueueItem | null;
+  /** Verbundener Lautsprecher: Was dieses Gerät rechnet, gilt dort nicht. */
+  speakerName: string | null;
   isPlaying: boolean;
   streamFormat: StreamFormatProfile;
   onChangeStreamFormat: (format: StreamFormatProfile) => void;
@@ -188,6 +190,7 @@ export function SignalPathSheet({
   open,
   onClose,
   currentItem,
+  speakerName,
   isPlaying,
   streamFormat,
   onChangeStreamFormat,
@@ -277,7 +280,10 @@ export function SignalPathSheet({
       open={open}
       onClose={onClose}
       title="Signalweg"
-      subtitle={track?.title ?? 'Qualität, Tempo und Übergänge'}
+      subtitle={
+        track?.title ??
+        (speakerName ? 'Schlaf-Timer' : 'Qualität, Tempo und Übergänge')
+      }
     >
       {track ? (
         <div className="relative">
@@ -301,186 +307,200 @@ export function SignalPathSheet({
               label="Quelle"
               value={sourceLabel}
             />
-            <SignalStep
-              index={1}
-              icon={<VolumeIcon size={20} />}
-              label="Lautstärke-Ausgleich"
-              value={gainLabel}
-            />
-            <SignalStep
-              index={2}
-              icon={<SoundIcon size={20} />}
-              label="Klang"
-              value={
-                resolvedEffectSpec.bypassed
-                  ? presetLabel
-                  : `${presetLabel} (${String(Math.round(resolvedEffectSpec.intensity * 100))} %)`
-              }
-            />
+            {speakerName ? null : (
+              <SignalStep
+                index={1}
+                icon={<VolumeIcon size={20} />}
+                label="Lautstärke-Ausgleich"
+                value={gainLabel}
+              />
+            )}
+            {speakerName ? null : (
+              <SignalStep
+                index={2}
+                icon={<SoundIcon size={20} />}
+                label="Klang"
+                value={
+                  resolvedEffectSpec.bypassed
+                    ? presetLabel
+                    : `${presetLabel} (${String(Math.round(resolvedEffectSpec.intensity * 100))} %)`
+                }
+              />
+            )}
             <SignalStep
               index={3}
               icon={<RemoteIcon size={20} />}
               label="Ausgabe"
-              value={`${outputLabel}, ${transitionLabel}`}
+              value={speakerName ?? `${outputLabel}, ${transitionLabel}`}
             />
           </ol>
         </div>
       ) : null}
 
-      <Section title="Qualität">
-        <div
-          role="radiogroup"
-          aria-label="Qualität"
-          className="grid grid-cols-2 gap-2"
-        >
-          {STREAM_TIERS.map((tier) => {
-            const active = streamFormat === tier.id;
-            return (
-              <motion.button
-                key={tier.id}
-                type="button"
-                role="radio"
-                aria-checked={active}
-                onClick={() => {
-                  onChangeStreamFormat(tier.id);
-                }}
-                whileTap={{ scale: 0.95 }}
-                transition={SPRING.bouncy}
-                className="st-focus relative min-h-[64px] cursor-pointer overflow-hidden rounded-2xl bg-[var(--st-fill)] px-4 py-2.5 text-left"
-                style={{
-                  color: active ? 'var(--st-bg)' : 'var(--st-text)',
-                  transition: 'color 200ms ease',
-                }}
-              >
-                {active ? (
-                  <motion.span
-                    layoutId="st-stream-tier"
-                    transition={SPRING.snappy}
-                    aria-hidden="true"
-                    className="absolute inset-0 rounded-2xl bg-[var(--st-text)]"
-                  />
-                ) : null}
-                <span className="relative block text-[16px] font-semibold">
-                  {tier.title}
-                </span>
-                <span className="st-tabular relative block text-[13px] opacity-70">
-                  {tier.sub}
-                </span>
-              </motion.button>
-            );
-          })}
-        </div>
-      </Section>
-
-      <Section title="Lautstärke-Ausgleich">
-        <p className="-mt-2 mb-3 text-[14px] text-[var(--st-text-2)]">
-          Gleicht laute und leise Aufnahmen an.
+      {speakerName ? (
+        <p className="mt-4 text-[15px] text-[var(--st-text-2)]">
+          {`${speakerName} holt sich die Musik selbst vom Server. Filter, Tempo und Übergänge gibt es nur auf diesem Gerät.`}
         </p>
-        <SegmentedControl<ReplayGainMode>
-          ariaLabel="Lautstärke-Ausgleich"
-          fullWidth
-          value={effectiveRgMode}
-          onChange={(mode) => {
-            if (onChangeReplayGainMode) onChangeReplayGainMode(mode);
-            else onToggleReplayGain();
-          }}
-          options={REPLAY_GAIN_MODES}
-        />
-        {effectiveRgMode !== 'off' && onChangeReplayGainPreampDb ? (
-          <div className="mt-4">
-            <div className="flex items-center justify-between text-[14px]">
-              <span className="text-[var(--st-text-2)]">Vorverstärkung</span>
-              <span className="st-tabular font-medium">
-                {formatDb(replayGainPreampDb)}
-              </span>
+      ) : (
+        <>
+          <Section title="Qualität">
+            <div
+              role="radiogroup"
+              aria-label="Qualität"
+              className="grid grid-cols-2 gap-2"
+            >
+              {STREAM_TIERS.map((tier) => {
+                const active = streamFormat === tier.id;
+                return (
+                  <motion.button
+                    key={tier.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    onClick={() => {
+                      onChangeStreamFormat(tier.id);
+                    }}
+                    whileTap={{ scale: 0.95 }}
+                    transition={SPRING.bouncy}
+                    className="st-focus relative min-h-[64px] cursor-pointer overflow-hidden rounded-2xl bg-[var(--st-fill)] px-4 py-2.5 text-left"
+                    style={{
+                      color: active ? 'var(--st-bg)' : 'var(--st-text)',
+                      transition: 'color 200ms ease',
+                    }}
+                  >
+                    {active ? (
+                      <motion.span
+                        layoutId="st-stream-tier"
+                        transition={SPRING.snappy}
+                        aria-hidden="true"
+                        className="absolute inset-0 rounded-2xl bg-[var(--st-text)]"
+                      />
+                    ) : null}
+                    <span className="relative block text-[16px] font-semibold">
+                      {tier.title}
+                    </span>
+                    <span className="st-tabular relative block text-[13px] opacity-70">
+                      {tier.sub}
+                    </span>
+                  </motion.button>
+                );
+              })}
             </div>
-            <Slider
-              label="Vorverstärkung"
-              value={replayGainPreampDb}
-              min={-12}
-              max={12}
-              step={0.5}
-              ariaValueText={formatDb(replayGainPreampDb)}
-              onChange={(val) => {
-                onChangeReplayGainPreampDb(clampSliderValue(val, -12, 12));
+          </Section>
+
+          <Section title="Lautstärke-Ausgleich">
+            <p className="-mt-2 mb-3 text-[14px] text-[var(--st-text-2)]">
+              Gleicht laute und leise Aufnahmen an.
+            </p>
+            <SegmentedControl<ReplayGainMode>
+              ariaLabel="Lautstärke-Ausgleich"
+              fullWidth
+              value={effectiveRgMode}
+              onChange={(mode) => {
+                if (onChangeReplayGainMode) onChangeReplayGainMode(mode);
+                else onToggleReplayGain();
               }}
+              options={REPLAY_GAIN_MODES}
             />
-          </div>
-        ) : null}
-      </Section>
+            {effectiveRgMode !== 'off' && onChangeReplayGainPreampDb ? (
+              <div className="mt-4">
+                <div className="flex items-center justify-between text-[14px]">
+                  <span className="text-[var(--st-text-2)]">
+                    Vorverstärkung
+                  </span>
+                  <span className="st-tabular font-medium">
+                    {formatDb(replayGainPreampDb)}
+                  </span>
+                </div>
+                <Slider
+                  label="Vorverstärkung"
+                  value={replayGainPreampDb}
+                  min={-12}
+                  max={12}
+                  step={0.5}
+                  ariaValueText={formatDb(replayGainPreampDb)}
+                  onChange={(val) => {
+                    onChangeReplayGainPreampDb(clampSliderValue(val, -12, 12));
+                  }}
+                />
+              </div>
+            ) : null}
+          </Section>
 
-      <Section title="Tempo">
-        {onChangePlaybackSpeed ? (
-          <FilterChips
-            label="Die Tonhöhe bleibt gleich"
-            options={PLAYBACK_SPEEDS}
-            value={activeSpeed?.id ?? ''}
-            onChange={(next) => {
-              onChangePlaybackSpeed(Number(next));
-            }}
-          />
-        ) : null}
-        {onSkipSeconds ? (
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            <Button
-              variant="secondary"
-              onClick={() => {
-                onSkipSeconds(-15);
-              }}
-            >
-              15 s zurück
-            </Button>
-            <Button
-              variant="secondary"
-              onClick={() => {
-                onSkipSeconds(30);
-              }}
-            >
-              30 s vor
-            </Button>
-          </div>
-        ) : null}
-      </Section>
+          <Section title="Tempo">
+            {onChangePlaybackSpeed ? (
+              <FilterChips
+                label="Die Tonhöhe bleibt gleich"
+                options={PLAYBACK_SPEEDS}
+                value={activeSpeed?.id ?? ''}
+                onChange={(next) => {
+                  onChangePlaybackSpeed(Number(next));
+                }}
+              />
+            ) : null}
+            {onSkipSeconds ? (
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    onSkipSeconds(-15);
+                  }}
+                >
+                  15 s zurück
+                </Button>
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    onSkipSeconds(30);
+                  }}
+                >
+                  30 s vor
+                </Button>
+              </div>
+            ) : null}
+          </Section>
 
-      <Section title="Übergänge">
-        <Switch
-          checked={automixEnabled}
-          onChange={onToggleAutomix}
-          label="Automix"
-          description={
-            transitionsSupported
-              ? 'Blendet wie ein DJ: erkennt das Ende, gleicht das Tempo an und tauscht den Bass. Alben bleiben lückenlos.'
-              : 'Auf iPhone und iPad nicht verfügbar. Safari kann dort keine zwei Titel überlagern.'
-          }
-        />
-        {automixEnabled ? null : (
-          <div className="mt-4">
-            <div className="flex items-center justify-between text-[14px]">
-              <span className="text-[var(--st-text-2)]">Überblendung</span>
-              <span className="st-tabular font-medium">
-                {crossfadeSeconds === 0
-                  ? 'Aus, lückenlos'
-                  : `${String(crossfadeSeconds)} s`}
-              </span>
-            </div>
-            <Slider
-              label="Überblendung"
-              value={crossfadeSeconds}
-              min={0}
-              max={8}
-              step={1}
-              ariaValueText={
-                crossfadeSeconds === 0
-                  ? 'Lückenlos ohne Überblendung'
-                  : `${String(crossfadeSeconds)} Sekunden Überblendung`
+          <Section title="Übergänge">
+            <Switch
+              checked={automixEnabled}
+              onChange={onToggleAutomix}
+              label="Automix"
+              description={
+                transitionsSupported
+                  ? 'Blendet wie ein DJ: erkennt das Ende, gleicht das Tempo an und tauscht den Bass. Alben bleiben lückenlos.'
+                  : 'Auf iPhone und iPad nicht verfügbar. Safari kann dort keine zwei Titel überlagern.'
               }
-              onChange={(val) => {
-                onChangeCrossfadeSeconds(clampSliderValue(val, 0, 8));
-              }}
             />
-          </div>
-        )}
-      </Section>
+            {automixEnabled ? null : (
+              <div className="mt-4">
+                <div className="flex items-center justify-between text-[14px]">
+                  <span className="text-[var(--st-text-2)]">Überblendung</span>
+                  <span className="st-tabular font-medium">
+                    {crossfadeSeconds === 0
+                      ? 'Aus, lückenlos'
+                      : `${String(crossfadeSeconds)} s`}
+                  </span>
+                </div>
+                <Slider
+                  label="Überblendung"
+                  value={crossfadeSeconds}
+                  min={0}
+                  max={8}
+                  step={1}
+                  ariaValueText={
+                    crossfadeSeconds === 0
+                      ? 'Lückenlos ohne Überblendung'
+                      : `${String(crossfadeSeconds)} Sekunden Überblendung`
+                  }
+                  onChange={(val) => {
+                    onChangeCrossfadeSeconds(clampSliderValue(val, 0, 8));
+                  }}
+                />
+              </div>
+            )}
+          </Section>
+        </>
+      )}
 
       <Section
         title="Schlaf-Timer"

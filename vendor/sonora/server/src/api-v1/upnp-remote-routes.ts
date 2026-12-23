@@ -7,6 +7,8 @@ import {
   UpnpRegisterRendererRequestSchema,
   type UpnpRendererDevice,
   type UpnpRendererProfile,
+  type UpnpRendererQueueResponse,
+  UpnpUpdateQueueRequestSchema,
   type User,
   ValidationError,
 } from '@sonora/core';
@@ -209,6 +211,7 @@ function buildTrackCastPayload(
       track.container,
       transcodeMp3,
     ),
+    trackId: track.id,
     title: track.title,
     artist,
     album,
@@ -352,6 +355,7 @@ export function registerUpnpRemoteRoutes(ctx: ApiV1RouteContext): void {
             station.codec,
             transcodeToMp3,
           ),
+          radioStationId: station.id,
           title: station.name,
           artist: artistLabel,
           album: 'Internet-Radio',
@@ -402,16 +406,11 @@ export function registerUpnpRemoteRoutes(ctx: ApiV1RouteContext): void {
       const targetRenderer = upnpControlPoint
         .listRenderers()
         .renderers.find((r) => r.id === request.params.id);
-      const startIndex = Math.min(
-        parsed.data.startIndex,
-        parsed.data.trackIds.length - 1,
-      );
-      const orderedTrackIds = parsed.data.trackIds.slice(startIndex);
       const payloads = await buildRendererQueue(
         ctx,
         authCtx.user,
         targetRenderer,
-        orderedTrackIds,
+        parsed.data.trackIds,
         parsed.data.autoPlay,
       );
 
@@ -419,8 +418,67 @@ export function registerUpnpRemoteRoutes(ctx: ApiV1RouteContext): void {
         request.params.id,
         payloads,
         parsed.data.autoPlay,
+        parsed.data,
       );
       return reply.status(200).send(result);
+    },
+  );
+
+  app.get<{ Params: { id: string } }>(
+    '/api/v1/upnp/renderers/:id/queue',
+    { preHandler: requireAuth },
+    async (request, reply) => {
+      const authCtx = authenticateRequest(request);
+      const queue = upnpControlPoint.getQueue(request.params.id);
+      if (!queue) {
+        throw new NotFoundError('Auf diesem Gerät liegt keine Warteschlange');
+      }
+      const allowed = resolveAllowedLibraries(repos, authCtx.user);
+      const known = repos.catalog.getActiveEnabledTracksByIds(queue.trackIds);
+      const visible = queue.trackIds.flatMap((trackId, index) => {
+        const track = known.get(trackId);
+        return track && (!allowed || allowed.includes(track.libraryId))
+          ? [{ track, index }]
+          : [];
+      });
+      // With a gap in the list the positions would no longer match the device.
+      const isComplete = visible.length === queue.trackIds.length;
+      const response: UpnpRendererQueueResponse = {
+        revision: queue.revision,
+        currentIndex: isComplete ? queue.currentIndex : null,
+        tracks: isComplete ? visible.map(({ track }) => track) : [],
+      };
+      return reply.status(200).send(response);
+    },
+  );
+
+  app.put<{ Params: { id: string } }>(
+    '/api/v1/upnp/renderers/:id/queue',
+    { preHandler: requireAuth },
+    async (request, reply) => {
+      const authCtx = authenticateRequest(request);
+      const parsed = UpnpUpdateQueueRequestSchema.safeParse(request.body ?? {});
+      if (!parsed.success) {
+        throw new ValidationError(
+          parsed.error.issues[0]?.message ?? 'Ungültige Warteschlange',
+        );
+      }
+      const targetRenderer = upnpControlPoint
+        .listRenderers()
+        .renderers.find((r) => r.id === request.params.id);
+      const payloads = await buildRendererQueue(
+        ctx,
+        authCtx.user,
+        targetRenderer,
+        parsed.data.trackIds,
+        true,
+      );
+      const status = await upnpControlPoint.updateQueue(
+        request.params.id,
+        payloads,
+        parsed.data,
+      );
+      return reply.status(200).send(status);
     },
   );
 

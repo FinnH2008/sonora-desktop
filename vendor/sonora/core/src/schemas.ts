@@ -45,6 +45,8 @@ export const EnvConfigSchema = z.object({
   ALLOW_INSECURE_LAN_COOKIES: BooleanEnvFlagSchema,
   DATABASE_PATH: z.string().trim().min(1).default('./data/sonora.db'),
   MEDIA_ROOT: z.string().trim().min(1).default('./music'),
+  /** Host folder behind MEDIA_ROOT in Docker; only shown to admins. */
+  MUSIC_HOST_PATH: z.string().trim().optional().default(''),
   EXTRA_MEDIA_ROOTS: z.string().trim().optional().default(''),
   AUTO_CREATE_DEFAULT_LIBRARY: BooleanDefaultTrueEnvFlagSchema,
   FS_WATCHER_ENABLED: BooleanDefaultTrueEnvFlagSchema,

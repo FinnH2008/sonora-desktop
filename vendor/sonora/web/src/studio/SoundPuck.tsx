@@ -83,6 +83,7 @@ export function SoundPuck({
 
   return (
     <div
+      data-tour="lab-pad"
       ref={fieldRef}
       className="sp"
       data-dragging={dragging ? 'true' : 'false'}

@@ -268,6 +268,11 @@ export function GlassDock({ tabs, worldTint }: GlassDockProps) {
                         {station
                           ? 'Live-Radio'
                           : (item?.artistCredit ?? 'Unbekannter Künstler')}
+                        {player.speaker ? (
+                          <span className="font-medium text-[var(--st-accent)]">
+                            {` · ${player.speaker.friendlyName}`}
+                          </span>
+                        ) : null}
                       </span>
                     </motion.div>
                   </AnimatePresence>
@@ -350,6 +355,7 @@ export function GlassDock({ tabs, worldTint }: GlassDockProps) {
 
       <nav
         aria-label="Hauptnavigation"
+        data-tour="dock"
         className="relative grid h-[54px]"
         style={{
           gridTemplateColumns: `repeat(${String(tabs.length)}, minmax(0, 1fr))`,

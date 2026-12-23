@@ -402,7 +402,6 @@ export function PlaylistDetail({
           onClick={() => {
             setMoreOpen(false);
             openCastDrawer({
-              kind: 'queue',
               trackIds,
               label: playlist.name,
             });

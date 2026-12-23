@@ -559,7 +559,11 @@ export function GalaxyView({
             )}
           </AnimatePresence>
 
-          <motion.div layout="position" className="st-glass galaxy-tools">
+          <motion.div
+            layout="position"
+            className="st-glass galaxy-tools"
+            data-tour="galaxy-tools"
+          >
             <SkyButton
               label="Stern suchen"
               onClick={() => {

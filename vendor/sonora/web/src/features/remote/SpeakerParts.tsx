@@ -1,25 +1,12 @@
-import type {
-  UpnpCommandRequest,
-  UpnpRendererDevice,
-  UpnpRendererStatus,
-} from '@sonora/core';
+import type { UpnpRendererStatus } from '@sonora/core';
 import { motion } from 'motion/react';
 import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
-  useEffect,
   useRef,
   useState,
 } from 'react';
-import { PlayPauseIcon } from '../../components/MotionPrimitives.js';
 import { Button, Input } from '../../design-system/components.js';
-import { formatDurationSeconds } from '../../design-system/theme.js';
-import {
-  NextIcon,
-  PreviousIcon,
-  StopIcon,
-  VolumeIcon,
-} from '../../studio/icons.js';
 import { SPRING } from '../../studio/motion.js';
 import { triggerHapticFeedback } from '../../utils/gestures.js';
 import { useUpnpCast } from './UpnpCastContext.js';
@@ -52,31 +39,6 @@ export function describeSpeaker(
     default:
       return 'Bereit';
   }
-}
-
-/** Laufende Position zwischen zwei Meldungen des Geräts. */
-export function useSpeakerClock(
-  status: UpnpRendererStatus | null,
-  statusAtMs: number,
-): number {
-  const [now, setNow] = useState(() => Date.now());
-  const isPlaying = status?.transportState === 'PLAYING';
-  useEffect(() => {
-    setNow(Date.now());
-    if (!isPlaying) return undefined;
-    const timer = window.setInterval(() => {
-      setNow(Date.now());
-    }, 500);
-    return () => {
-      window.clearInterval(timer);
-    };
-  }, [isPlaying, statusAtMs]);
-  if (!status) return 0;
-  const elapsed = isPlaying ? Math.max(0, now - statusAtMs) / 1000 : 0;
-  const position = status.positionSec + elapsed;
-  return status.durationSec > 0
-    ? Math.min(status.durationSec, position)
-    : position;
 }
 
 /** Lautstärke als Ring um das Gerät: ziehen, tippen oder Pfeiltasten. */
@@ -207,154 +169,6 @@ export function VolumeRing({
         {isMuted ? 'Stumm' : volume}
       </motion.p>
     </div>
-  );
-}
-
-/** Fortschritt und Tasten, für Raum und Sende-Blatt gleich. */
-export function SpeakerControls({
-  device,
-  status,
-  statusAtMs,
-  onCommand,
-  align = 'start',
-}: {
-  device: UpnpRendererDevice;
-  status: UpnpRendererStatus;
-  statusAtMs: number;
-  onCommand: (command: UpnpCommandRequest) => void;
-  align?: 'start' | 'center';
-}) {
-  const [draft, setDraft] = useState<number | null>(null);
-  const clock = useSpeakerClock(status, statusAtMs);
-  const isPlaying = status.transportState === 'PLAYING';
-  const duration = status.durationSec;
-  const shown = Math.min(draft ?? clock, duration);
-  const canSeek = device.supportsSeek && duration > 0;
-  const hasQueue = status.queueLength > 1;
-  const isMuted = status.muted ?? false;
-  const commit = () => {
-    if (draft === null) return;
-    onCommand({ command: 'seek', positionSec: Math.round(draft) });
-    setDraft(null);
-  };
-  return (
-    <div className="space-y-2">
-      {duration > 0 ? (
-        <div>
-          <div className="rm-track">
-            <div className="rm-track__rail">
-              <div
-                className="rm-track__fill"
-                style={{
-                  transform: `scaleX(${(shown / duration).toFixed(4)})`,
-                  transition:
-                    draft === null ? 'transform 500ms linear' : 'none',
-                }}
-              />
-            </div>
-            <input
-              type="range"
-              aria-label="Position im Titel"
-              aria-valuetext={`${formatDurationSeconds(shown)} von ${formatDurationSeconds(duration)}`}
-              min={0}
-              max={duration}
-              step={1}
-              disabled={!canSeek}
-              value={Math.round(shown)}
-              onChange={(event) => {
-                setDraft(Number(event.target.value));
-              }}
-              onPointerUp={commit}
-              onKeyUp={commit}
-              onBlur={commit}
-            />
-          </div>
-          <div className="st-tabular flex justify-between text-[13px] opacity-75">
-            <span>{formatDurationSeconds(shown)}</span>
-            <span>{formatDurationSeconds(duration)}</span>
-          </div>
-        </div>
-      ) : null}
-      <div
-        className={`flex items-center gap-2 ${align === 'center' ? 'justify-center' : '-ml-1'}`}
-      >
-        <Key
-          label="Stopp"
-          onClick={() => {
-            onCommand({ command: 'stop' });
-          }}
-        >
-          <StopIcon size={22} />
-        </Key>
-        <Key
-          label="Vorheriger Titel"
-          disabled={!hasQueue}
-          onClick={() => {
-            onCommand({ command: 'previous' });
-          }}
-        >
-          <PreviousIcon size={26} />
-        </Key>
-        <motion.button
-          type="button"
-          aria-label={isPlaying ? 'Pause' : 'Weiterspielen'}
-          onClick={() => {
-            onCommand({ command: isPlaying ? 'pause' : 'play' });
-          }}
-          whileTap={{ scale: 0.9 }}
-          animate={{ borderRadius: isPlaying ? 22 : 34 }}
-          transition={SPRING.bouncy}
-          className="rm-key rm-key--main"
-        >
-          <PlayPauseIcon isPlaying={isPlaying} className="h-7 w-7" />
-        </motion.button>
-        <Key
-          label="Nächster Titel"
-          disabled={!hasQueue}
-          onClick={() => {
-            onCommand({ command: 'next' });
-          }}
-        >
-          <NextIcon size={26} />
-        </Key>
-        {device.supportsMute ? (
-          <Key
-            label={isMuted ? 'Ton an' : 'Ton aus'}
-            onClick={() => {
-              onCommand({ command: 'mute', muted: !isMuted });
-            }}
-          >
-            <VolumeIcon size={24} level={isMuted ? 0 : (status.volume ?? 50)} />
-          </Key>
-        ) : null}
-      </div>
-    </div>
-  );
-}
-
-function Key({
-  label,
-  onClick,
-  disabled,
-  children,
-}: {
-  label: string;
-  onClick: () => void;
-  disabled?: boolean | undefined;
-  children: ReactNode;
-}) {
-  return (
-    <motion.button
-      type="button"
-      aria-label={label}
-      disabled={disabled}
-      onClick={onClick}
-      whileTap={{ scale: 0.84 }}
-      transition={SPRING.bouncy}
-      className="rm-key"
-    >
-      {children}
-    </motion.button>
   );
 }
 

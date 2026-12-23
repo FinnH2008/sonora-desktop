@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { Track } from './domain.js';
 
 export const UpnpRendererProfileSchema = z.enum([
   'devialet-phantom',
@@ -50,6 +51,15 @@ export type UpnpRenderersListResponse = z.infer<
   typeof UpnpRenderersListResponseSchema
 >;
 
+export const UpnpRepeatModeSchema = z.enum(['off', 'all', 'one']);
+export type UpnpRepeatMode = z.infer<typeof UpnpRepeatModeSchema>;
+
+export const UpnpSleepModeSchema = z.enum(['off', 'timed', 'end-of-track']);
+export type UpnpSleepMode = z.infer<typeof UpnpSleepModeSchema>;
+
+/** Most titles one renderer queue can hold. */
+export const MAX_UPNP_QUEUE_TRACKS = 500;
+
 export const UpnpRendererStatusSchema = z.object({
   rendererId: z.string().min(1),
   transportState: UpnpRendererTransportStateSchema,
@@ -66,6 +76,18 @@ export const UpnpRendererStatusSchema = z.object({
   queueIndex: z.number().int().min(0).nullable(),
   /** Number of titles in that queue (0 = no Sonora queue). */
   queueLength: z.number().int().min(0),
+  /** Changes whenever the titles of that queue change (null = no Sonora queue). */
+  queueRevision: z.string().nullable(),
+  /** Title Sonora starts after this one (null = the queue ends). */
+  queueNextIndex: z.number().int().min(0).nullable(),
+  /** The last title of the queue ran out. */
+  queueEnded: z.boolean(),
+  repeat: UpnpRepeatModeSchema,
+  shuffle: z.boolean(),
+  /** Internet radio station this renderer plays through Sonora. */
+  radioStationId: z.string().nullable(),
+  sleepMode: UpnpSleepModeSchema,
+  sleepRemainingSec: z.number().int().min(0).nullable(),
   updatedAt: z.string(),
 });
 export type UpnpRendererStatus = z.infer<typeof UpnpRendererStatusSchema>;
@@ -82,12 +104,39 @@ export const UpnpCastRequestSchema = z
   );
 export type UpnpCastRequest = z.infer<typeof UpnpCastRequestSchema>;
 
+const UpnpQueueTrackIdsSchema = z
+  .array(z.string().min(1))
+  .min(1)
+  .max(MAX_UPNP_QUEUE_TRACKS);
+
 export const UpnpCastQueueRequestSchema = z.object({
-  trackIds: z.array(z.string().min(1)).min(1).max(200),
+  trackIds: UpnpQueueTrackIdsSchema,
   startIndex: z.number().int().min(0).optional().default(0),
   autoPlay: z.boolean().optional().default(true),
+  /** Where the first title starts, for music that moves over mid-song. */
+  positionSec: z.number().min(0).max(86_400).optional().default(0),
+  repeat: UpnpRepeatModeSchema.optional().default('off'),
+  shuffle: z.boolean().optional().default(false),
 });
-export type UpnpCastQueueRequest = z.infer<typeof UpnpCastQueueRequestSchema>;
+export type UpnpCastQueueRequest = z.input<typeof UpnpCastQueueRequestSchema>;
+
+/** Replaces the titles around the running one without interrupting it. */
+export const UpnpUpdateQueueRequestSchema = z.object({
+  trackIds: UpnpQueueTrackIdsSchema,
+  currentIndex: z.number().int().min(0),
+  repeat: UpnpRepeatModeSchema,
+  shuffle: z.boolean(),
+});
+export type UpnpUpdateQueueRequest = z.infer<
+  typeof UpnpUpdateQueueRequestSchema
+>;
+
+export interface UpnpRendererQueueResponse {
+  revision: string;
+  /** null when the running title is hidden from this user. */
+  currentIndex: number | null;
+  tracks: Track[];
+}
 
 export const UpnpRegisterRendererRequestSchema = z.object({
   descriptionUrl: z.string().url().max(512),
@@ -114,6 +163,19 @@ export const UpnpCommandRequestSchema = z.discriminatedUnion('command', [
     command: z.literal('mute'),
     muted: z.boolean(),
   }),
+  z.object({ command: z.literal('jump'), index: z.number().int().min(0) }),
+  z.object({
+    command: z.literal('mode'),
+    repeat: UpnpRepeatModeSchema,
+    shuffle: z.boolean(),
+  }),
+  z.object({
+    command: z.literal('sleep'),
+    mode: UpnpSleepModeSchema,
+    minutes: z.number().min(1).max(720).optional(),
+  }),
+  /** Stops the renderer and forgets its Sonora queue. */
+  z.object({ command: z.literal('release') }),
 ]);
 export type UpnpCommandRequest = z.infer<typeof UpnpCommandRequestSchema>;
 

@@ -126,6 +126,8 @@ import type {
   UpnpCastRequest,
   UpnpCommandRequest,
   UpnpRendererDevice,
+  UpnpRendererQueueResponse,
+  UpnpUpdateQueueRequest,
   UpnpRenderersListResponse,
   UpnpRendererStatus,
   UploadArtworkRequest,
@@ -2060,6 +2062,24 @@ export function createSonoraApiClient(options: SonoraClientOptions = {}) {
           method: 'POST',
           body: JSON.stringify(body),
         },
+      );
+    },
+
+    getUpnpRendererQueue(
+      rendererId: string,
+    ): Promise<UpnpRendererQueueResponse> {
+      return requestJson<UpnpRendererQueueResponse>(
+        `/api/v1/upnp/renderers/${encodeURIComponent(rendererId)}/queue`,
+      );
+    },
+
+    updateUpnpRendererQueue(
+      rendererId: string,
+      body: UpnpUpdateQueueRequest,
+    ): Promise<UpnpRendererStatus> {
+      return requestJson<UpnpRendererStatus>(
+        `/api/v1/upnp/renderers/${encodeURIComponent(rendererId)}/queue`,
+        { method: 'PUT', body: JSON.stringify(body) },
       );
     },
 

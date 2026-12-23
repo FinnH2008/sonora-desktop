@@ -1,7 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { sonoraApi } from '../client.js';
-import { useUpnpCast } from '../features/remote/UpnpCastContext.js';
 import { usePlayer } from '../player/PlayerContext.js';
 import { type Tempo, useAudioPulse } from './audio-pulse.js';
 import { mixHex, resolveFilterWorld } from './filter-worlds.js';
@@ -11,9 +10,7 @@ import { StudioAura } from './StudioAura.js';
 /** Takt des laufenden Titels, wie ihn der Server gemessen hat. */
 function useTempo(): Tempo | null {
   const { currentItem, activeRadioStation } = usePlayer();
-  const { activeRenderer } = useUpnpCast();
-  const trackId =
-    activeRadioStation || activeRenderer ? null : currentItem?.track.id;
+  const trackId = activeRadioStation ? null : currentItem?.track.id;
   const query = useQuery({
     queryKey: ['track-features', trackId],
     queryFn: () => sonoraApi.getTrackFeatures(trackId ?? ''),

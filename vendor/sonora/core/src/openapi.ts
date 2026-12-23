@@ -2506,7 +2506,8 @@ export function buildOpenApiV1Spec(
           security: [{ sessionCookie: [] }, { bearerApiKey: [] }],
           responses: {
             '200': {
-              description: 'Discovered mount root candidates and audio counts',
+              description:
+                'Discovered mount root candidates, audio counts and the configured MUSIC_HOST_PATH',
             },
           },
         },
@@ -2946,7 +2947,7 @@ export function buildOpenApiV1Spec(
         post: {
           operationId: 'castQueueToUpnpRenderer',
           summary:
-            'Cast an album, playlist, or track queue to a LAN UPnP MediaRenderer; Sonora keeps the queue server-side, preloads the next title via SetNextAVTransportURI where supported and otherwise starts it itself when the current title ends',
+            'Cast an album, playlist, or track queue to a LAN UPnP MediaRenderer; Sonora keeps the queue server-side, preloads the next title via SetNextAVTransportURI where supported and otherwise starts it itself when the current title ends. Takes up to 500 titles, a start index and position, repeat and shuffle',
           security: [{ sessionCookie: [] }, { bearerApiKey: [] }],
           parameters: [
             {
@@ -2965,11 +2966,50 @@ export function buildOpenApiV1Spec(
           },
         },
       },
+      '/api/v1/upnp/renderers/{id}/queue': {
+        get: {
+          operationId: 'getUpnpRendererQueue',
+          summary:
+            'Titles of the Sonora queue on a renderer, so a player can take over as its remote (empty when it holds titles this user may not see)',
+          security: [{ sessionCookie: [] }, { bearerApiKey: [] }],
+          parameters: [
+            {
+              name: 'id',
+              in: 'path',
+              required: true,
+              schema: { type: 'string' },
+            },
+          ],
+          responses: {
+            '200': { description: 'Queue revision, position and tracks' },
+            '404': { description: 'No Sonora queue on this renderer' },
+          },
+        },
+        put: {
+          operationId: 'updateUpnpRendererQueue',
+          summary:
+            'Replace the titles around the running one without interrupting it (up to 500); starts currentIndex anew when another title is running',
+          security: [{ sessionCookie: [] }, { bearerApiKey: [] }],
+          parameters: [
+            {
+              name: 'id',
+              in: 'path',
+              required: true,
+              schema: { type: 'string' },
+            },
+          ],
+          responses: {
+            '200': { description: 'Updated renderer status' },
+            '404': { description: 'Renderer or tracks not found' },
+            '502': { description: 'The renderer refused or did not answer' },
+          },
+        },
+      },
       '/api/v1/upnp/renderers/{id}/command': {
         post: {
           operationId: 'sendUpnpRendererCommand',
           summary:
-            'Send a remote control command (play, pause, stop, next, previous, seek, volume, mute) to a LAN UPnP MediaRenderer; next/previous move through the Sonora queue when one is active (previous restarts the title after 5 s)',
+            'Send a remote control command (play, pause, stop, next, previous, seek, volume, mute, jump, mode, sleep, release) to a LAN UPnP MediaRenderer; jump plays a queue position, mode sets repeat and shuffle, sleep pauses after minutes or at the end of the title, release stops and forgets the queue; next/previous move through the Sonora queue when one is active (previous restarts the title after 5 s)',
           security: [{ sessionCookie: [] }, { bearerApiKey: [] }],
           parameters: [
             {

@@ -120,6 +120,7 @@ export function LyricsPanel({
         className="sn-lyrics-viewport sn-lyrics-mask flex-1 overflow-y-auto px-2 sm:px-6 py-10 sm:py-14"
         role="region"
         aria-label="Synchronisierte Songtexte"
+        data-tour="lyrics-lines"
       >
         {isLoadingLyrics ? (
           <div className="py-24 flex items-center justify-center gap-2.5">

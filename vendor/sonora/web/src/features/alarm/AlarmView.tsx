@@ -240,15 +240,14 @@ function AlarmEditor({
   );
   const [isRemoving, setIsRemoving] = useState(false);
   const now = useNow(15_000);
-  const { renderers, activeRenderer, watch, isScanning, discoverRenderers } =
+  const { renderers, speaker, watch, isScanning, discoverRenderers } =
     useUpnpCast();
   useEffect(() => watch(), [watch]);
 
   const speakers = renderers.filter((device) => device.supportsVolume);
   const rendererId =
     draft.rendererId ||
-    (speakers.find((device) => device.id === activeRenderer?.id) ?? speakers[0])
-      ?.id ||
+    (speakers.find((device) => device.id === speaker?.id) ?? speakers[0])?.id ||
     '';
   const speakerOptions: ChoiceOption<string>[] = speakers.map((device) => ({
     value: device.id,

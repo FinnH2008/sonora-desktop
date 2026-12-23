@@ -107,48 +107,6 @@
   }
 }
 
-/* Raum */
-.rm-room {
-  position: relative;
-  isolation: isolate;
-  overflow: clip;
-  border-radius: 30px;
-  background: #0a0a0c;
-  color: #f4f4f2;
-
-  --rm-horizon: 312px;
-  --rm-x: 50%;
-}
-
-.rm-room__wall,
-.rm-room__floor {
-  position: absolute;
-  inset-inline: 0;
-  z-index: -1;
-  pointer-events: none;
-}
-
-.rm-room__wall {
-  top: 0;
-  height: var(--rm-horizon);
-  background:
-    radial-gradient(52% 88% at var(--rm-x) 74%, var(--rm-light), transparent),
-    linear-gradient(transparent, var(--rm-wall));
-}
-
-.rm-room__floor {
-  top: var(--rm-horizon);
-  bottom: 0;
-  background: linear-gradient(var(--rm-floor), #0a0a0c 62%);
-}
-
-@media (width >= 1024px) {
-  .rm-room {
-    --rm-horizon: 392px;
-    --rm-x: 30%;
-  }
-}
-
 .rm-dial {
   position: relative;
   width: 100%;
@@ -187,171 +145,51 @@
   pointer-events: none;
 }
 
-/* Schallwellen laufen flach über den Boden. */
-.rm-waves {
+/* Ankunft: Die Musik verlässt das Cover in Richtung Lautsprecher. */
+.rm-arrival {
   position: absolute;
-  top: 74%;
-  left: 50%;
+  inset: 0;
   z-index: -1;
   pointer-events: none;
 }
 
-.rm-waves span {
+.rm-arrival span {
   position: absolute;
-  width: 640px;
-  height: 180px;
-  margin: -90px 0 0 -320px;
-  border: 2px solid var(--rm-light);
-  border-radius: 50%;
+  inset: 0;
+  border: 3px solid var(--rm-light);
+  border-radius: 24px;
   opacity: 0;
+  animation: rm-arrive 1.7s cubic-bezier(0.16, 0.8, 0.3, 1) both;
 }
 
-.rm-waves--on span {
-  animation: rm-wave 2.6s linear infinite;
+.rm-arrival span:nth-child(2) {
+  animation-delay: 0.22s;
 }
 
-@keyframes rm-wave {
+.rm-arrival span:nth-child(3) {
+  animation-delay: 0.44s;
+}
+
+@keyframes rm-arrive {
   0% {
     opacity: 0;
-    transform: scale(0.22);
+    transform: scale(0.94);
   }
 
-  14% {
-    opacity: var(--rm-loud);
+  18% {
+    opacity: 0.9;
   }
 
   100% {
+    border-radius: 50%;
     opacity: 0;
-    transform: scale(1.25);
+    transform: scale(2.1);
   }
-}
-
-/* Suche: ein Lichtkegel tastet den Raum ab. */
-@property --rm-angle {
-  syntax: '<angle>';
-  inherits: false;
-  initial-value: 0deg;
-}
-
-@keyframes rm-sweep {
-  to {
-    --rm-angle: 360deg;
-  }
-}
-
-.rm-sweep {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  opacity: 0.5;
-  animation: rm-sweep 2.2s linear infinite;
-  background: conic-gradient(
-    from var(--rm-angle) at var(--rm-x) var(--rm-horizon),
-    transparent 0 290deg,
-    var(--rm-light) 358deg,
-    transparent 360deg
-  );
-}
-
-.rm-track {
-  position: relative;
-  height: 28px;
-}
-
-.rm-track__rail {
-  position: absolute;
-  inset: 12px 0;
-  overflow: hidden;
-  border-radius: 99px;
-  background: color-mix(in srgb, currentcolor 22%, transparent);
-}
-
-.rm-track__fill {
-  height: 100%;
-  border-radius: inherit;
-  background: currentcolor;
-  transform-origin: 0 50%;
-}
-
-.rm-track input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  cursor: pointer;
-  opacity: 0;
-}
-
-.rm-track input:disabled {
-  cursor: default;
-}
-
-.rm-track:has(input:focus-visible) .rm-track__rail {
-  outline: 2px solid currentcolor;
-  outline-offset: 3px;
-}
-
-.rm-key {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 48px;
-  height: 48px;
-  flex-shrink: 0;
-  border-radius: 99px;
-  cursor: pointer;
-}
-
-.rm-key:hover {
-  background: color-mix(in srgb, currentcolor 11%, transparent);
-}
-
-.rm-key:focus-visible,
-.rm-send:focus-visible {
-  outline: 2px solid currentcolor;
-  outline-offset: 2px;
-}
-
-.rm-key:disabled {
-  cursor: default;
-  opacity: 0.35;
-}
-
-.rm-key--main {
-  width: 68px;
-  height: 68px;
-  background: var(--rm-light);
-  color: #0b0b0e;
-}
-
-.rm-key--main:hover {
-  background: var(--rm-light);
-}
-
-.rm-send {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  min-height: 60px;
-  padding: 7px 18px 7px 8px;
-  border-radius: 20px;
-  background: rgba(255, 255, 255, 0.13);
-  color: #f4f4f2;
-  text-align: left;
-  cursor: pointer;
-}
-
-.rm-send:disabled {
-  cursor: default;
-  opacity: 0.45;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .spk *,
-  .rm-waves span,
-  .rm-sweep {
+  .rm-arrival span {
     animation: none !important;
   }
 }

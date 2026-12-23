@@ -28,6 +28,7 @@ import { isStandalone } from '../../utils/app-features.js';
 import { extractAdminSettingsDefaults } from '../../utils/adminSettings.js';
 import { translateScanStatus } from '../../utils/i18n.js';
 import { describeWhen } from '../account/account-model.js';
+import { FolderGuide } from '../setup/FolderGuide.js';
 import { AdminBlock } from './AdminBlock.js';
 import { describeMachine, rootName, titles } from './admin-model.js';
 import { FolderSheet } from './FolderSheet.js';
@@ -601,6 +602,12 @@ export function MusicPanel() {
                     : 'Nach neuen Speicherorten sehen'}
                 </Button>
               </div>
+              <Disclosure
+                title="Musik liegt woanders?"
+                summary="Speicherort als Umgebungsvariable eintragen"
+              >
+                <FolderGuide />
+              </Disclosure>
             </>
           )}
         </div>

@@ -36,6 +36,7 @@ import {
   formatDurationSeconds,
   type ThemeMode,
 } from '../../design-system/theme.js';
+import { useUpnpCast } from '../remote/UpnpCastContext.js';
 import { usePlayer } from '../../player/PlayerContext.js';
 import { getLocalizedAudioPresetMeta } from '../../utils/i18n.js';
 
@@ -163,6 +164,7 @@ export function CommandPalette({
   onOpenShortcutsHelp,
 }: CommandPaletteProps) {
   const player = usePlayer();
+  const { openCastDrawer } = useUpnpCast();
   const inputRef = useRef<HTMLInputElement | null>(null);
 
   const [query, setQuery] = useState('');
@@ -376,14 +378,14 @@ export function CommandPalette({
         },
       },
       {
-        id: 'nav-upnp-remote',
+        id: 'nav-speakers',
         category: 'nav',
         categoryLabel: 'Live',
-        label: 'UPnP / Hi-Fi Fernbedienung',
-        subtitle: 'Lautsprecher und Receiver im Heimnetz steuern',
+        label: 'Lautsprecher wählen',
+        subtitle: 'Musik auf Lautsprecher und Receiver im Haus schicken',
         keywords: 'upnp dlna remote fernbedienung lautsprecher receiver cast',
         onSelect: () => {
-          onNavigate('upnp-remote');
+          openCastDrawer();
           onClose();
         },
       },
@@ -555,7 +557,13 @@ export function CommandPalette({
     );
 
     const filteredStatic = filterCommandPaletteItems(
-      [...quickActions, ...staticNavActions, ...presetItems],
+      [
+        ...quickActions.filter(
+          ({ id }) => !player.speaker || id !== 'action-bypass',
+        ),
+        ...staticNavActions,
+        ...(player.speaker ? [] : presetItems),
+      ],
       trimmed,
     );
 

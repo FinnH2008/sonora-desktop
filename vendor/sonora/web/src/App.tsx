@@ -98,7 +98,6 @@ import { ViewStage } from './studio/ViewStage.js';
 const MORE_NAV_SECTIONS = new Set<StudioNavSection>([
   'radio',
   'jam',
-  'upnp-remote',
   'alarm',
   'account',
   'admin',
@@ -159,9 +158,6 @@ const AlarmView = lazy(async () => ({
 const GalaxyView = lazy(async () => ({
   default: (await import('./features/galaxy/GalaxyView.js')).GalaxyView,
 }));
-const RemoteView = lazy(async () => ({
-  default: (await import('./features/remote/RemoteView.js')).RemoteView,
-}));
 
 export type StudioNavSection =
   | 'overview'
@@ -174,7 +170,6 @@ export type StudioNavSection =
   | 'folders'
   | 'playlists'
   | 'jam'
-  | 'upnp-remote'
   | 'alarm'
   | 'favorites'
   | 'history'
@@ -258,11 +253,6 @@ const SECTION_META: Record<
     category: 'Mehr',
     label: 'Party',
     subtitle: 'Gemeinsam hören mit Gästen und Musikwünschen',
-  },
-  'upnp-remote': {
-    category: 'Mehr',
-    label: 'Fernbedienung',
-    subtitle: 'Lautsprecher und Receiver im Heimnetz steuern',
   },
   alarm: {
     category: 'Mehr',
@@ -873,7 +863,7 @@ function StudioShellFrame({
       includeTracks: false,
     });
 
-  const upnpCast = useUpnpCast();
+  const { openCastDrawer } = useUpnpCast();
   const party = useParty();
   const [adaptiveDeviceUi, setAdaptiveDeviceUi] = useState(
     () => loadUiPrefs().adaptiveDeviceUi,
@@ -894,7 +884,7 @@ function StudioShellFrame({
   }, []);
   useEffect(() => {
     const nextTheme = resolveAdaptiveDeviceTheme(
-      upnpCast.activeRenderer?.profile,
+      player.speaker?.profile,
       adaptiveDeviceUi,
       deviceThemePref,
     );
@@ -902,7 +892,7 @@ function StudioShellFrame({
     return () => {
       document.documentElement.dataset.deviceTheme = 'sonora';
     };
-  }, [upnpCast.activeRenderer?.profile, adaptiveDeviceUi, deviceThemePref]);
+  }, [player.speaker?.profile, adaptiveDeviceUi, deviceThemePref]);
   const [navHistory, setNavHistory] = useState<StudioHistoryEntry[]>(() => [
     {
       section: activeNav,
@@ -1599,8 +1589,6 @@ function StudioShellFrame({
                     onSelectAlbum={sharedCatalogProps.onSelectAlbum}
                     onSelectArtist={sharedCatalogProps.onSelectArtist}
                   />
-                ) : activeNav === 'upnp-remote' ? (
-                  <RemoteView isAdmin={isAdmin} />
                 ) : activeNav === 'alarm' ? (
                   <AlarmView isAdmin={isAdmin} playlists={playlists} />
                 ) : activeNav === 'jam' ? (
@@ -1701,6 +1689,9 @@ function StudioShellFrame({
         onNavigate={(next) => {
           navigateTo(next);
         }}
+        onOpenSpeakers={() => {
+          openCastDrawer();
+        }}
         onOpenCommandPalette={() => {
           setCommandPaletteOpen(true);
         }}
@@ -1793,13 +1784,7 @@ function StudioShellFrame({
 
       <AlarmBanner isHidden={activeNav === 'alarm'} />
 
-      <CastSheet
-        isAdmin={isAdmin}
-        onOpenRemote={() => {
-          player.setPlayerSheetOpen(false);
-          navigateTo('upnp-remote');
-        }}
-      />
+      <CastSheet isAdmin={isAdmin} />
     </div>
   );
 }

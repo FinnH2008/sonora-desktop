@@ -313,6 +313,8 @@ export type FsMountRoot = z.infer<typeof FsMountRootSchema>;
 
 export const AdminFsRootsResponseSchema = z.object({
   roots: z.array(FsMountRootSchema),
+  /** What MUSIC_HOST_PATH says; null outside Docker or without a value. */
+  musicHostPath: z.string().nullable(),
 });
 export type AdminFsRootsResponse = z.infer<typeof AdminFsRootsResponseSchema>;
 

@@ -4,6 +4,7 @@ import {
   type CustomAudioPreset,
   type TenBandEqState,
   type TrackLyrics,
+  type UpnpRendererDevice,
 } from '@sonora/core';
 import {
   AnimatePresence,
@@ -54,11 +55,14 @@ import type {
   StreamFormatProfile,
 } from '../../player/queue.js';
 import { loadUiPrefs } from '../../prefs.js';
-import { resolveAdaptiveDeviceTheme } from '../remote/speaker-styles.js';
+import {
+  resolveAdaptiveDeviceTheme,
+  SPEAKER_STYLES,
+} from '../remote/speaker-styles.js';
 import { useUpnpCast } from '../remote/UpnpCastContext.js';
 import type { ExtractedCoverPalette } from './cover-colors.js';
 import { EffectsStudioPanel } from './EffectsStudioPanel.js';
-import { resolveCastCoverUrl } from '../remote/cast-cover.js';
+import { SpeakerArrival } from '../remote/SpeakerArrival.js';
 import { DeviceLook } from './looks/DeviceLook.js';
 import { RidgeLook } from './looks/RidgeLook.js';
 import { SeasonScene } from '../../studio/SeasonScene.js';
@@ -118,6 +122,8 @@ export interface FullscreenPlayerProps {
   /** Die Warteschlange ist gerade von selbst zu Ende gegangen. */
   isRunOut: boolean;
   isMuted: boolean;
+  /** Verbundener Lautsprecher. Dann ist dieser Player seine Fernbedienung. */
+  speaker: UpnpRendererDevice | null;
   streamFormat: StreamFormatProfile;
   coverPalette?: ExtractedCoverPalette | undefined;
   isCurrentStarred: boolean;
@@ -281,7 +287,7 @@ const KaraokeStage = lazy(async () => ({
 export function FullscreenPlayer({
   open,
   onClose,
-  sheetTab,
+  sheetTab: requestedTab,
   onChangeSheetTab,
   onOpenSignalPath,
   onOpenAlbum,
@@ -295,6 +301,7 @@ export function FullscreenPlayer({
   volumePercent,
   isRunOut,
   isMuted,
+  speaker,
   streamFormat,
   coverPalette,
   isCurrentStarred,
@@ -344,6 +351,9 @@ export function FullscreenPlayer({
   onUpdateCustomPreset,
   onDeleteCustomPreset,
 }: FullscreenPlayerProps) {
+  // Filter und Equalizer rechnet dieses Gerät, am Lautsprecher gibt es sie nicht.
+  const sheetTab =
+    speaker && requestedTab === 'effects' ? 'now-playing' : requestedTab;
   const playerLinks = resolvePlayerLinkHandlers(
     currentItem.track,
     onOpenAlbum,
@@ -353,8 +363,22 @@ export function FullscreenPlayer({
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const closePlayerRef = useRef(onClose);
 
-  const [stageViewMode, setStageViewMode] =
+  const [chosenStageMode, setStageViewMode] =
     useState<ArtworkStageViewMode>('cover');
+  // Der Rundgang führt den Plattenspieler vor, die eigene Wahl bleibt.
+  const [isTurntableShown, setIsTurntableShown] = useState(false);
+  const stageViewMode = isTurntableShown ? 'turntable' : chosenStageMode;
+  useEffect(() => {
+    const onShow = (event: Event) => {
+      setIsTurntableShown(
+        event instanceof CustomEvent && event.detail === true,
+      );
+    };
+    window.addEventListener('sonora:show-turntable', onShow);
+    return () => {
+      window.removeEventListener('sonora:show-turntable', onShow);
+    };
+  }, []);
   const [isSinging, setIsSinging] = useState(false);
   const stopSinging = useCallback(() => {
     setIsSinging(false);
@@ -410,7 +434,7 @@ export function FullscreenPlayer({
     };
   }, [open]);
 
-  const upnpCast = useUpnpCast();
+  const { openCastDrawer } = useUpnpCast();
   const [adaptiveDeviceUi, setAdaptiveDeviceUi] = useState(
     () => loadUiPrefs().adaptiveDeviceUi,
   );
@@ -521,21 +545,16 @@ export function FullscreenPlayer({
     : null;
 
   const brandTheme = resolveAdaptiveDeviceTheme(
-    upnpCast.activeRenderer?.profile,
+    speaker?.profile,
     adaptiveDeviceUi,
     deviceThemePref,
   );
-  const isUpnpActivelyCasting = Boolean(
-    upnpCast.activeRenderer &&
-    (upnpCast.status?.transportState === 'PLAYING' ||
-      upnpCast.status?.transportState === 'PAUSED_PLAYBACK' ||
-      upnpCast.status?.transportState === 'TRANSITIONING'),
-  );
-
   const togglePanelTab = (panel: 'lyrics' | 'queue' | 'effects') => {
     onChangeSheetTab(sheetTab === panel ? 'now-playing' : panel);
   };
-  const showVolumeControl = !platformCaps.backgroundAudioContextRisk;
+  const showVolumeControl = speaker
+    ? speaker.supportsVolume
+    : !platformCaps.backgroundAudioContextRisk;
 
   const handleSheetTouchStart = (e: TouchEvent<HTMLDivElement>) => {
     const touch = e.touches[0];
@@ -721,7 +740,7 @@ export function FullscreenPlayer({
       />
     ) : null;
   const artistName = currentItem.artistCredit ?? 'Unbekannter Künstler';
-  const outputName = upnpCast.activeRenderer?.friendlyName ?? 'Dieses Gerät';
+  const outputName = speaker?.friendlyName ?? 'Dieses Gerät';
   const qualityLabel = formatSignalQuality(streamFormat, currentItem.track);
 
   const panelTabs: {
@@ -739,6 +758,9 @@ export function FullscreenPlayer({
     },
     { id: 'queue', label: 'Als Nächstes', icon: <QueueIcon size={21} /> },
   ];
+  const leadingTabs = panelTabs.filter(
+    ({ id }) => id === 'lyrics' || (id === 'effects' && !speaker),
+  );
 
   const renderPanelTab = (tab: (typeof panelTabs)[number]) => {
     const active = sheetTab === tab.id;
@@ -748,12 +770,16 @@ export function FullscreenPlayer({
         type="button"
         data-tour={`player-${tab.id}`}
         aria-pressed={active}
+        layout
+        exit={{ opacity: 0, scale: 0.4 }}
+        initial={{ opacity: 0, scale: 0.4 }}
+        animate={{ opacity: 1, scale: 1 }}
         whileTap={{ scale: 0.92 }}
         transition={SPRING.snappy}
         onClick={() => {
           togglePanelTab(tab.id);
         }}
-        className="st-focus relative flex h-[52px] min-w-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl text-[11px] font-medium"
+        className="st-focus relative flex h-[52px] min-w-0 flex-1 cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl text-[11px] font-medium"
         style={{
           color:
             tab.tint ?? (active ? 'var(--st-text)' : 'rgba(244,244,242,0.72)'),
@@ -785,6 +811,7 @@ export function FullscreenPlayer({
         isCurrentStarred ? 'Aus Favoriten entfernen' : 'Zu Favoriten hinzufügen'
       }
       aria-pressed={isCurrentStarred}
+      data-tour="player-heart"
       onClick={() => {
         onToggleFavoriteTrack(currentItem.track.id);
       }}
@@ -966,6 +993,7 @@ export function FullscreenPlayer({
             });
           }}
           aria-label="Lied teilen"
+          data-tour="player-share"
           title="Lied teilen"
           aria-haspopup="dialog"
           whileTap={{ scale: 0.86, y: -3 }}
@@ -1095,124 +1123,37 @@ export function FullscreenPlayer({
         {brandTheme !== 'sonora' && !stage.hasSidePanel ? (
           <DeviceLook
             brand={brandTheme}
-            title={
-              isUpnpActivelyCasting && upnpCast.status?.currentTitle
-                ? upnpCast.status.currentTitle
-                : currentItem.track.title
-            }
+            title={currentItem.track.title}
             subtitle={
-              isUpnpActivelyCasting && upnpCast.status?.currentArtist
-                ? upnpCast.status.currentAlbum
-                  ? `${upnpCast.status.currentArtist} — ${upnpCast.status.currentAlbum}`
-                  : upnpCast.status.currentArtist
-                : currentItem.albumTitle
-                  ? `${currentItem.artistCredit ?? 'Unbekannter Künstler'} — ${currentItem.albumTitle}`
-                  : (currentItem.artistCredit ?? 'Unbekannter Künstler')
+              currentItem.albumTitle
+                ? `${artistName} — ${currentItem.albumTitle}`
+                : artistName
             }
-            coverUrl={
-              (isUpnpActivelyCasting
-                ? resolveCastCoverUrl(upnpCast.status?.currentArtUrl)
-                : null) ?? coverSrc512
-            }
-            isPlaying={
-              isUpnpActivelyCasting
-                ? upnpCast.status?.transportState === 'PLAYING'
-                : isPlaying
-            }
+            coverUrl={coverSrc512}
+            isPlaying={isPlaying}
             isFavorite={isCurrentStarred}
             onToggleFavorite={() => onToggleFavoriteTrack(currentItem.track.id)}
-            qualityLabel={formatSignalQuality(streamFormat, currentItem.track)}
-            canSetVolume={isUpnpActivelyCasting || showVolumeControl}
-            isRemote={isUpnpActivelyCasting}
+            qualityLabel={speaker?.friendlyName ?? qualityLabel}
+            canSetVolume={showVolumeControl}
+            isRemote={speaker !== null}
             world={
               world.presetId === 'off'
                 ? null
                 : { name: world.shortName, tint: world.tint }
             }
             onOpenSignalPath={onOpenSignalPath}
-            currentTimeSec={
-              isUpnpActivelyCasting
-                ? (upnpCast.status?.positionSec ?? 0)
-                : positionSec
-            }
-            durationSec={
-              isUpnpActivelyCasting
-                ? upnpCast.status?.durationSec || durationSec
-                : durationSec
-            }
-            onSeekSeconds={(sec) => {
-              if (isUpnpActivelyCasting) {
-                void upnpCast.sendCommand({
-                  command: 'seek',
-                  positionSec: Math.round(sec),
-                });
-              } else {
-                onSeekToSeconds(sec);
-              }
-            }}
-            volumePercent={
-              isUpnpActivelyCasting
-                ? (upnpCast.status?.volume ?? volumePercent)
-                : volumePercent
-            }
-            isMuted={
-              isUpnpActivelyCasting
-                ? (upnpCast.status?.muted ?? isMuted)
-                : isMuted
-            }
-            onSetVolumePercent={(pct) => {
-              if (isUpnpActivelyCasting) {
-                void upnpCast.sendCommand({
-                  command: 'volume',
-                  volume: pct,
-                });
-              } else {
-                onSetVolumePercent(pct);
-              }
-            }}
-            onToggleMute={() => {
-              if (isUpnpActivelyCasting) {
-                const nextMuted = !(upnpCast.status?.muted ?? isMuted);
-                void upnpCast.sendCommand({
-                  command: 'mute',
-                  muted: nextMuted,
-                });
-              } else {
-                onToggleMute();
-              }
-            }}
-            onTogglePlay={() => {
-              if (isUpnpActivelyCasting) {
-                void upnpCast.sendCommand({
-                  command:
-                    upnpCast.status?.transportState === 'PLAYING'
-                      ? 'pause'
-                      : 'play',
-                });
-              } else {
-                onTogglePlayPause();
-              }
-            }}
-            onPrevious={() => {
-              if (isUpnpActivelyCasting) {
-                void upnpCast.sendCommand({ command: 'previous' });
-              } else {
-                handlePrevTrack();
-              }
-            }}
-            onNext={() => {
-              if (isUpnpActivelyCasting) {
-                void upnpCast.sendCommand({ command: 'next' });
-              } else {
-                handleNextTrack();
-              }
-            }}
+            currentTimeSec={positionSec}
+            durationSec={durationSec}
+            onSeekSeconds={onSeekToSeconds}
+            volumePercent={volumePercent}
+            isMuted={isMuted}
+            onSetVolumePercent={onSetVolumePercent}
+            onToggleMute={onToggleMute}
+            onTogglePlay={onTogglePlayPause}
+            onPrevious={handlePrevTrack}
+            onNext={handleNextTrack}
             onStop={() => {
-              if (isUpnpActivelyCasting) {
-                void upnpCast.sendCommand({ command: 'stop' });
-              } else if (isPlaying) {
-                onTogglePlayPause();
-              }
+              if (isPlaying) onTogglePlayPause();
             }}
           />
         ) : (
@@ -1235,6 +1176,7 @@ export function FullscreenPlayer({
                   layoutId={LAYOUT_ID.playerCover}
                   layoutDependency={stage.activePanel}
                   transition={SPRING.soft}
+                  data-tour="player-stage"
                   className="mx-auto aspect-square"
                   style={{
                     borderRadius: 16,
@@ -1251,6 +1193,7 @@ export function FullscreenPlayer({
                     transition={SPRING.bouncy}
                     className="relative h-full w-full"
                   >
+                    <SpeakerArrival speaker={speaker} />
                     <CoverDepth active={stageViewMode === 'cover'}>
                       <WorldCover
                         world={
@@ -1376,9 +1319,7 @@ export function FullscreenPlayer({
                                   tint={stageTint}
                                   isRunOut={isRunOut}
                                   runOutVolume={
-                                    isMuted || upnpCast.activeRenderer
-                                      ? 0
-                                      : volumePercent / 100
+                                    isMuted || speaker ? 0 : volumePercent / 100
                                   }
                                   onSeekSeconds={onSeekToSeconds}
                                 />
@@ -1459,7 +1400,11 @@ export function FullscreenPlayer({
                   {favoriteButton}
                 </div>
 
-                <div className={followIn} style={followDelay(1)}>
+                <div
+                  data-tour="player-wave"
+                  className={followIn}
+                  style={followDelay(1)}
+                >
                   <WaveformSeekbar
                     positionSec={positionSec}
                     durationSec={durationSec}
@@ -1471,14 +1416,28 @@ export function FullscreenPlayer({
                     <motion.button
                       type="button"
                       onClick={onOpenSignalPath}
+                      data-tour="player-signal"
                       whileTap={{ scale: 0.94 }}
                       transition={SPRING.snappy}
                       aria-label={`Signalweg, Qualität und Schlaf-Timer öffnen (${qualityLabel}, ${outputName})`}
                       className="st-focus relative flex h-7 min-w-0 cursor-pointer items-center gap-1.5 rounded-full bg-white/12 px-3 text-[11px] font-semibold text-white/90 after:absolute after:-inset-2"
                     >
-                      <span className="shrink-0">{qualityLabel}</span>
-                      <span aria-hidden="true">→</span>
-                      <span className="max-w-[110px] truncate">
+                      {speaker ? (
+                        <span
+                          aria-hidden="true"
+                          className="h-2 w-2 shrink-0 rounded-full"
+                          style={{
+                            background: SPEAKER_STYLES[speaker.profile].light,
+                            boxShadow: `0 0 8px ${SPEAKER_STYLES[speaker.profile].light}`,
+                          }}
+                        />
+                      ) : (
+                        <>
+                          <span className="shrink-0">{qualityLabel}</span>
+                          <span aria-hidden="true">→</span>
+                        </>
+                      )}
+                      <span className="max-w-[150px] truncate">
                         {outputName}
                       </span>
                       {sleepActive ? (
@@ -1497,6 +1456,7 @@ export function FullscreenPlayer({
                 </div>
 
                 <div
+                  data-tour="player-buttons"
                   className={`flex items-center justify-between ${followIn}`}
                   style={followDelay(2)}
                 >
@@ -1538,43 +1498,60 @@ export function FullscreenPlayer({
                   </ModeButton>
                 </div>
 
-                {/* Auf iOS regeln die Gerätetasten die Lautstärke */}
-                {showVolumeControl ? (
-                  <div
-                    className={`flex items-center gap-2 text-white/65 ${followIn}`}
-                    style={followDelay(3)}
-                  >
-                    <button
-                      type="button"
-                      aria-label={isMuted ? 'Ton einschalten' : 'Stummschalten'}
-                      aria-pressed={isMuted}
-                      onClick={onToggleMute}
-                      className="st-focus -ml-2.5 flex h-10 w-10 cursor-pointer items-center justify-center rounded-full"
+                {/* Am iPhone regeln die Tasten die Lautstärke, ein Lautsprecher
+                    bekommt hier seinen Regler. */}
+                <AnimatePresence initial={false}>
+                  {showVolumeControl ? (
+                    <motion.div
+                      key="volume"
+                      initial={{ opacity: 0, height: 0, y: 24 }}
+                      animate={{ opacity: 1, height: 40, y: 0 }}
+                      exit={{ opacity: 0, height: 0, y: 24 }}
+                      transition={SPRING.glide}
                     >
-                      <VolumeIcon
-                        size={19}
-                        level={isMuted ? 0 : volumePercent}
-                      />
-                    </button>
-                    <input
-                      type="range"
-                      aria-label="Lautstärke"
-                      min={0}
-                      max={100}
-                      step={1}
-                      value={isMuted ? 0 : volumePercent}
-                      style={
-                        {
-                          '--sn-slider-pct': `${String(isMuted ? 0 : volumePercent)}%`,
-                        } as CSSProperties
-                      }
-                      onChange={(e) => {
-                        onSetVolumePercent(Number(e.target.value));
-                      }}
-                      className="sn-slider st-slider flex-1"
-                    />
-                  </div>
-                ) : null}
+                      <div
+                        className={`flex items-center gap-2 text-white/65 ${followIn}`}
+                        style={followDelay(3)}
+                      >
+                        <button
+                          type="button"
+                          aria-label={
+                            isMuted ? 'Ton einschalten' : 'Stummschalten'
+                          }
+                          aria-pressed={isMuted}
+                          onClick={onToggleMute}
+                          className="st-focus -ml-2.5 flex h-10 w-10 cursor-pointer items-center justify-center rounded-full"
+                        >
+                          <VolumeIcon
+                            size={19}
+                            level={isMuted ? 0 : volumePercent}
+                          />
+                        </button>
+                        <input
+                          type="range"
+                          aria-label={
+                            speaker
+                              ? `Lautstärke von ${speaker.friendlyName}`
+                              : 'Lautstärke'
+                          }
+                          min={0}
+                          max={100}
+                          step={1}
+                          value={isMuted ? 0 : volumePercent}
+                          style={
+                            {
+                              '--sn-slider-pct': `${String(isMuted ? 0 : volumePercent)}%`,
+                            } as CSSProperties
+                          }
+                          onChange={(e) => {
+                            onSetVolumePercent(Number(e.target.value));
+                          }}
+                          className="sn-slider st-slider flex-1"
+                        />
+                      </div>
+                    </motion.div>
+                  ) : null}
+                </AnimatePresence>
               </div>
             ) : null}
 
@@ -1691,32 +1668,35 @@ export function FullscreenPlayer({
       </div>
 
       <footer
-        className={`relative z-10 mx-auto grid w-full max-w-[480px] shrink-0 grid-cols-4 px-4 pt-1 ${followIn}`}
+        className={`relative z-10 mx-auto flex w-full max-w-[480px] shrink-0 px-4 pt-1 ${followIn}`}
         style={{
           ...followDelay(4),
           paddingBottom: 'calc(8px + env(safe-area-inset-bottom, 0px))',
         }}
       >
-        {panelTabs.slice(0, 2).map(renderPanelTab)}
-        <button
+        <AnimatePresence initial={false} mode="popLayout">
+          {leadingTabs.map(renderPanelTab)}
+        </AnimatePresence>
+        <motion.button
+          layout
+          transition={SPRING.soft}
           type="button"
           data-testid="hardware-themed-cast-button"
+          data-tour="player-device"
           aria-label={`Ausgabegerät wählen (aktuell: ${outputName})`}
           onClick={() => {
-            upnpCast.openCastDrawer();
+            openCastDrawer();
           }}
-          className="st-focus relative flex h-[52px] min-w-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl text-[11px] font-medium"
+          className="st-focus relative flex h-[52px] min-w-0 flex-1 cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl text-[11px] font-medium"
           style={{
-            color: upnpCast.activeRenderer
-              ? 'var(--st-accent)'
-              : 'rgba(244,244,242,0.72)',
+            color: speaker ? 'var(--st-accent)' : 'rgba(244,244,242,0.72)',
           }}
         >
           <RemoteIcon size={21} />
           <span className="max-w-full truncate px-1">
-            {upnpCast.activeRenderer ? outputName : 'Gerät'}
+            {speaker ? outputName : 'Gerät'}
           </span>
-        </button>
+        </motion.button>
         {panelTabs.slice(2).map(renderPanelTab)}
       </footer>
     </motion.div>
