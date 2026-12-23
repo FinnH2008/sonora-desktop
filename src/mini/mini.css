@@ -30,11 +30,26 @@ html.mini body {
     0 4px 8px rgba(0, 0, 0, 0.45);
   color: #f4f2ee;
   transition: background 900ms ease;
+}
+
+.mn-grip {
+  position: fixed;
+  right: 8px;
   -webkit-app-region: drag;
 }
 
-.mn button {
-  -webkit-app-region: no-drag;
+/* Neben dem Knopf oben links. */
+.mn-grip--top {
+  top: 8px;
+  left: 62px;
+  height: 54px;
+}
+
+/* Platte und Titel, bis über die Tasten. */
+.mn-grip--deck {
+  top: 62px;
+  bottom: 62px;
+  left: 8px;
 }
 
 .mn-deck {

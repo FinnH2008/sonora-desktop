@@ -54,6 +54,20 @@ function Arm({ player }: { player: typeof SILENCE }) {
   );
 }
 
+/**
+ * Hier lässt sich das Fenster ziehen. Die Flächen liegen neben den Knöpfen und
+ * außerhalb der Animation: Windows merkt sich Ziehflächen dort, wo sie beim
+ * ersten Zeichnen lagen, und verschluckt darauf jeden Klick.
+ */
+function MiniGrip() {
+  return (
+    <div aria-hidden="true">
+      <div className="mn-grip mn-grip--top" />
+      <div className="mn-grip mn-grip--deck" />
+    </div>
+  );
+}
+
 /** Der Plattenspieler auf dem Schreibtisch. */
 function Mini() {
   const player = useDesktopState()?.player ?? SILENCE;
@@ -81,84 +95,87 @@ function Mini() {
     '--mn-2': palette.accentHex,
   };
   return (
-    <motion.main
-      className="mn"
-      style={colors as MotionStyle}
-      initial={{ scale: 0.4, opacity: 0, y: 60 }}
-      animate={{ scale: 1, opacity: 1, y: 0 }}
-      transition={SPRING.bouncy}
-    >
-      <button
-        type="button"
-        className="mn-button absolute left-2 top-2 z-10 opacity-70 hover:opacity-100"
-        aria-label="Zurück zum großen Fenster"
-        title="Zurück zum großen Fenster"
-        onClick={() => {
-          void callDesktop('window/main');
-        }}
+    <>
+      <MiniGrip />
+      <motion.main
+        className="mn"
+        style={colors as MotionStyle}
+        initial={{ scale: 0.4, opacity: 0, y: 60 }}
+        animate={{ scale: 1, opacity: 1, y: 0 }}
+        transition={SPRING.bouncy}
       >
-        <ResizeGlyph grows />
-      </button>
-      <div className="mn-deck">
-        <Record cover={cover} playing={playing} />
-        <Arm player={player} />
-      </div>
-      <div className="relative mt-3 min-h-[38px] px-5 text-center">
-        <AnimatePresence mode="popLayout" initial={false}>
-          <motion.div
-            key={`${title ?? ''}|${artist ?? ''}`}
-            initial={{ x: 40, opacity: 0, filter: 'blur(6px)' }}
-            animate={{ x: 0, opacity: 1, filter: 'blur(0px)' }}
-            exit={{ x: -40, opacity: 0, filter: 'blur(6px)' }}
-            transition={SPRING.soft}
+        <button
+          type="button"
+          className="mn-button absolute left-2 top-2 z-10 opacity-70 hover:opacity-100"
+          aria-label="Zurück zum großen Fenster"
+          title="Zurück zum großen Fenster"
+          onClick={() => {
+            void callDesktop('window/main');
+          }}
+        >
+          <ResizeGlyph grows />
+        </button>
+        <div className="mn-deck">
+          <Record cover={cover} playing={playing} />
+          <Arm player={player} />
+        </div>
+        <div className="relative mt-3 min-h-[38px] px-5 text-center">
+          <AnimatePresence mode="popLayout" initial={false}>
+            <motion.div
+              key={`${title ?? ''}|${artist ?? ''}`}
+              initial={{ x: 40, opacity: 0, filter: 'blur(6px)' }}
+              animate={{ x: 0, opacity: 1, filter: 'blur(0px)' }}
+              exit={{ x: -40, opacity: 0, filter: 'blur(6px)' }}
+              transition={SPRING.soft}
+            >
+              <p className="truncate text-[14px] font-semibold leading-tight">
+                {title ?? 'Gerade ist es still'}
+              </p>
+              <p className="truncate text-[12.5px] text-[#f4f2eeb0]">
+                {artist ?? 'Such dir im großen Fenster etwas aus'}
+              </p>
+            </motion.div>
+          </AnimatePresence>
+        </div>
+        <div className="mb-2 mt-auto flex items-center justify-center gap-3">
+          <button
+            type="button"
+            className="mn-button"
+            aria-label="Voriger Titel"
+            disabled={title === null}
+            onClick={() => {
+              send('previous');
+            }}
           >
-            <p className="truncate text-[14px] font-semibold leading-tight">
-              {title ?? 'Gerade ist es still'}
-            </p>
-            <p className="truncate text-[12.5px] text-[#f4f2eeb0]">
-              {artist ?? 'Such dir im großen Fenster etwas aus'}
-            </p>
-          </motion.div>
-        </AnimatePresence>
-      </div>
-      <div className="mb-2 mt-auto flex items-center justify-center gap-3">
-        <button
-          type="button"
-          className="mn-button"
-          aria-label="Voriger Titel"
-          disabled={title === null}
-          onClick={() => {
-            send('previous');
-          }}
-        >
-          <Glyph name="previous" size={18} />
-        </button>
-        <motion.button
-          type="button"
-          className="mn-button"
-          aria-label={playing ? 'Pause' : 'Abspielen'}
-          disabled={title === null}
-          whileTap={{ scale: 0.86 }}
-          transition={SPRING.bouncy}
-          onClick={() => {
-            send('toggle');
-          }}
-        >
-          <Glyph name={playing ? 'pause' : 'play'} size={24} />
-        </motion.button>
-        <button
-          type="button"
-          className="mn-button"
-          aria-label="Nächster Titel"
-          disabled={title === null}
-          onClick={() => {
-            send('next');
-          }}
-        >
-          <Glyph name="next" size={18} />
-        </button>
-      </div>
-    </motion.main>
+            <Glyph name="previous" size={18} />
+          </button>
+          <motion.button
+            type="button"
+            className="mn-button"
+            aria-label={playing ? 'Pause' : 'Abspielen'}
+            disabled={title === null}
+            whileTap={{ scale: 0.86 }}
+            transition={SPRING.bouncy}
+            onClick={() => {
+              send('toggle');
+            }}
+          >
+            <Glyph name={playing ? 'pause' : 'play'} size={24} />
+          </motion.button>
+          <button
+            type="button"
+            className="mn-button"
+            aria-label="Nächster Titel"
+            disabled={title === null}
+            onClick={() => {
+              send('next');
+            }}
+          >
+            <Glyph name="next" size={18} />
+          </button>
+        </div>
+      </motion.main>
+    </>
   );
 }
 
