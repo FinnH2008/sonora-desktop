@@ -1,3 +1,4 @@
+import { AnimatePresence } from 'motion/react';
 import {
   type Album,
   type Artist,
@@ -80,6 +81,14 @@ import {
 } from './studio/icons.js';
 import { LibrarySegments } from './studio/LibrarySegments.js';
 import { MoreSheet } from './studio/MoreSheet.js';
+import { useLiveTab } from './studio/live-tab.js';
+import { NeedlePull } from './studio/NeedlePull.js';
+import {
+  hasSeenTour,
+  markTourSeen,
+  tourStorage,
+} from './features/tour/tour-model.js';
+import { isStandalone } from './utils/app-features.js';
 import { StudioBackdrop } from './studio/StudioBackdrop.js';
 import { StudioTopBar } from './studio/StudioTopBar.js';
 import { loadWizardStep } from './features/setup/wizard-progress.js';
@@ -141,6 +150,9 @@ function ViewFallback() {
   );
 }
 
+const Tour = lazy(async () => ({
+  default: (await import('./features/tour/Tour.js')).Tour,
+}));
 const AlarmView = lazy(async () => ({
   default: (await import('./features/alarm/AlarmView.js')).AlarmView,
 }));
@@ -823,6 +835,7 @@ function StudioShellFrame({
 }) {
   const player = usePlayer();
   useAccentTheme(theme);
+  useLiveTab(brandName);
   const { pushToast } = useToast();
   const queryClient = useQueryClient();
   const isAdmin = user.roleName === 'admin';
@@ -850,6 +863,9 @@ function StudioShellFrame({
   const [isSyncingLibrary, setIsSyncingLibrary] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+  const [isTourOpen, setIsTourOpen] = useState(
+    () => activeNav === 'overview' && !hasSeenTour(user.id, tourStorage()),
+  );
   const [shortcutsHelpOpen, setShortcutsHelpOpen] = useState(false);
 
   const { albums, artists, tracks, albumById, artistById, metaByTrackId } =
@@ -1472,17 +1488,19 @@ function StudioShellFrame({
       <main className="st-shell-main min-w-0 px-4 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-[1400px] pt-2 sm:pt-4">
           {isLibraryNavActive && !hasDetail && activeNav !== 'galaxy' ? (
-            <LibrarySegments
-              segments={libraryNavItems.map((item) => ({
-                id: item.id,
-                label: item.label,
-                count: item.badge,
-              }))}
-              activeId={activeNav}
-              onSelect={(id) => {
-                navigateTo(id);
-              }}
-            />
+            <div data-tour="library-nav">
+              <LibrarySegments
+                segments={libraryNavItems.map((item) => ({
+                  id: item.id,
+                  label: item.label,
+                  count: item.badge,
+                }))}
+                activeId={activeNav}
+                onSelect={(id) => {
+                  navigateTo(id);
+                }}
+              />
+            </div>
           ) : null}
 
           {showLibrarySwitcher && activeNav !== 'galaxy' ? (
@@ -1689,6 +1707,9 @@ function StudioShellFrame({
         onOpenShortcuts={() => {
           setShortcutsHelpOpen(true);
         }}
+        onStartTour={() => {
+          setIsTourOpen(true);
+        }}
         isSyncing={isSyncingLibrary}
         onQuickSync={() => {
           void handleQuickSync();
@@ -1744,6 +1765,31 @@ function StudioShellFrame({
           setShortcutsHelpOpen(false);
         }}
       />
+
+      <NeedlePull />
+
+      <Suspense fallback={null}>
+        <AnimatePresence>
+          {isTourOpen ? (
+            <Tour
+              key="tour"
+              situation={{
+                hasMusic: totalTracksCount > 0,
+                isAdmin,
+                isStandalone: isStandalone(),
+              }}
+              onOpenPage={(page) => {
+                if (activeNav !== page || hasDetail) navigateTo(page);
+              }}
+              onOpenMore={setProfileMenuOpen}
+              onClose={() => {
+                markTourSeen(user.id, tourStorage());
+                setIsTourOpen(false);
+              }}
+            />
+          ) : null}
+        </AnimatePresence>
+      </Suspense>
 
       <AlarmBanner isHidden={activeNav === 'alarm'} />
 

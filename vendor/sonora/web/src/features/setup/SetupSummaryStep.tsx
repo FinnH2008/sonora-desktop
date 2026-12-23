@@ -8,6 +8,9 @@ import {
 } from '../../components/StudioIcons.js';
 import { Button, Disclosure } from '../../design-system/components.js';
 import { SoundIcon, UserIcon } from '../../studio/icons.js';
+import { currentConnection } from '../connection/connection-model.js';
+import { SecureAddress } from '../connection/SecureAddress.js';
+import { clearWizardStep } from './wizard-progress.js';
 import { AUDIO_QUALITY_PROFILES } from './QualityProfileStep.js';
 import { RisingItem, StepFooter } from './SetupParts.js';
 
@@ -109,6 +112,23 @@ export function SetupSummaryStep({
           </RisingItem>
         ))}
       </dl>
+
+      {currentConnection() === 'open' ? (
+        <section
+          aria-labelledby="setup-secure"
+          className="rounded-[20px] border border-[var(--st-hairline)] p-5"
+        >
+          <h2 id="setup-secure" className="text-[17px] font-semibold">
+            Noch sicherer im Heimnetz
+          </h2>
+          <p className="mb-4 mt-1 text-[15px] leading-relaxed text-[var(--st-text-2)]">
+            Gerade läuft Sonora unverschlüsselt, und der Browser vergisst deine
+            Anmeldung meist, sobald du den Tab schließt. Ein eigenes Zertifikat
+            löst beides.
+          </p>
+          <SecureAddress onLeave={clearWizardStep} />
+        </section>
+      ) : null}
 
       {canInstallPwa ? (
         <Button

@@ -199,6 +199,7 @@ export function GlassDock({ tabs, worldTint }: GlassDockProps) {
             exit={{ height: 0, opacity: 0 }}
             transition={SPRING.soft}
             className="relative"
+            data-tour="now-playing"
           >
             <motion.div
               drag={reduceMotion || station ? false : true}
@@ -364,8 +365,9 @@ export function GlassDock({ tabs, worldTint }: GlassDockProps) {
             whileTap={{ scale: 0.9 }}
             transition={SPRING.snappy}
             onClick={tab.onSelect}
+            data-tour={`tab-${tab.id}`}
             aria-current={tab.isActive ? 'page' : undefined}
-            className="relative flex flex-col items-center justify-center gap-[3px] text-[10px] font-semibold"
+            className="st-dock-tab relative flex flex-col items-center justify-center gap-[3px] text-[10px] font-semibold"
             style={{
               color: tab.isActive ? 'var(--st-accent)' : 'var(--st-text-2)',
               transition: 'color 260ms ease',

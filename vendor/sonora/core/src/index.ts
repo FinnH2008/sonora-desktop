@@ -263,6 +263,7 @@ export {
   UpdateDlnaSettingsRequestSchema,
   type UpdateInternetRadioStationRequest,
   UpdateInternetRadioStationRequestSchema,
+  UpdateLanHttpsRequestSchema,
   type UpdateLibraryRequest,
   UpdateLibraryRequestSchema,
   type UpdatePartyPermissionsRequest,

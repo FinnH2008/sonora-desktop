@@ -26,7 +26,7 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@fastify/cookie": "11.1.5",
-    "@fastify/static": "10.1.8",
+    "@fastify/static": "11.0.0",
     "@noble/ciphers": "2.5.0",
     "@noble/hashes": "2.4.0",
     "@tailwindcss/vite": "^4.3.3",

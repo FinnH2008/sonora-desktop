@@ -5,6 +5,7 @@ import {
   BackgroundScanManager,
 } from '@sonora/scanner';
 import { registerAdminRoutes } from './api-v1/admin-routes.js';
+import { registerLanHttpsRoutes } from './api-v1/lan-https-routes.js';
 import { registerCatalogAndCoverRoutes } from './api-v1/catalog-routes.js';
 import { registerCollectionsRoutes } from './api-v1/collections-routes.js';
 import { registerJamAndPartyRoutes } from './api-v1/jam-routes.js';
@@ -162,6 +163,7 @@ export function registerApiV1Routes(
       : {}),
     radioRelayManager,
     upnpControlPoint,
+    lanHttps: options.lanHttps,
     ensureCatalogAnalyzedIfIdle,
   };
 
@@ -190,6 +192,7 @@ export function registerApiV1Routes(
   registerMetadataToolsRoutes(ctx);
   registerDownloadRoutes(ctx);
   registerAdminRoutes(ctx);
+  registerLanHttpsRoutes(ctx);
 
   return {
     scanManager,

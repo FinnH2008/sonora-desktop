@@ -101,6 +101,27 @@ export function syntheticBreath(timeMs: number): AudioPulseState {
   return { level, bass, beat: 0, bassAverage: bass };
 }
 
+export interface Tempo {
+  bpm: number;
+  /** Erster hörbarer Schlag ab Titelanfang. */
+  firstBeatSec: number;
+}
+
+/**
+ * Puls aus dem gemessenen Tempo des Titels. Ohne Filter läuft die Musik direkt
+ * zum Lautsprecher und es gibt kein Spektrum; der Takt stimmt trotzdem.
+ */
+export function tempoPulse(
+  positionSec: number,
+  { bpm, firstBeatSec }: Tempo,
+): AudioPulseState {
+  const beats = ((positionSec - firstBeatSec) * bpm) / 60;
+  if (!Number.isFinite(beats) || beats < 0) return SILENT_PULSE;
+  const hit = Math.exp(-(beats % 1) * 4.2);
+  const bass = 0.16 + 0.34 * hit;
+  return { level: 0.24 + 0.12 * hit, bass, beat: 0.8 * hit, bassAverage: bass };
+}
+
 function writePulse(target: HTMLElement, pulse: AudioPulseState): void {
   target.style.setProperty('--st-level', pulse.level.toFixed(3));
   target.style.setProperty('--st-bass', pulse.bass.toFixed(3));
@@ -119,18 +140,27 @@ export interface UseAudioPulseOptions {
   isPlaying: boolean;
   /** Reaktionsstärke der aktiven Filterwelt. */
   gain: number;
+  /** Gemessener Takt des Titels, falls er einen klaren Puls hat. */
+  tempo: Tempo | null;
+  getPositionSec: () => number;
 }
 
 export function useAudioPulse({
   sampleSpectrumBars,
   isPlaying,
   gain,
+  tempo,
+  getPositionSec,
 }: UseAudioPulseOptions): void {
   const stateRef = useRef<AudioPulseState>(SILENT_PULSE);
   const sampleRef = useRef(sampleSpectrumBars);
   const gainRef = useRef(gain);
   sampleRef.current = sampleSpectrumBars;
   gainRef.current = gain;
+  const tempoRef = useRef(tempo);
+  tempoRef.current = tempo;
+  const positionRef = useRef(getPositionSec);
+  positionRef.current = getPositionSec;
 
   const prefersReducedMotion = useReducedMotion() ?? false;
 
@@ -155,7 +185,9 @@ export function useAudioPulse({
       silentFrames = energy > 0.001 ? 0 : silentFrames + 1;
       const next =
         silentFrames > 45
-          ? syntheticBreath(time)
+          ? tempoRef.current
+            ? tempoPulse(positionRef.current(), tempoRef.current)
+            : syntheticBreath(time)
           : computeAudioPulse(bars, stateRef.current, gainRef.current);
       stateRef.current = next;
       writePulse(root, next);

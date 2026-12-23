@@ -288,6 +288,14 @@ export function getCoverCacheVersion(entityId: string): number | undefined {
   return coverCacheVersions.get(entityId);
 }
 
+/** Verschlüsselte Adresse im Heimnetz mit eigenem Zertifikat. */
+export interface LanHttpsStatusDto {
+  available: boolean;
+  enabled: boolean;
+  port: number | null;
+  hosts: string[];
+}
+
 export function createSonoraApiClient(options: SonoraClientOptions = {}) {
   const baseUrl = (options.baseUrl ?? '').replace(/\/+$/, '');
   const fetchFn = options.fetchImpl ?? fetch;
@@ -1754,6 +1762,21 @@ export function createSonoraApiClient(options: SonoraClientOptions = {}) {
 
     adminListSettings(): Promise<{ settings: Setting[] }> {
       return requestJson<{ settings: Setting[] }>('/api/v1/admin/settings');
+    },
+
+    getLanHttps(): Promise<{ port: number | null }> {
+      return requestJson<{ port: number | null }>('/api/v1/lan-https');
+    },
+
+    adminGetLanHttps(): Promise<LanHttpsStatusDto> {
+      return requestJson<LanHttpsStatusDto>('/api/v1/admin/lan-https');
+    },
+
+    adminSetLanHttps(enabled: boolean): Promise<LanHttpsStatusDto> {
+      return requestJson<LanHttpsStatusDto>('/api/v1/admin/lan-https', {
+        method: 'PUT',
+        body: JSON.stringify({ enabled }),
+      });
     },
 
     adminSetSetting(

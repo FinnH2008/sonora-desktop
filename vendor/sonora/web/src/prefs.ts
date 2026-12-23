@@ -33,6 +33,14 @@ export interface UiPrefs {
   deviceTheme: DeviceThemePreference;
   swipeRightAction: TrackSwipeAction;
   swipeLeftAction: TrackSwipeAction;
+  /** Cover kippt zum Zeiger oder mit dem Handy. */
+  coverDepth: boolean;
+  /** iPhone: Neigungssensor wurde freigegeben. */
+  coverMotion: boolean;
+  /** Schnee zu Weihnachten, Feuerwerk zu Silvester. */
+  seasonalEffects: boolean;
+  /** Neu laden, indem man die Nadel auflegt. */
+  needlePull: boolean;
 }
 
 export const DEFAULT_PLAYER_PREFS: PlayerPrefs = {
@@ -50,6 +58,10 @@ export const DEFAULT_UI_PREFS: UiPrefs = {
   deviceTheme: 'auto',
   swipeRightAction: 'queue_next',
   swipeLeftAction: 'favorite',
+  coverDepth: true,
+  coverMotion: false,
+  seasonalEffects: true,
+  needlePull: false,
 };
 
 function isTrackSwipeAction(value: unknown): value is TrackSwipeAction {
@@ -172,6 +184,10 @@ export function parseUiPrefs(record: Record<string, unknown>): UiPrefs {
     deviceTheme,
     swipeRightAction,
     swipeLeftAction,
+    coverDepth,
+    coverMotion,
+    seasonalEffects,
+    needlePull,
   } = record;
   return {
     theme:
@@ -193,6 +209,22 @@ export function parseUiPrefs(record: Record<string, unknown>): UiPrefs {
     swipeLeftAction: isTrackSwipeAction(swipeLeftAction)
       ? swipeLeftAction
       : DEFAULT_UI_PREFS.swipeLeftAction,
+    coverDepth:
+      typeof coverDepth === 'boolean'
+        ? coverDepth
+        : DEFAULT_UI_PREFS.coverDepth,
+    coverMotion:
+      typeof coverMotion === 'boolean'
+        ? coverMotion
+        : DEFAULT_UI_PREFS.coverMotion,
+    seasonalEffects:
+      typeof seasonalEffects === 'boolean'
+        ? seasonalEffects
+        : DEFAULT_UI_PREFS.seasonalEffects,
+    needlePull:
+      typeof needlePull === 'boolean'
+        ? needlePull
+        : DEFAULT_UI_PREFS.needlePull,
   };
 }
 

@@ -25,6 +25,7 @@ import {
   resolveBrowseRootPath,
   validatePositiveIntSetting,
 } from '../library-sync.js';
+import { LAN_HTTPS_SETTING_KEY } from '../lan-https.js';
 import {
   type ApiV1RouteContext,
   triggerLibraryScanPipeline,
@@ -682,7 +683,7 @@ export function registerAdminRoutes(ctx: ApiV1RouteContext): void {
     async (request, reply) => {
       const authCtx = authenticateRequest(request);
       const key = request.params.key.trim();
-      if (!key || key === 'setup.locked') {
+      if (!key || key === 'setup.locked' || key === LAN_HTTPS_SETTING_KEY) {
         throw new ValidationError(
           `Die Einstellung „${key}“ lässt sich hier nicht ändern.`,
         );

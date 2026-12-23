@@ -20,6 +20,7 @@ import {
   tonearmDeg,
 } from './look-model.js';
 import { clock } from './LookParts.js';
+import { playRunOut, RUN_OUT_MS } from './run-out.js';
 
 /** 33⅓ Umdrehungen in der Minute. */
 const DEG_PER_SEC = 200;
@@ -76,6 +77,8 @@ export function TurntableLook({
   playbackRate,
   waveformPeaks,
   tint,
+  isRunOut,
+  runOutVolume,
   onSeekSeconds,
 }: {
   title: string;
@@ -87,6 +90,10 @@ export function TurntableLook({
   playbackRate: number;
   waveformPeaks: readonly number[] | undefined;
   tint: string;
+  /** Der letzte Titel ist zu Ende, die Nadel läuft in der Auslaufrille. */
+  isRunOut: boolean;
+  /** 0–1; 0 lässt die Auslaufrille stumm. */
+  runOutVolume: number;
   onSeekSeconds: (seconds: number) => void;
 }) {
   const reduceMotion = useReducedMotion() ?? false;
@@ -116,6 +123,25 @@ export function TurntableLook({
     };
   }, [heldSec]);
 
+  const [isInRunOut, setIsInRunOut] = useState(false);
+  const runOutVolumeRef = useRef(runOutVolume);
+  runOutVolumeRef.current = runOutVolume;
+  useEffect(() => {
+    if (!isRunOut || reduceMotion) return undefined;
+    setIsInRunOut(true);
+    const stopSound = playRunOut(runOutVolumeRef.current);
+    const timer = setTimeout(() => {
+      setIsInRunOut(false);
+      triggerHapticFeedback(6);
+    }, RUN_OUT_MS);
+    return () => {
+      stopSound();
+      clearTimeout(timer);
+      setIsInRunOut(false);
+    };
+  }, [isRunOut, reduceMotion]);
+  const isTurning = isPlaying || isInRunOut;
+
   useEffect(() => {
     if (reduceMotion) return undefined;
     let frame = 0;
@@ -124,7 +150,7 @@ export function TurntableLook({
       const seconds = Math.min(0.05, (now - last) / 1000);
       last = now;
       const state = spin.current;
-      const target = isPlaying ? DEG_PER_SEC * playbackRate : 0;
+      const target = isTurning ? DEG_PER_SEC * playbackRate : 0;
       // Ein schwerer Teller: läuft träge an und trudelt aus.
       state.speed += (target - state.speed) * Math.min(1, seconds * 2.6);
       if (!grab.current && Math.abs(state.speed) > 0.2) {
@@ -134,7 +160,7 @@ export function TurntableLook({
           `rotate(${state.angle.toFixed(2)}deg)`,
         );
       }
-      if (isPlaying || Math.abs(state.speed) > 0.2) {
+      if (isTurning || Math.abs(state.speed) > 0.2) {
         frame = requestAnimationFrame(tick);
       }
     };
@@ -142,7 +168,7 @@ export function TurntableLook({
     return () => {
       cancelAnimationFrame(frame);
     };
-  }, [isPlaying, playbackRate, reduceMotion]);
+  }, [isTurning, playbackRate, reduceMotion]);
 
   const turn = (event: PointerEvent<HTMLDivElement>) => {
     const held = grab.current;
@@ -172,7 +198,7 @@ export function TurntableLook({
     onSeekSeconds(held.sec);
   };
 
-  const isDown = isPlaying || scrubSec !== null;
+  const isDown = isTurning || scrubSec !== null;
   return (
     <div
       role="group"
@@ -249,11 +275,19 @@ export function TurntableLook({
           transformOrigin: '50% 8.8235%',
         }}
         initial={false}
-        animate={{ rotate: isDown ? tonearmDeg(progress) : ARM_REST_DEG }}
+        animate={{
+          rotate: isInRunOut
+            ? [0, 0.9, 0].map((sway) => tonearmDeg(1) + sway)
+            : isDown
+              ? tonearmDeg(progress)
+              : ARM_REST_DEG,
+        }}
         transition={
           scrubSec !== null
             ? { duration: 0 }
-            : { type: 'spring', stiffness: 46, damping: 13 }
+            : isInRunOut
+              ? { duration: 1.8, repeat: Infinity, ease: 'easeInOut' }
+              : { type: 'spring', stiffness: 46, damping: 13 }
         }
       >
         <rect x="-15" y="-58" width="30" height="40" rx="6" fill="#8d9096" />

@@ -1,4 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { SecureAddressHint } from '../connection/SecureAddress.js';
 import { type FormEvent, useState } from 'react';
 import {
   type PublicUserDto,
@@ -247,6 +248,7 @@ export function SignInPanel({
           )}
         </motion.div>
       </AnimatePresence>
+      <SecureAddressHint />
     </motion.div>
   );
 }

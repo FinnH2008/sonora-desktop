@@ -216,6 +216,7 @@
 /* --------------------------------------------------------------------------
    3. Basis
    -------------------------------------------------------------------------- */
+/* Nur hier: Eine Farbe am body würde Aura, Schnee und Feuerwerk verdecken. */
 html {
   background-color: var(--sn-bg-canvas);
 }
@@ -223,7 +224,6 @@ html {
 @layer base {
   body {
     font-family: var(--sn-font-sans);
-    background-color: var(--sn-bg-canvas);
     color: var(--sn-text-primary);
     margin: 0;
     -webkit-font-smoothing: antialiased;
@@ -1209,6 +1209,50 @@ input[type='radio'] {
 }
 .sn-heart-pop {
   animation: sn-heart-pop 0.52s var(--sn-ease-out) both;
+}
+
+/* Favorit: Das Herz schlägt mit dem Bass des laufenden Titels. */
+.sn-heart-beat {
+  transform: scale(
+    calc(1 + var(--st-beat, 0) * 0.3 + var(--st-bass, 0) * 0.08)
+  );
+  transition: transform 90ms ease-out;
+}
+
+/* Cover mit Tiefe: Rahmen kippt, das Bild dahinter wandert dagegen. */
+.cover-depth[data-depth='true'] {
+  transform: perspective(900px) rotateY(calc(var(--depth-x, 0) * 8deg))
+    rotateX(calc(var(--depth-y, 0) * -8deg));
+}
+.cover-depth[data-depth='true'] .cover-depth__image {
+  transform: scale(1.07)
+    translate(calc(var(--depth-x, 0) * -2.4%), calc(var(--depth-y, 0) * -2.4%));
+}
+
+.st-season {
+  z-index: -5;
+}
+
+/* Raketen steigen vor den Covern auf, aber hinter Leiste und Fenstern. */
+.st-season[data-season='fireworks'] {
+  z-index: 5;
+}
+
+.needle-pull {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) - 64px);
+  left: 50%;
+  z-index: var(--sn-z-tabbar);
+  width: 60px;
+  height: 60px;
+  pointer-events: none;
+  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.4));
+}
+.needle-pull svg {
+  overflow: visible;
+}
+.needle-pull__spin {
+  animation: st-spin 1.8s linear infinite;
 }
 
 @keyframes sn-heart-burst {

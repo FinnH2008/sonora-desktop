@@ -95,6 +95,16 @@ function askSonora(route) {
   return frame.evaluate(async (target) => (await fetch(target)).json(), route);
 }
 
+/** Beim ersten Start führt der Rundgang los und liegt über allem. */
+async function endTour() {
+  await run.ui().getByText('Schön, dass du da bist').waitFor();
+  await run.ui().getByRole('button', { name: 'Beenden' }).click();
+  await run
+    .ui()
+    .getByText('Schön, dass du da bist')
+    .waitFor({ state: 'detached' });
+}
+
 async function untilReady(check) {
   for (let tries = 0; tries < 300; tries += 1) {
     const value = await check();
@@ -190,6 +200,7 @@ try {
     }, music);
     await run.page.getByRole('button', { name: /Ohne Server starten/ }).click();
     await run.ui().getByText('Erstes Album').first().waitFor();
+    await endTour();
     await run.page.getByRole('button', { name: 'Regal' }).click();
     await run.page.getByRole('slider').waitFor();
     await run.page.waitForTimeout(1200);

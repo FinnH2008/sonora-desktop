@@ -40,6 +40,7 @@ import {
 import { startScrobbleBackgroundRetries } from './scrobbler.js';
 import { registerStreamRoutes } from './stream.js';
 import { registerSubsonicRoutes } from './subsonic-routes.js';
+import { createLanHttps } from './lan-https.js';
 import { createWebhookDispatcher, type WebhookDispatcher } from './webhooks.js';
 import type {
   BoundedRenderQueue,
@@ -186,6 +187,15 @@ export async function buildServer(
 
   await app.register(fastifyCookie);
 
+  const lanHttps = createLanHttps({
+    config,
+    repos,
+    handler: (request, response) => {
+      app.routing(request, response);
+    },
+    logger: app.log,
+  });
+
   const httpRequestCounts = new Map<string, number>();
   const gzipAsync = promisify(zlib.gzip);
 
@@ -282,6 +292,9 @@ export async function buildServer(
       }
       if (
         !isPlainHttpLanParty &&
+        // HSTS would forbid opening a page whose certificate is not trusted
+        // yet, and would also move plain HTTP on other ports out of reach.
+        !lanHttps.isOwnConnection(request.raw) &&
         (config.FORCE_HTTPS ||
           (config.NODE_ENV === 'production' &&
             !config.ALLOW_INSECURE_LAN_COOKIES))
@@ -563,6 +576,7 @@ export async function buildServer(
     dlnaController,
     radioRelayManager,
     upnpControlPoint,
+    lanHttps,
   };
   if (options.librarySync !== undefined) {
     apiV1Options.librarySync = options.librarySync;
@@ -578,11 +592,13 @@ export async function buildServer(
 
   app.addHook('onListen', async () => {
     await dlnaController.start();
+    await lanHttps.startIfEnabled();
   });
 
   app.addHook('preClose', async () => {
     radioRelayManager.close();
     upnpControlPoint.close();
+    await lanHttps.close();
   });
 
   app.addHook('onClose', async () => {

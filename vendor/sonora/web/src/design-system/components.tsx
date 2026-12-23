@@ -1048,7 +1048,7 @@ function ToastViewport({
         <div
           key={t.id}
           role={t.tone === 'danger' ? 'alert' : 'status'}
-          className={`pointer-events-auto sn-dialog-surface sn-toast-enter flex items-start justify-between gap-3 rounded-xl p-3.5 ${
+          className={`pointer-events-auto st-glass sn-toast-enter flex items-start justify-between gap-3 rounded-xl p-3.5 ${
             t.tone === 'danger'
               ? 'border-[var(--sn-danger)]'
               : t.tone === 'success'

@@ -1,0 +1,64 @@
+.tour {
+  position: fixed;
+  inset: 0;
+  z-index: 97;
+}
+.tour__light {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: 24px;
+  box-shadow: 0 0 0 200vmax rgba(5, 5, 8, 0.62);
+}
+.tour__light[data-lit='true']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--st-accent);
+  border-radius: inherit;
+  box-shadow: 0 0 calc(18px + var(--st-beat, 0) * 26px)
+    color-mix(in srgb, var(--st-accent) 60%, transparent);
+  animation: tour-glow 2.4s ease-in-out infinite alternate;
+}
+.tour__card {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: min(380px, calc(100vw - 24px));
+  padding: 22px 22px 16px;
+  border-radius: 28px;
+  box-shadow: 0 30px 70px rgba(0, 0, 0, 0.5);
+}
+
+/* Fortschritt als Rille, die sich mit jedem Schritt füllt. */
+.tour__groove {
+  display: flex;
+  gap: 4px;
+  margin: 18px 0 12px;
+}
+.tour__groove i {
+  flex: 1;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--st-hairline-strong);
+  transition: background 400ms ease;
+}
+.tour__groove i[data-done='true'] {
+  background: var(--st-accent);
+}
+
+@keyframes tour-glow {
+  from {
+    opacity: 0.65;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tour__light[data-lit='true']::after {
+    animation: none;
+  }
+}

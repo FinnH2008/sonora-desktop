@@ -143,7 +143,7 @@ export function WaveformSeekbar({
           style={{
             left: `${String(Math.max(8, Math.min(92, activePreviewNorm * 100)))}%`,
           }}
-          className="sn-dialog-surface pointer-events-none absolute -top-7 -translate-x-1/2 z-20 rounded-md px-2 py-0.5 text-[10px] font-bold sn-tabular text-[var(--sn-text-primary)] shadow-lg"
+          className="pointer-events-none bg-[var(--st-raised)] absolute -top-7 -translate-x-1/2 z-20 rounded-md px-2 py-0.5 text-[10px] font-bold sn-tabular text-[var(--sn-text-primary)] shadow-lg"
         >
           {formatDurationSeconds(activePreviewSec)}
         </div>

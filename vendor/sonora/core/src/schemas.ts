@@ -37,6 +37,8 @@ export const EnvConfigSchema = z.object({
   NODE_ENV: NodeEnvSchema.default('development'),
   HOST: z.string().trim().min(1).default('0.0.0.0'),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+  /** Encrypted home network address with Sonora's own certificate; 0 = never. */
+  LAN_HTTPS_PORT: z.coerce.number().int().min(0).max(65535).default(3443),
   TRUST_PROXY: BooleanEnvFlagSchema,
   FORCE_HTTPS: BooleanEnvFlagSchema,
   PUBLIC_BASE_URL: z.string().trim().optional().default(''),

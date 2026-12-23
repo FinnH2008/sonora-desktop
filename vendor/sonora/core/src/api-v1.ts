@@ -1348,6 +1348,10 @@ export const DlnaStatusResponseSchema = z.object({
 });
 export type DlnaStatusResponse = z.infer<typeof DlnaStatusResponseSchema>;
 
+export const UpdateLanHttpsRequestSchema = z.object({
+  enabled: z.boolean(),
+});
+
 export const UpdateDlnaSettingsRequestSchema = z.object({
   enabled: z.boolean().optional(),
   lanOnly: z.boolean().optional(),

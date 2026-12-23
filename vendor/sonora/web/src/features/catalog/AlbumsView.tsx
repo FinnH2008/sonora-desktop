@@ -729,7 +729,9 @@ export function AlbumsView(
           <div>
             <h1 className="sn-title-lg">Alben</h1>
             <p className="st-tabular mt-1 text-[14px] text-[var(--st-text-2)]">
-              {String(displayedAlbums.length)} Alben
+              {displayedAlbums.length === 1
+                ? '1 Album'
+                : `${String(displayedAlbums.length)} Alben`}
             </p>
           </div>
 

@@ -588,6 +588,7 @@ export function PlayerProvider({
   }, [sleepTimerMode]);
 
   const [isPlayerSheetOpen, setPlayerSheetOpen] = useState(false);
+  const [isRunOut, setIsRunOut] = useState(false);
   const [sheetTab, setSheetTab] = useState<FullscreenStageTab>('now-playing');
   const [isSignalPathOpen, setSignalPathOpen] = useState(false);
   const [trackLyrics, setTrackLyrics] = useState<TrackLyrics | null>(null);
@@ -3003,6 +3004,11 @@ export function PlayerProvider({
     ],
   );
 
+  const currentQueueItemId = currentItem?.queueItemId ?? null;
+  useEffect(() => {
+    setIsRunOut(false);
+  }, [currentQueueItemId, isPlaying]);
+
   const handleDeckEnded = useCallback(
     (deckIndex: 0 | 1, el: HTMLAudioElement) => {
       if (deckIndex !== activeDeckIndexRef.current) return;
@@ -3044,6 +3050,7 @@ export function PlayerProvider({
       if (advanceRes.wrappedOrStopped) {
         setQueue(advanceRes.state);
         setIsPlaying(false);
+        setIsRunOut(true);
         return;
       }
 
@@ -3435,6 +3442,7 @@ export function PlayerProvider({
             <FullscreenPlayer
               key="fullscreen-player"
               open={isPlayerSheetOpen}
+              isRunOut={isRunOut}
               onClose={() => {
                 setPlayerSheetOpen(false);
               }}

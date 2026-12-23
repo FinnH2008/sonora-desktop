@@ -1,8 +1,31 @@
+import { useQuery } from '@tanstack/react-query';
 import { useEffect } from 'react';
+import { sonoraApi } from '../client.js';
+import { useUpnpCast } from '../features/remote/UpnpCastContext.js';
 import { usePlayer } from '../player/PlayerContext.js';
-import { useAudioPulse } from './audio-pulse.js';
+import { type Tempo, useAudioPulse } from './audio-pulse.js';
 import { mixHex, resolveFilterWorld } from './filter-worlds.js';
+import { SeasonScene } from './SeasonScene.js';
 import { StudioAura } from './StudioAura.js';
+
+/** Takt des laufenden Titels, wie ihn der Server gemessen hat. */
+function useTempo(): Tempo | null {
+  const { currentItem, activeRadioStation } = usePlayer();
+  const { activeRenderer } = useUpnpCast();
+  const trackId =
+    activeRadioStation || activeRenderer ? null : currentItem?.track.id;
+  const query = useQuery({
+    queryKey: ['track-features', trackId],
+    queryFn: () => sonoraApi.getTrackFeatures(trackId ?? ''),
+    enabled: Boolean(trackId),
+    staleTime: Infinity,
+    retry: false,
+  });
+  const features = query.data?.features;
+  const bpm = features?.bpm ?? 0;
+  const firstBeatSec = features?.mix?.firstBeatSec ?? null;
+  return bpm > 0 && firstBeatSec !== null ? { bpm, firstBeatSec } : null;
+}
 
 /**
  * Verbindet Player und Oberfläche: Cover-Farben und aktive Filterwelt
@@ -28,6 +51,8 @@ export function StudioBackdrop() {
     sampleSpectrumBars: player.sampleSpectrumBars,
     isPlaying: player.isPlaying,
     gain: world.pulseGain,
+    tempo: useTempo(),
+    getPositionSec: player.getPositionSec,
   });
 
   useEffect(() => {
@@ -39,10 +64,13 @@ export function StudioBackdrop() {
   }, [world.tint, world.presetId, colorA, colorB]);
 
   return (
-    <StudioAura
-      colorA={colorA}
-      colorB={colorB}
-      intensity={player.isPlaying ? 0.6 : 0.35}
-    />
+    <>
+      <StudioAura
+        colorA={colorA}
+        colorB={colorB}
+        intensity={player.isPlaying ? 0.6 : 0.35}
+      />
+      {player.isPlayerSheetOpen ? null : <SeasonScene />}
+    </>
   );
 }

@@ -11,6 +11,7 @@ import {
 } from '../../components/StudioIcons.js';
 import {
   Button,
+  Disclosure,
   FormAlert,
   IconButton,
   Input,
@@ -18,6 +19,7 @@ import {
 } from '../../design-system/components.js';
 import { FilterChips } from '../../studio/CatalogToolbar.js';
 import { SPRING } from '../../studio/motion.js';
+import { FolderGuide } from './FolderGuide.js';
 import { RisingItem, StepFooter } from './SetupParts.js';
 
 export interface MountDiscoveryStepProps {
@@ -81,6 +83,7 @@ export function MountDiscoveryStep({
     }
   }, [fsRoots.length, mode, userToggledMode]);
 
+  const hasMusic = fsRoots.some((root) => root.audioFileCount > 0);
   const readableRoots = fsRoots.filter((r) => r.readable);
   const activeRootId = browseData?.rootId ?? selectedRootId;
 
@@ -156,23 +159,28 @@ export function MountDiscoveryStep({
             {isBrowsing ? null : (
               <>
                 <p className="text-[15px] leading-relaxed text-[var(--st-text-2)]">
-                  Läuft der Server in Docker, muss dein Musikordner eingebunden
-                  sein, zum Beispiel mit{' '}
-                  <code className="break-all">-v /pfad/musik:/music:ro</code>.
+                  Sonora sieht nur, was du ihm freigibst. So geht es:
                 </p>
-                <Button
-                  variant="secondary"
-                  onClick={() => {
-                    openBrowser();
-                  }}
-                >
-                  Selbst suchen
-                </Button>
+                <FolderGuide />
               </>
             )}
           </div>
         ) : (
-          <ul className="space-y-2.5">
+          <ul className="flex flex-col gap-2.5">
+            <li className={hasMusic ? 'order-last' : ''}>
+              <Disclosure
+                key={String(hasMusic)}
+                title={
+                  hasMusic
+                    ? 'Deine Musik ist nicht dabei?'
+                    : 'So findet Sonora deine Musik'
+                }
+                summary="Ordner auf dem Server freigeben"
+                defaultOpen={!hasMusic}
+              >
+                <FolderGuide />
+              </Disclosure>
+            </li>
             {sortRootsByMusic(fsRoots).map((root, index) => (
               <li key={`${root.id}:${root.path}`}>
                 <RisingItem index={index}>

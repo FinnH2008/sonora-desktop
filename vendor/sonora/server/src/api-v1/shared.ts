@@ -19,6 +19,7 @@ import type { AuthContext } from '../auth.js';
 import { resolveCoverVariantPath } from '../cover-http.js';
 import type { DlnaServerController } from '../dlna.js';
 import type { JamSessionManager } from '../jam.js';
+import type { LanHttpsController } from '../lan-https.js';
 import type { LibrarySyncService } from '../library-sync.js';
 import type { RadioRelayManager } from '../radio-relay.js';
 import type { UpnpControlPoint } from '../upnp-control-point.js';
@@ -42,6 +43,7 @@ export interface RegisterApiV1RoutesOptions {
   dlnaController?: DlnaServerController;
   radioRelayManager?: RadioRelayManager;
   upnpControlPoint?: UpnpControlPoint;
+  lanHttps: LanHttpsController;
 }
 
 export interface ApiV1RouteContext {
@@ -60,6 +62,7 @@ export interface ApiV1RouteContext {
   dlnaController?: DlnaServerController | undefined;
   radioRelayManager: RadioRelayManager;
   upnpControlPoint: UpnpControlPoint;
+  lanHttps: LanHttpsController;
   ensureCatalogAnalyzedIfIdle: () => void;
 }
 

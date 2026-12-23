@@ -18,6 +18,7 @@ import {
   LogoutIcon,
   PartyIcon,
   RadioIcon,
+  RouteIcon,
   RemoteIcon,
   SettingsIcon,
   SparkIcon,
@@ -41,6 +42,7 @@ export interface MoreSheetProps {
   onNavigate: (next: StudioNavSection) => void;
   onOpenCommandPalette: () => void;
   onOpenShortcuts: () => void;
+  onStartTour: () => void;
   isSyncing: boolean;
   onQuickSync: () => void;
   onLogout: () => void;
@@ -169,6 +171,7 @@ export function MoreSheet({
   onNavigate,
   onOpenCommandPalette,
   onOpenShortcuts,
+  onStartTour,
   isSyncing,
   onQuickSync,
   onLogout,
@@ -220,7 +223,10 @@ export function MoreSheet({
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+      <div
+        data-tour="more-places"
+        className="grid grid-cols-2 gap-2.5 sm:grid-cols-3"
+      >
         {destinations.map((d, i) => {
           const active = activeNav === d.id;
           return (
@@ -293,6 +299,15 @@ export function MoreSheet({
             }}
           />
         ) : null}
+        <Row
+          index={rowIndex++}
+          icon={<RouteIcon size={20} />}
+          label="Rundgang durch die App"
+          onClick={() => {
+            onClose();
+            onStartTour();
+          }}
+        />
         <Row
           index={rowIndex++}
           icon={<CommandIcon size={20} />}

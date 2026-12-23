@@ -254,6 +254,15 @@ html {
   outline-offset: 2px;
 }
 
+/* Der Rahmen folgt der Pille und wird vom Rand der Leiste nicht abgeschnitten. */
+.st-dock-tab {
+  border-radius: 22px;
+}
+.st-dock-tab:focus-visible {
+  outline: 2px solid var(--st-accent);
+  outline-offset: -5px;
+}
+
 /* Aktive Songtextzeile leuchtet mit dem Pegel in der Farbe der Filterwelt */
 .st-lyric-now {
   text-shadow: 0 0 calc(12px + var(--st-level) * 34px)

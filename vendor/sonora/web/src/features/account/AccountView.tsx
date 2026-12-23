@@ -17,6 +17,7 @@ import { SpeakerBody } from '../remote/SpeakerBody.js';
 import { shownPlayerStyle } from './account-model.js';
 import { AppGuide, KeyRing } from './AppAccess.js';
 import { BackstagePass } from './BackstagePass.js';
+import { PlayfulExtras } from './PlayfulExtras.js';
 import { SwipeTry } from './SwipeTry.js';
 import { isStandalone } from '../../utils/app-features.js';
 
@@ -284,6 +285,14 @@ export function AccountView({ user }: { user: PublicUserDto }) {
             />
           </span>
         </button>
+      </Block>
+
+      <Block
+        id="acc-extras"
+        title="Kleine Extras"
+        hint="Dinge, die niemand braucht und trotzdem Freude machen."
+      >
+        <PlayfulExtras prefs={prefs} onChange={update} />
       </Block>
 
       {isStandalone() ? null : (

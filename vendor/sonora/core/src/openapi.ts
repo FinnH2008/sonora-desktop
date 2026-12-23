@@ -3455,6 +3455,62 @@ export function buildOpenApiV1Spec(
           },
         },
       },
+      '/api/v1/lan-https': {
+        get: {
+          operationId: 'getLanHttps',
+          summary:
+            'Port of the encrypted home network address, or null while it is off',
+          responses: {
+            '200': { description: 'Port or null' },
+          },
+        },
+      },
+      '/api/v1/lan-https/certificate': {
+        get: {
+          operationId: 'getLanHttpsCertificate',
+          summary:
+            'Certificate of the home authority, to be trusted on own devices',
+          responses: {
+            '200': {
+              description: 'DER certificate',
+              content: { 'application/x-x509-ca-cert': {} },
+            },
+            '404': { description: 'Never switched on' },
+          },
+        },
+      },
+      '/api/v1/admin/lan-https': {
+        get: {
+          operationId: 'adminGetLanHttps',
+          summary: 'Status of the encrypted home network address (admin only)',
+          security: [{ sessionCookie: [] }, { bearerApiKey: [] }],
+          responses: {
+            '200': { description: 'Availability, port and covered addresses' },
+          },
+        },
+        put: {
+          operationId: 'adminSetLanHttps',
+          summary:
+            'Switch the encrypted home network address on or off (admin only)',
+          security: [{ sessionCookie: [] }, { bearerApiKey: [] }],
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['enabled'],
+                  properties: { enabled: { type: 'boolean' } },
+                },
+              },
+            },
+          },
+          responses: {
+            '200': { description: 'Updated status' },
+            '502': { description: 'Port in use' },
+          },
+        },
+      },
       '/api/v1/admin/analysis/status': {
         get: {
           operationId: 'adminGetAnalysisStatus',

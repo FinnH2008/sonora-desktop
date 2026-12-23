@@ -17,6 +17,8 @@ import {
   type AdminSettingsFormValues,
   extractAdminSettingsDefaults,
 } from '../../utils/adminSettings.js';
+import { isStandalone } from '../../utils/app-features.js';
+import { SecureAddress } from '../connection/SecureAddress.js';
 import { describeWhen } from '../account/account-model.js';
 import { AdminBlock } from './AdminBlock.js';
 import {
@@ -381,6 +383,15 @@ export function SettingsPanel() {
       >
         <AiForm values={values} />
       </AdminBlock>
+      {isStandalone() ? null : (
+        <AdminBlock
+          id="admin-secure"
+          title="Sichere Verbindung"
+          hint="Verschlüsselt im Heimnetz, mit einem Zertifikat, das dein Server selbst ausstellt."
+        >
+          <SecureAddress />
+        </AdminBlock>
+      )}
       <AdminBlock
         id="admin-raw"
         title="Für Fortgeschrittene"
