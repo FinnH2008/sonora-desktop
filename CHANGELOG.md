@@ -1,5 +1,11 @@
 # Änderungen
 
+## 1.1.1
+
+- Schneller und sparsamer: Mit laufender Musik braucht die Oberfläche nur noch etwa halb so viel Rechenleistung.
+- Ist das Fenster im Infobereich, minimiert oder zum Plattenspieler geschrumpft, ruht die Oberfläche fast ganz. Die Musik läuft normal weiter.
+- Beim Wechsel zwischen Bereichen bleibt die alte Seite nicht mehr stehen.
+
 ## 1.1.0
 
 - Musik spielt wieder zuverlässig: Die App hielt jede Verbindung zum Server fest. Nach wenigen Titeln ging gar nichts mehr.
