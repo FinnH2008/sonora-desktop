@@ -51,7 +51,7 @@ export function DayClock({
   const nowAngle = ((now.getHours() + now.getMinutes() / 60) / 24) * 360;
 
   return (
-    <section aria-label="Deine Hörzeiten" className="hs-clock p-5">
+    <section aria-label="Deine Hörzeiten" className="st-pulse hs-clock p-5">
       <svg
         viewBox="0 0 320 320"
         aria-hidden="true"

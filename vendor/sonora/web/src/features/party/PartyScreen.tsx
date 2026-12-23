@@ -116,7 +116,7 @@ export function PartyScreen({
     >
       <div
         aria-hidden="true"
-        className="party-stage__light"
+        className="st-pulse party-stage__light"
         style={
           {
             '--party-a': palette.mesh1Hex,

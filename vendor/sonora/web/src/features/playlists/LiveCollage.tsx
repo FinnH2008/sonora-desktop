@@ -43,7 +43,7 @@ export function LiveCollage({
     currentTrack !== null &&
     tracks.some((track) => track.id === currentTrack.id);
   return (
-    <span className={`ps-collage ${isLive ? 'ps-collage--live' : ''}`}>
+    <span className={`ps-collage ${isLive ? 'st-pulse ps-collage--live' : ''}`}>
       {rotateQuadrants(picked, turns).map((track, slot) => (
         <motion.span
           key={track.id}

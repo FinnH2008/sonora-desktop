@@ -70,7 +70,7 @@ export function CollectionFan({
             }}
           >
             <span
-              className="cl-fan__sway"
+              className="st-pulse cl-fan__sway"
               style={{ ['--cl-i' as string]: String(index) }}
             >
               {isEmpty ? null : (

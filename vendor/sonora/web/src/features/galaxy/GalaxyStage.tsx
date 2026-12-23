@@ -11,6 +11,7 @@ import {
 } from 'react';
 import { sonoraApi } from '../../client.js';
 import { Cover } from '../../design-system/components.js';
+import { readPulse } from '../../studio/audio-pulse.js';
 import { triggerHapticFeedback } from '../../utils/gestures.js';
 import {
   COVER_ALTITUDE,
@@ -216,7 +217,6 @@ export function GalaxyStage({
     const pen = lines?.getContext('2d');
     if (!box || !sky || !lines || !pen) return undefined;
     const renderer = createGalaxyRenderer(sky, stars);
-    const root = document.documentElement;
     const startedAt = performance.now();
     let frameId = 0;
     let coversAt = 0;
@@ -274,7 +274,7 @@ export function GalaxyStage({
           };
       const opening = Math.min(1, (now - startedAt) / REVEAL_MS);
       const reveal = reduceMotion ? 1 : 1 - (1 - opening) ** 4;
-      const beat = Number(root.style.getPropertyValue('--st-beat')) || 0;
+      const beat = readPulse('--st-beat');
       const routeStars = props.route.flatMap((index) => {
         const star = stars[index];
         return star ? [star] : [];

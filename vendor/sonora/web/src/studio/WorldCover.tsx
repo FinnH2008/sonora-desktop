@@ -48,8 +48,8 @@ function LayersBehind({
     case 'kick':
       return (
         <>
-          <span className="wc-shock" />
-          <span className="wc-shock wc-shock--late" />
+          <span className="st-pulse wc-shock" />
+          <span className="st-pulse wc-shock wc-shock--late" />
         </>
       );
     case 'stage':
@@ -115,7 +115,7 @@ function LayersInside({
                 animate={{ opacity: line.isActive ? 1 : 0.38, y: 0 }}
                 exit={{ opacity: 0, y: -28 }}
                 transition={SPRING.soft}
-                className={line.isActive ? 'st-lyric-now' : ''}
+                className={line.isActive ? 'st-pulse st-lyric-now' : ''}
               >
                 {line.text}
               </motion.span>
@@ -199,7 +199,7 @@ export function WorldCover({
     >
       {layer('behind', <LayersBehind world={world} coverSrc={coverSrc} />)}
       <div className="wc-pose">
-        <div className="wc-move">
+        <div className="st-pulse wc-move">
           {children}
           {layer(
             'inside',

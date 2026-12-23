@@ -155,7 +155,7 @@ export function LyricsPanel({
                 lyricsOffsetMs,
               );
               const depthClass = isActive
-                ? 'sn-lyric-active st-lyric-now opacity-100 scale-[1.03] blur-0 transition-all duration-300'
+                ? 'sn-lyric-active st-pulse st-lyric-now opacity-100 scale-[1.03] blur-0 transition-all duration-300'
                 : distance === 1
                   ? 'text-[var(--sn-text-primary)] opacity-55 scale-[0.99] blur-[0.35px] hover:opacity-95 hover:blur-0 hover:scale-[1.01] transition-all duration-300'
                   : distance === 2

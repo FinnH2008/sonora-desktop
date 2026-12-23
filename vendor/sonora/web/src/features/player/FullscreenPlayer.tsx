@@ -820,7 +820,9 @@ export function FullscreenPlayer({
         color: isCurrentStarred ? 'var(--st-accent)' : 'var(--st-text)',
       }}
     >
-      <span className={`flex ${isCurrentStarred ? 'sn-heart-beat' : ''}`}>
+      <span
+        className={`flex ${isCurrentStarred ? 'st-pulse sn-heart-beat' : ''}`}
+      >
         <HeartIcon
           filled={isCurrentStarred}
           className={`h-5 w-5 ${isCurrentStarred ? 'sn-heart-pop' : ''}`}
@@ -1228,7 +1230,7 @@ export function FullscreenPlayer({
                                 ? '0 36px 70px -22px rgba(0,0,0,0.7), 0 0 0 0.5px rgba(255,255,255,0.14)'
                                 : undefined,
                           }}
-                          className={`relative h-full w-full ${stageViewMode === 'cover' ? 'overflow-hidden rounded-2xl' : ''}`}
+                          className={`st-pulse relative h-full w-full ${stageViewMode === 'cover' ? 'overflow-hidden rounded-2xl' : ''}`}
                         >
                           {showHeartBurst ? (
                             <div

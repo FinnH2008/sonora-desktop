@@ -34,7 +34,7 @@ function atmosphere(kind: FilterMotion): ReactNode {
     case 'orbit':
       return <span className="wa-lamp" />;
     case 'kick':
-      return <span className="wa-pressure" />;
+      return <span className="st-pulse wa-pressure" />;
     case 'chorus':
       return <span className="wa-horizon" />;
     case 'breathe':
@@ -61,7 +61,7 @@ function atmosphere(kind: FilterMotion): ReactNode {
     case 'stage':
       return repeat(3, 'wa-beam');
     case 'lyrics':
-      return <span className="wa-spot" />;
+      return <span className="st-pulse wa-spot" />;
     case 'tempo':
       return repeat(3, 'wa-ring');
     case 'still':

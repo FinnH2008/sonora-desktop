@@ -214,7 +214,7 @@ export function TurntableLook({
         } as CSSProperties
       }
     >
-      <span aria-hidden="true" className="deck__platter" />
+      <span aria-hidden="true" className="st-pulse deck__platter" />
       <div
         data-no-sheet-swipe="true"
         className="deck__disc"
@@ -255,7 +255,7 @@ export function TurntableLook({
             />
           </div>
         </div>
-        <span aria-hidden="true" className="deck__sheen" />
+        <span aria-hidden="true" className="st-pulse deck__sheen" />
         <span
           aria-hidden="true"
           className="deck__groove"

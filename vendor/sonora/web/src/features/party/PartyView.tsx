@@ -110,7 +110,7 @@ export function PartyView({ currentUser }: { currentUser: PublicUserDto }) {
           } as CSSProperties
         }
       >
-        <div aria-hidden="true" className="party-stage__light" />
+        <div aria-hidden="true" className="st-pulse party-stage__light" />
         <div className="grid gap-6 p-5 sm:p-8 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)] lg:items-center lg:gap-12">
           <div ref={wallBoxRef} className="mx-auto w-full max-w-[420px]">
             <LightWall

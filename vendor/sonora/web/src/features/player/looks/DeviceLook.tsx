@@ -59,7 +59,7 @@ export function DeviceLook({
       data-theme="dark"
       data-playing={look.isPlaying}
       data-remote={look.isRemote}
-      className="lk"
+      className="st-pulse lk"
       style={
         { '--lk-light': look.world?.tint ?? LIGHT[brand] } as CSSProperties
       }

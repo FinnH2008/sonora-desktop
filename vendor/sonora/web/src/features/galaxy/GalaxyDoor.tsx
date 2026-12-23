@@ -31,7 +31,7 @@ export function GalaxyDoor({ onOpen }: { onOpen: () => void }) {
       className="galaxy-door st-focus"
       data-theme="dark"
     >
-      <span aria-hidden="true" className="galaxy-door__sky">
+      <span aria-hidden="true" className="st-pulse galaxy-door__sky">
         <svg viewBox="-100 -100 200 200">
           {SPIRAL.map((dot, i) => (
             <circle key={i} cx={dot.x} cy={dot.y} r={dot.r} fill={dot.color} />

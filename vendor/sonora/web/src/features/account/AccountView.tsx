@@ -95,7 +95,7 @@ export function AccountView({ user }: { user: PublicUserDto }) {
         className="acc-stage"
         style={{ '--acc-light': accent } as CSSProperties}
       >
-        <div aria-hidden="true" className="acc-stage__beams" />
+        <div aria-hidden="true" className="st-pulse acc-stage__beams" />
         <div className="grid gap-2 px-5 pb-8 sm:px-10 lg:grid-cols-2 lg:items-center lg:gap-10">
           <BackstagePass
             user={user}

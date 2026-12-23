@@ -88,7 +88,7 @@ function FolderTile({
             />
           </span>
         ))}
-        <span className="fd-folder__front" />
+        <span className="st-pulse fd-folder__front" />
       </span>
       <span className="mt-2.5 block truncate text-[15px] font-semibold">
         {folder.name}

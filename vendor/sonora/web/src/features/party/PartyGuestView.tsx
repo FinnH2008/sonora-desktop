@@ -301,7 +301,7 @@ export function PartyGuestView({
           } as CSSProperties
         }
       >
-        <div aria-hidden="true" className="party-stage__light" />
+        <div aria-hidden="true" className="st-pulse party-stage__light" />
         <div className="mx-auto max-w-[560px]">
           <div ref={wallBoxRef} className="party-guest__wall">
             <LightWall

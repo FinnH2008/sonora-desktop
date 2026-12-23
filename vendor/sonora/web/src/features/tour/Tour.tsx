@@ -311,7 +311,7 @@ export function Tour({
       />
       <motion.div
         aria-hidden="true"
-        className="tour__light"
+        className="st-pulse tour__light"
         data-lit={box !== null}
         data-page={showsPage}
         initial={false}

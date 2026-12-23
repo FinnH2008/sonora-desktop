@@ -1,5 +1,5 @@
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { type ReactNode, useState } from 'react';
+import { motion, useReducedMotion } from 'motion/react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import {
   type NavDirection,
   resolveNavDirection,
@@ -8,6 +8,9 @@ import {
 } from './motion.js';
 
 type StageDirection = NavDirection | 'fade';
+
+/** So lange geht die alte Ansicht ab, bevor die neue auftritt. */
+const EXIT_MS = 140;
 
 const variants = {
   enter: (dir: StageDirection) =>
@@ -28,13 +31,20 @@ const variants = {
       : {
           ...viewTransitionFrames(dir).exit,
           filter: 'blur(4px)',
-          transition: { duration: 0.14, ease: [0.4, 0, 1, 1] as const },
+          transition: {
+            duration: EXIT_MS / 1000,
+            ease: [0.4, 0, 1, 1] as const,
+          },
         },
 };
 
 /**
  * Bühne für Ansichtswechsel: tiefer hinein gleitet von rechts, zurück von
  * links, zwischen gleichrangigen Bereichen steigt die Ansicht sanft auf.
+ *
+ * Den Wechsel bestimmt eine eigene Uhr. `AnimatePresence` wartet auf das Ende
+ * der Animation, und blieb diese Meldung einmal aus, stand die alte Ansicht für
+ * immer da.
  */
 export function ViewStage({
   activeKey,
@@ -63,20 +73,39 @@ export function ViewStage({
     });
   }
 
+  const [shown, setShown] = useState({ key: activeKey, isFirst: true });
+  const isLeaving = shown.key !== activeKey;
+  /** Zuletzt gezeigter Inhalt, der beim Abgang noch zu sehen ist. */
+  const shownViewRef = useRef(children);
+  const activeKeyRef = useRef(activeKey);
+
+  useEffect(() => {
+    activeKeyRef.current = activeKey;
+    if (!isLeaving) shownViewRef.current = children;
+  });
+
+  useEffect(() => {
+    if (!isLeaving) return undefined;
+    // Wer schnell weiterklickt, landet gleich bei der letzten Ansicht.
+    const timer = setTimeout(() => {
+      setShown({ key: activeKeyRef.current, isFirst: false });
+    }, EXIT_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [isLeaving]);
+
   if (reduceMotion) return <div>{children}</div>;
 
   return (
-    <AnimatePresence mode="wait" initial={false} custom={track.direction}>
-      <motion.div
-        key={activeKey}
-        custom={track.direction}
-        variants={variants}
-        initial="enter"
-        animate="center"
-        exit="exit"
-      >
-        {children}
-      </motion.div>
-    </AnimatePresence>
+    <motion.div
+      key={shown.key}
+      custom={track.direction}
+      variants={variants}
+      initial={shown.isFirst ? false : 'enter'}
+      animate={isLeaving ? 'exit' : 'center'}
+    >
+      {isLeaving ? shownViewRef.current : children}
+    </motion.div>
   );
 }

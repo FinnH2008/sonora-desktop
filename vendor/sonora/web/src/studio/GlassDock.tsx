@@ -57,7 +57,7 @@ function DockProgress({ tint }: { tint: string }) {
       style={{ background: 'rgba(255,255,255,0.08)' }}
     >
       <div
-        className="h-full rounded-full"
+        className="st-pulse h-full rounded-full"
         style={{
           width: `${pct.toFixed(2)}%`,
           background: tint,
@@ -232,7 +232,7 @@ export function GlassDock({ tabs, worldTint }: GlassDockProps) {
                   className="relative h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-[var(--st-raised)]"
                 >
                   <span
-                    className="st-dock-cover block h-full w-full"
+                    className="st-pulse st-dock-cover block h-full w-full"
                     style={{
                       transform: 'scale(calc(1 + var(--st-beat) * 0.08))',
                       transition: 'transform 90ms ease-out',

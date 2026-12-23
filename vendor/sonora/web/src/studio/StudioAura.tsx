@@ -57,7 +57,7 @@ export function StudioAura({
         ) : null}
       </AnimatePresence>
       <div
-        className="absolute"
+        className="st-pulse absolute"
         style={{
           left: '-30%',
           top: '-25%',
@@ -76,7 +76,7 @@ export function StudioAura({
         />
       </div>
       <div
-        className="absolute"
+        className="st-pulse absolute"
         style={{
           right: '-35%',
           bottom: '-30%',

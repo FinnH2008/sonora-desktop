@@ -1,6 +1,7 @@
 import type { MotionValue } from 'motion/react';
 import { useReducedMotion } from 'motion/react';
 import { useEffect, useRef } from 'react';
+import { readPulse } from '../../studio/audio-pulse.js';
 import { detuning } from './radio-helpers.js';
 
 const STEP = 3;
@@ -29,12 +30,11 @@ export function SignalLine({
     let noise = detuning(position.get(), count);
     let width = 0;
     let height = 0;
-    const root = document.documentElement;
 
     const draw = (time: number) => {
       const target = detuning(position.get(), count);
       noise = reduceMotion ? target : noise + (target - noise) * 0.16;
-      const level = Number(root.style.getPropertyValue('--st-level')) || 0;
+      const level = readPulse('--st-level');
       const swing = isPlaying ? 10 + level * 40 : 5;
       const t = reduceMotion ? 0 : time / 1000;
       context.clearRect(0, 0, width, height);

@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react';
 /**
  * Audio-Puls: Eine einzige Animationsschleife liest das Spektrum des
  * laufenden Titels und verteilt drei geglättete Werte als CSS-Variablen an
- * die ganze Oberfläche:
+ * alle Elemente mit der Klasse `st-pulse`:
  *
  *   --st-level  Gesamtpegel 0–1
  *   --st-bass   Tiefenanteil 0–1
@@ -12,6 +12,9 @@ import { useEffect, useRef } from 'react';
  *
  * So reagieren Aura, Cover und Leiste gemeinsam auf dasselbe Signal, ohne dass
  * jede Komponente eine eigene Schleife startet.
+ *
+ * Die Werte stehen bewusst nicht am Wurzelelement: Variablen vererben sich,
+ * und der Browser müsste sonst mit jedem Bild die ganze Seite neu berechnen.
  */
 export interface AudioPulseState {
   level: number;
@@ -33,6 +36,8 @@ const RELEASE = 0.12;
 const BEAT_DECAY = 0.86;
 const BEAT_THRESHOLD = 1.28;
 const BASS_AVERAGE_RATE = 0.04;
+/** Rund 30-mal je Sekunde; dazwischen gleiten die CSS-Übergänge. */
+const WRITE_GAP_MS = 30;
 
 function follow(previous: number, target: number): number {
   const rate = target > previous ? ATTACK : RELEASE;
@@ -122,17 +127,39 @@ export function tempoPulse(
   return { level: 0.24 + 0.12 * hit, bass, beat: 0.8 * hit, bassAverage: bass };
 }
 
-function writePulse(target: HTMLElement, pulse: AudioPulseState): void {
-  target.style.setProperty('--st-level', pulse.level.toFixed(3));
-  target.style.setProperty('--st-bass', pulse.bass.toFixed(3));
-  target.style.setProperty('--st-beat', pulse.beat.toFixed(3));
+type PulseName = '--st-level' | '--st-bass' | '--st-beat';
+
+let current: Record<PulseName, string> | null = null;
+
+let isResting = false;
+
+/**
+ * Hält den Puls an. Für Programme, die das Fenster verstecken, ohne dass
+ * `document.hidden` davon weiß.
+ */
+export function restPulse(rest: boolean): void {
+  isResting = rest;
+}
+
+/** Verteilt den Puls; `null` gibt die Elemente an die Ruhewerte zurück. */
+export function writePulse(pulse: AudioPulseState | null): void {
+  current = pulse && {
+    '--st-level': pulse.level.toFixed(3),
+    '--st-bass': pulse.bass.toFixed(3),
+    '--st-beat': pulse.beat.toFixed(3),
+  };
+  for (const element of document.getElementsByClassName('st-pulse')) {
+    if (!(element instanceof HTMLElement)) continue;
+    for (const name of ['--st-level', '--st-bass', '--st-beat'] as const) {
+      if (current) element.style.setProperty(name, current[name]);
+      else element.style.removeProperty(name);
+    }
+  }
 }
 
 /** Aktueller Wert einer Puls-Variable, für Zeichenflächen. */
-export function readPulse(
-  name: '--st-level' | '--st-bass' | '--st-beat',
-): number {
-  return Number(document.documentElement.style.getPropertyValue(name)) || 0;
+export function readPulse(name: PulseName): number {
+  return Number(current?.[name] ?? 0);
 }
 
 export interface UseAudioPulseOptions {
@@ -166,19 +193,18 @@ export function useAudioPulse({
 
   useEffect(() => {
     if (typeof window === 'undefined') return undefined;
-    const root = document.documentElement;
-
     if (!isPlaying || prefersReducedMotion) {
       stateRef.current = SILENT_PULSE;
-      writePulse(root, SILENT_PULSE);
+      writePulse(null);
       return undefined;
     }
 
     let frame = 0;
     let silentFrames = 0;
+    let writtenAt = 0;
     const tick = (time: number) => {
       frame = window.requestAnimationFrame(tick);
-      if (document.hidden) return;
+      if (document.hidden || isResting) return;
       const bars = sampleRef.current(16);
       let energy = 0;
       for (const value of bars) energy += value;
@@ -190,13 +216,15 @@ export function useAudioPulse({
             : syntheticBreath(time)
           : computeAudioPulse(bars, stateRef.current, gainRef.current);
       stateRef.current = next;
-      writePulse(root, next);
+      if (time - writtenAt < WRITE_GAP_MS) return;
+      writtenAt = time;
+      writePulse(next);
     };
     frame = window.requestAnimationFrame(tick);
 
     return () => {
       window.cancelAnimationFrame(frame);
-      writePulse(root, SILENT_PULSE);
+      writePulse(null);
     };
   }, [isPlaying, prefersReducedMotion]);
 }

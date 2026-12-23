@@ -95,7 +95,7 @@ export function SoundPuck({
         } as CSSProperties
       }
     >
-      <span aria-hidden="true" className="sp-light" />
+      <span aria-hidden="true" className="st-pulse sp-light" />
       <span aria-hidden="true" className="sp-line sp-line--x" />
       <span aria-hidden="true" className="sp-line sp-line--y" />
       <button
@@ -125,7 +125,7 @@ export function SoundPuck({
         onPointerCancel={() => {
           setDragging(false);
         }}
-        className="sp-knob"
+        className="st-pulse sp-knob"
       />
       <span aria-hidden="true" className="sp-hud st-tabular">
         {valueText}

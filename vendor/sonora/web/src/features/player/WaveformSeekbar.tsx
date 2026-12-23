@@ -178,7 +178,7 @@ export function WaveformSeekbar({
                       ? `scaleY(calc(1 + var(--st-level, 0) * ${String((4 - headDistance) * 0.22)}))`
                       : undefined,
                 }}
-                className={`flex-1 rounded-full transition-[background-color,transform] duration-150 ${
+                className={`${headDistance < 4 ? 'st-pulse ' : ''}flex-1 rounded-full transition-[background-color,transform] duration-150 ${
                   isPlayed
                     ? 'bg-[var(--st-wave-played,var(--sn-accent))]'
                     : isHovered

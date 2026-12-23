@@ -164,7 +164,7 @@ export function JourneyStage({
     >
       <motion.div
         aria-hidden="true"
-        className="ps-journey__light"
+        className="st-pulse ps-journey__light"
         initial={false}
         animate={{ opacity: (start ?? target) ? 1 : 0.25 }}
         style={{

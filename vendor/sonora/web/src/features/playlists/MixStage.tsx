@@ -47,7 +47,7 @@ export function MixStage({
   const size = shown.length > 6 ? 58 : shown.length > 3 ? 70 : 84;
 
   return (
-    <div className="ps-orbit" aria-hidden="true">
+    <div className="st-pulse ps-orbit" aria-hidden="true">
       <div className="ps-orbit__field">
         <div className="ps-orbit__spin">
           {Array.from({ length: MAX_SPARKS }, (_, index) => {
@@ -126,7 +126,7 @@ export function MixStage({
           animate={{ scale: busy ? 1.7 : 1 }}
           transition={busy ? { duration: 0.7, delay: 0.35 } : SPRING.bouncy}
         >
-          <div className="ps-orbit__disc" />
+          <div className="st-pulse ps-orbit__disc" />
         </motion.div>
       </div>
       <AnimatePresence>

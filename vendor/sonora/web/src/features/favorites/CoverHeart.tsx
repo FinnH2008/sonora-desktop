@@ -31,7 +31,7 @@ export function CoverHeart({
       aria-hidden="true"
       className={`fv-heart ${isLive ? 'fv-heart--live' : ''}`}
     >
-      <div className="fv-heart__light" />
+      <div className="st-pulse fv-heart__light" />
       <AnimatePresence>
         {fillHeart(items).map(({ key, item, cell }) => (
           <motion.div
@@ -61,7 +61,7 @@ export function CoverHeart({
             transition={{ ...SPRING.soft, delay: cell.reach * 0.35 }}
           >
             <span
-              className="fv-heart__beat"
+              className="st-pulse fv-heart__beat"
               data-now={isLive && item.id === playingId}
               style={{ ['--fv-reach' as string]: cell.reach.toFixed(2) }}
             >

@@ -89,7 +89,7 @@ export function Tuner({
     <section aria-label="Empfänger" className="rd-set">
       <motion.div
         aria-hidden="true"
-        className="rd-set__light"
+        className="st-pulse rd-set__light"
         style={{ ['--rd-light' as string]: light }}
       />
       <div className="relative flex min-h-[132px] flex-col items-center justify-end px-5 pt-9 text-center">
@@ -181,7 +181,7 @@ export function Tuner({
                 </motion.button>
               ))}
             </motion.div>
-            <span aria-hidden="true" className="rd-dial__needle" />
+            <span aria-hidden="true" className="st-pulse rd-dial__needle" />
             <input
               type="range"
               className="sr-only"

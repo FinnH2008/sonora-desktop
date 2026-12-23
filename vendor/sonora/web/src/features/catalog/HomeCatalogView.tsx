@@ -224,7 +224,7 @@ function HomeHero({
             onClick={onPlay}
             whileTap={{ scale: 0.86 }}
             transition={SPRING.bouncy}
-            className="st-focus pointer-events-auto flex h-14 w-14 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#f4f4f2] text-[#0b0b0d]"
+            className="st-pulse st-focus pointer-events-auto flex h-14 w-14 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#f4f4f2] text-[#0b0b0d]"
             style={{
               transform: isPlaying
                 ? 'scale(calc(1 + var(--st-beat) * 0.05))'
