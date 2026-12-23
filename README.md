@@ -54,7 +54,7 @@ Geprüft ist das gegen den freien Empfänger Shairport Sync, nicht gegen echte G
 - Die Oberfläche läuft abgeschottet ohne Zugriff auf Dateien oder Programme.
 - Mit Server spricht die App nur mit ihm und den Lautsprechern, die du anklickst.
 - Ohne Server hört der Kern nur auf diesen Rechner. Erst wenn du eine Party, eine Fernbedienung, einen Wecker oder die Freigabe für Fernseher benutzt, öffnet er sich im Heimnetz, und dort nur für Gäste und Lautsprecher. Für Radio, Songtexte und Cover fragt er freie Dienste im Internet: Radio Browser, LRCLIB, MusicBrainz, Wikidata und Cover Art Archive.
-- Es gibt keine Messung und keine automatischen Updates.
+- Es gibt keine Messung. Für Updates fragt die App bei GitHub nach dem neuesten Release; das lässt sich in den Einstellungen abschalten. Eingespielt wird nur eine Datei, deren SHA-256-Summe zu der bei GitHub passt.
 
 ## Entwickeln
 
@@ -73,10 +73,13 @@ pnpm run dist       # Installer und tragbare Fassung; unter Linux braucht es Win
 | `src/main`   | Hauptprozess: Verbindung, Offline-Bibliothek, Downloads, AirPlay               |
 | `src/engine` | Startet den Sonora-Kern für den Betrieb ohne Server, in einem eigenen Prozess  |
 | `src/shell`  | Rahmen: Titelleiste, erster Start, Koffer, Einstellungen                       |
+| `src/mini`   | Der kleine Plattenspieler auf dem Schreibtisch                                 |
 | `src/web`    | Die Stellen, an denen die Oberfläche in der App anders arbeitet als im Browser |
 | `vendor/`    | Oberfläche und Kern aus dem Sonora-Repository, nie von Hand ändern             |
 
 Eine neue Fassung davon holt `pnpm sync ../sonora`. Welcher Stand drinsteckt, steht in `vendor/sonora/VERSION.json`.
+
+Installierte Apps holen sich eine neue Version von selbst: Sie fragen beim Start und alle sechs Stunden bei GitHub nach dem neuesten Release, prüfen die SHA-256-Summe und spielen es beim Beenden ein. Version 1.0.0 kann das noch nicht und muss einmal von Hand ersetzt werden.
 
 Eine neue Version erscheint, sobald ein Tag wie `v1.1.0` hochgeladen ist. GitHub baut sie auf Windows, bedient sie zur Probe und legt sie unter Releases ab.
 

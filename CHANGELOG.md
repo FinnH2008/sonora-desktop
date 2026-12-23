@@ -1,5 +1,15 @@
 # Änderungen
 
+## 1.1.0
+
+- Musik spielt wieder zuverlässig: Die App hielt jede Verbindung zum Server fest. Nach wenigen Titeln ging gar nichts mehr.
+- Automatische Updates: Sonora lädt neue Fassungen aus diesem Repository und spielt sie beim Beenden ein. Abschalten und selbst suchen geht in den Einstellungen.
+- Server wechseln und entfernen, auch direkt aus der Anmeldung. Frühere Server stehen beim nächsten Mal bereit, samt Anmeldung.
+- Kleiner Plattenspieler: Das Fenster schrumpft zu einer Platte auf dem Schreibtisch, mit Tonarm, Cover und Knöpfen.
+- Die Titelleiste zeigt, was läuft, im Licht des Covers. Beim Start öffnet sich Sonora aus den Rillen einer Platte.
+- Der Player ist die Fernbedienung für Lautsprecher im Haus, und der Rundgang hat rund dreißig Schritte in sechs Kapiteln.
+- Zurück zur Musik auf diesem Rechner, ohne den Ordner neu zu wählen.
+
 ## 1.0.0
 
 Die erste Fassung von Sonora für Windows.
