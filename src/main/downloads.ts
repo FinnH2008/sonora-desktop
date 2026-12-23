@@ -60,6 +60,9 @@ export class Downloads {
   private closed = false;
   private readonly albumRequests = new Map<string, Promise<void>>();
   private readonly artistRequests = new Map<string, Promise<void>>();
+  private readonly lyricsTried = new Set<string>();
+  private readonly lyricsAbort = new AbortController();
+  private isFetchingLyrics = false;
 
   constructor(
     private readonly options: {
@@ -83,6 +86,13 @@ export class Downloads {
     await this.fetchCollection(kind, id);
     const { library } = this.options;
     const collection = library.collections.get(Library.collectionKey(kind, id));
+    if (kind === 'favorites' && collection?.trackIds.length === 0) {
+      library.removeCollection(kind, id);
+      throw new DesktopError(
+        'NO_FAVORITES',
+        'Du hast noch keine Lieblingstitel. Tippe bei einem Titel auf das Herz.',
+      );
+    }
     library.enqueue(
       (collection?.trackIds ?? []).filter(
         (trackId) => library.queue.get(trackId)?.failed !== null,
@@ -166,13 +176,54 @@ export class Downloads {
       this.active.set(trackId, item);
       void this.run(trackId, item);
     }
+    if (this.active.size === 0) void this.fetchMissingLyrics();
+  }
+
+  /**
+   * Songtexte kommen nach der Musik: Fehlt einer, sucht ihn der Server im
+   * Internet, und das dauert je Titel einige Sekunden.
+   */
+  private async fetchMissingLyrics(): Promise<void> {
+    if (this.isFetchingLyrics) return;
+    this.isFetchingLyrics = true;
+    const { library, link } = this.options;
+    const { signal } = this.lyricsAbort;
+    try {
+      for (const { track, lyrics } of [...library.tracks.values()]) {
+        // Neue Musik geht vor; danach geht es hier von selbst weiter.
+        if (this.closed || !link.isOnline || this.active.size > 0) return;
+        if (lyrics || this.lyricsTried.has(track.id)) continue;
+        this.lyricsTried.add(track.id);
+        try {
+          const path = `/api/v1/tracks/${encodeURIComponent(track.id)}/lyrics`;
+          const ask = async (query: string) =>
+            (
+              (await link.getJson(`${path}${query}`, signal)) as {
+                lyrics: TrackLyrics;
+              }
+            ).lyrics;
+          const first = await ask('');
+          const found = first.searchPending
+            ? await ask('?refresh=true').catch(() => first)
+            : first;
+          if (this.closed) return;
+          library.saveLyrics(track.id, { ...found, searchPending: false });
+        } catch (error) {
+          if (!(error instanceof OfflineError)) continue;
+          this.lyricsTried.delete(track.id);
+          return;
+        }
+      }
+    } finally {
+      this.isFetchingLyrics = false;
+    }
   }
 
   /** Holt Playlists und Favoriten neu, damit Neues von selbst mitkommt. */
-  async refresh(): Promise<void> {
+  async refresh(only?: CollectionKind): Promise<void> {
     const { library } = this.options;
     for (const { kind, id } of [...library.collections.values()]) {
-      if (kind === 'track') continue;
+      if (kind === 'track' || (only && kind !== only)) continue;
       try {
         await this.fetchCollection(kind, id);
       } catch (error) {
@@ -231,6 +282,7 @@ export class Downloads {
 
   close(): void {
     this.closed = true;
+    this.lyricsAbort.abort();
     for (const { abort } of this.active.values()) abort.abort();
     this.wake();
   }
@@ -394,12 +446,8 @@ export class Downloads {
     const path = `/api/v1/tracks/${encodeURIComponent(trackId)}`;
     const detail = (await link.getJson(path, signal)) as TrackDetailResponse;
     const { track } = detail;
-    // Text und Klangwerte sind Beigabe: Fehlen sie, spielt der Titel trotzdem.
-    const [lyrics, features] = await Promise.all([
-      link
-        .getJson(`${path}/lyrics`, signal)
-        .then((data) => (data as { lyrics: TrackLyrics }).lyrics)
-        .catch(() => null),
+    // Klangwerte sind Beigabe: Fehlen sie, spielt der Titel trotzdem.
+    const [features] = await Promise.all([
       link
         .getJson(`${path}/features`, signal)
         .then((data) => (data as { features: TrackAudioFeatures }).features)
@@ -455,7 +503,7 @@ export class Downloads {
         track,
         artists: detail.artists,
         genres: detail.genres,
-        lyrics,
+        lyrics: null,
         features,
       },
       response.headers.get('content-type') ?? 'audio/mpeg',

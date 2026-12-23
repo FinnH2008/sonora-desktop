@@ -1304,6 +1304,15 @@ export function PlayerProvider({
           if (lyricsRequestIdRef.current !== reqId) return;
           if (currentItemRef.current?.track.id !== trackId) return;
           setTrackLyrics(res.lyrics);
+          if (!res.lyrics.searchPending) return;
+          // Der Text steht schon da; mitlaufend wird er, sobald etwas gefunden ist.
+          void sonoraApi
+            .getTrackLyrics(trackId, true)
+            .then(({ lyrics }) => {
+              if (lyricsRequestIdRef.current !== reqId) return;
+              if (lyrics.isSynced) setTrackLyrics(lyrics);
+            })
+            .catch(() => undefined);
         })
         .catch(() => {
           if (lyricsRequestIdRef.current !== reqId) return;

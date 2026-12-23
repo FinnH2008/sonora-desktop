@@ -6,7 +6,7 @@ import {
   type KeyboardEvent,
   memo,
   type ReactNode,
-  type TouchEvent,
+  type PointerEvent as ReactPointerEvent,
   useCallback,
   useContext,
   useEffect,
@@ -618,6 +618,10 @@ export interface TrackRowProps {
   className?: string | undefined;
 }
 
+/** So weit rückt die Zeile höchstens; die Beschriftung passt daneben. */
+const SWIPE_REVEAL_PX = 124;
+const SWIPE_COMMIT_PX = 64;
+
 export const TrackRow = memo(function TrackRow({
   index,
   title,
@@ -714,33 +718,27 @@ export const TrackRow = memo(function TrackRow({
     return '';
   };
 
-  const handleTouchStart = (e: TouchEvent<HTMLLIElement>) => {
-    const touch = e.touches[0];
-    if (!touch) return;
+  const beginSwipe = (x: number, y: number) => {
     const prefs = loadUiPrefs();
-    if (
-      !canRunSwipeAction(prefs.swipeRightAction) &&
-      !canRunSwipeAction(prefs.swipeLeftAction)
-    ) {
-      swipeTouchRef.current = null;
-      return;
-    }
-    swipeTouchRef.current = {
-      startX: touch.clientX,
-      startY: touch.clientY,
-      locked: null,
-      rightAction: prefs.swipeRightAction,
-      leftAction: prefs.swipeLeftAction,
-      offset: 0,
-    };
+    swipeTouchRef.current =
+      canRunSwipeAction(prefs.swipeRightAction) ||
+      canRunSwipeAction(prefs.swipeLeftAction)
+        ? {
+            startX: x,
+            startY: y,
+            locked: null,
+            rightAction: prefs.swipeRightAction,
+            leftAction: prefs.swipeLeftAction,
+            offset: 0,
+          }
+        : null;
   };
 
-  const handleTouchMove = (e: TouchEvent<HTMLLIElement>) => {
+  const moveSwipe = (x: number, y: number) => {
     const state = swipeTouchRef.current;
-    const touch = e.touches[0];
-    if (!state || !touch) return;
-    const dx = touch.clientX - state.startX;
-    const dy = touch.clientY - state.startY;
+    if (!state) return;
+    const dx = x - state.startX;
+    const dy = y - state.startY;
     if (state.locked === null) {
       if (Math.abs(dy) > 10 && Math.abs(dy) >= Math.abs(dx)) {
         state.locked = 'vertical';
@@ -759,19 +757,22 @@ export const TrackRow = memo(function TrackRow({
       setSwipeOffsetX(0);
       return;
     }
-    const clamped = Math.max(-92, Math.min(92, dx * 0.85));
+    const clamped = Math.max(
+      -SWIPE_REVEAL_PX,
+      Math.min(SWIPE_REVEAL_PX, dx * 0.85),
+    );
     state.offset = clamped;
     setSwipeOffsetX(clamped);
   };
 
-  const handleTouchEnd = () => {
+  const endSwipe = () => {
     const state = swipeTouchRef.current;
     swipeTouchRef.current = null;
     if (!state) return;
-    if (state.locked === 'horizontal' && Math.abs(state.offset) >= 12) {
+    if (state.locked === 'horizontal') {
       lastSwipeAtRef.current = Date.now();
     }
-    if (Math.abs(state.offset) >= 56) {
+    if (Math.abs(state.offset) >= SWIPE_COMMIT_PX) {
       const action = state.offset > 0 ? state.rightAction : state.leftAction;
       triggerHapticFeedback(12);
       runSwipeAction(action);
@@ -779,9 +780,41 @@ export const TrackRow = memo(function TrackRow({
     setSwipeOffsetX(0);
   };
 
-  const handleTouchCancel = () => {
+  const cancelSwipe = () => {
     swipeTouchRef.current = null;
     setSwipeOffsetX(0);
+  };
+
+  /** Mit der Maus: gedrückt halten und ziehen, auch über den Rand hinaus. */
+  const startMouseSwipe = (event: ReactPointerEvent<HTMLLIElement>) => {
+    if (event.pointerType !== 'mouse' || event.button !== 0) return;
+    beginSwipe(event.clientX, event.clientY);
+    if (!swipeTouchRef.current) return;
+    const listening = new AbortController();
+    const { signal } = listening;
+    window.addEventListener(
+      'pointermove',
+      (move) => {
+        moveSwipe(move.clientX, move.clientY);
+      },
+      { signal },
+    );
+    window.addEventListener(
+      'pointerup',
+      () => {
+        listening.abort();
+        endSwipe();
+      },
+      { signal },
+    );
+    window.addEventListener(
+      'pointercancel',
+      () => {
+        listening.abort();
+        cancelSwipe();
+      },
+      { signal },
+    );
   };
 
   const activeSwipeHint =
@@ -798,10 +831,17 @@ export const TrackRow = memo(function TrackRow({
   return (
     <li
       data-track-row="true"
-      onTouchStart={handleTouchStart}
-      onTouchMove={handleTouchMove}
-      onTouchEnd={handleTouchEnd}
-      onTouchCancel={handleTouchCancel}
+      onTouchStart={(event) => {
+        const touch = event.touches[0];
+        if (touch) beginSwipe(touch.clientX, touch.clientY);
+      }}
+      onTouchMove={(event) => {
+        const touch = event.touches[0];
+        if (touch) moveSwipe(touch.clientX, touch.clientY);
+      }}
+      onTouchEnd={endSwipe}
+      onTouchCancel={cancelSwipe}
+      onPointerDown={startMouseSwipe}
       onClickCapture={(e) => {
         if (Date.now() - lastSwipeAtRef.current < 350) {
           e.preventDefault();
@@ -813,7 +853,7 @@ export const TrackRow = memo(function TrackRow({
       {swipeOffsetX !== 0 && activeSwipeHint ? (
         <div
           aria-hidden="true"
-          className={`pointer-events-none absolute inset-0 flex items-center px-4 text-xs font-semibold text-brand ${
+          className={`pointer-events-none absolute inset-0 flex items-center px-4 text-[13px] font-semibold text-brand ${
             swipeOffsetX > 0 ? 'justify-start' : 'justify-end'
           }`}
           style={{

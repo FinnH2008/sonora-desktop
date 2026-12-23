@@ -156,11 +156,42 @@ describe('Server wechseln', () => {
   });
 });
 
+/** Songtexte kommen erst, wenn alle Titel da sind. */
+async function waitForLyrics(count: number): Promise<void> {
+  await vi.waitFor(() => {
+    const asked = server.requests.filter((r) => r.path.includes('/lyrics'));
+    expect(asked.length).toBeGreaterThanOrEqual(count);
+  });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+}
+
 describe('Mitnehmen', () => {
   beforeEach(signIn);
 
+  it('lädt erst die Musik und dann die Songtexte', async () => {
+    await take('album', 'a1');
+    await waitForLyrics(2);
+    const paths = server.requests.map((r) => r.path);
+    const lastAudio = paths.findLastIndex((p) => p.includes('/api/stream/'));
+    const firstLyrics = paths.findIndex((p) => p.includes('/lyrics'));
+    expect(firstLyrics).toBeGreaterThan(lastAudio);
+  });
+
+  it('nimmt einen neuen Titel der Playlist gleich mit', async () => {
+    await take('playlist', 'p1');
+    server.playlistTrackIds = ['t1', 't3', 't4'];
+    await post('/api/v1/playlists/p1/tracks', { trackIds: ['t4'] });
+    await vi.waitFor(
+      () => {
+        expect(desktop.state.collections[0]?.done).toBe(3);
+      },
+      { timeout: 4000 },
+    );
+  });
+
   it('spielt ein Album ohne Server, auch nach einem Neustart', async () => {
     expect(await take('album', 'a1')).toBe(2);
+    await waitForLyrics(2);
     await goOffline();
     await desktop.close();
     desktop = start();

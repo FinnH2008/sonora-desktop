@@ -497,14 +497,10 @@ export function EffectsStudioPanel({
     .filter((key) => key !== world.heroParameter);
 
   const sections: { id: LabSection; label: string; marked?: boolean }[] = [
-    ...(hasFilter ? [{ id: 'fine' as const, label: 'Feinschliff' }] : []),
+    { id: 'fine', label: 'Feinschliff' },
     { id: 'eq', label: 'Equalizer', marked: tenBandEq.enabled },
     { id: 'own', label: 'Eigene' },
   ];
-  const activeSection = sections.some((item) => item.id === section)
-    ? section
-    : 'eq';
-
   const notices = [
     resolvedEffectSpec.requiresHeadphonesHint && !isEffectBypassed
       ? 'Am deutlichsten mit Kopfhörern.'
@@ -524,27 +520,35 @@ export function EffectsStudioPanel({
       {coverStage}
 
       <div className="relative" aria-live="polite">
-        <AnimatePresence mode="popLayout" initial={false}>
-          <motion.div
-            key={customPreset?.id ?? activePreset.presetId}
-            initial={{ opacity: 0, y: 18, filter: 'blur(8px)' }}
-            animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-            exit={{ opacity: 0, y: -14, filter: 'blur(8px)' }}
-            transition={SPRING.soft}
-          >
-            <p className="pr-28 text-[13px] font-semibold text-[var(--lab-tint)]">
-              {isEffectBypassed && canCompare
-                ? 'Du hörst das Original'
-                : world.tagline}
+        <p
+          className="pr-28 text-[13px] font-semibold text-[var(--lab-tint)]"
+          style={{ transition: 'color 300ms ease' }}
+        >
+          {isEffectBypassed && canCompare
+            ? 'Du hörst das Original'
+            : world.tagline}
+        </p>
+        <h2 className="st-display mt-0.5 truncate pr-28 text-[25px] font-bold leading-[1.15] sm:text-[28px]">
+          {title}
+        </h2>
+        {/* Der längste Text hält den Platz frei, damit darunter nichts springt. */}
+        <div className="mt-1 grid text-[14px] leading-[1.45] text-white/75">
+          {FILTER_WORLDS.map((item) => (
+            <p
+              key={item.presetId}
+              aria-hidden={item.presetId !== world.presetId}
+              className="col-start-1 row-start-1"
+              style={{
+                opacity: item.presetId === world.presetId ? 1 : 0,
+                visibility:
+                  item.presetId === world.presetId ? 'visible' : 'hidden',
+                transition: 'opacity 260ms ease',
+              }}
+            >
+              {item.description}
             </p>
-            <h2 className="st-display mt-0.5 truncate pr-28 text-[25px] font-bold leading-[1.15] sm:text-[28px]">
-              {title}
-            </h2>
-            <p className="mt-1 min-h-[40px] text-[14px] leading-[1.45] text-white/75">
-              {world.description}
-            </p>
-          </motion.div>
-        </AnimatePresence>
+          ))}
+        </div>
         {canCompare ? (
           <motion.button
             type="button"
@@ -566,24 +570,30 @@ export function EffectsStudioPanel({
         ) : null}
       </div>
 
-      {world.heroParameter ? (
-        <ParameterControl
-          preset={activePreset}
-          parameterKey={world.heroParameter}
-          tint={tint}
-          onChange={onUpdatePresetParameter}
-        />
-      ) : null}
-
       <LensStrip
         activeId={activeCustomPresetId ? null : activePreset.presetId}
         isBypassed={isEffectBypassed}
         onSelect={(next, tile) => {
           launchWorldFlood(tile, next.tint);
           onSelectBuiltInPreset(next.presetId);
-          if (next.presetId !== 'off') setSection('fine');
         }}
       />
+
+      {/* Immer gleich hoch, auch ohne Filter: Die Reiter bleiben stehen. */}
+      <div className="min-h-[65px]">
+        {world.heroParameter ? (
+          <ParameterControl
+            preset={activePreset}
+            parameterKey={world.heroParameter}
+            tint={tint}
+            onChange={onUpdatePresetParameter}
+          />
+        ) : (
+          <p className="flex min-h-[65px] items-center text-[14px] text-[var(--st-text-2)]">
+            Tippe einen Filter an, dann kannst du ihn hier formen.
+          </p>
+        )}
+      </div>
 
       <div
         role="tablist"
@@ -592,7 +602,7 @@ export function EffectsStudioPanel({
         className="flex rounded-full bg-[var(--st-fill)] p-1"
       >
         {sections.map((item) => {
-          const active = item.id === activeSection;
+          const active = item.id === section;
           return (
             <button
               key={item.id}
@@ -634,18 +644,20 @@ export function EffectsStudioPanel({
 
       <AnimatePresence mode="wait" initial={false}>
         <motion.div
-          key={
-            activeSection === 'fine'
-              ? `fine-${activePreset.presetId}`
-              : activeSection
-          }
+          key={section}
           role="tabpanel"
+          className="min-h-[300px]"
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -8, transition: { duration: 0.1 } }}
           transition={SPRING.soft}
         >
-          {activeSection === 'fine' ? (
+          {section === 'fine' && !hasFilter ? (
+            <p className="pt-2 text-[14px] leading-relaxed text-[var(--st-text-2)]">
+              Ohne Filter gibt es hier nichts einzustellen. Der Equalizer
+              funktioniert auch so.
+            </p>
+          ) : section === 'fine' ? (
             <div className="space-y-4">
               <LabSlider
                 label="Stärke"
@@ -670,7 +682,7 @@ export function EffectsStudioPanel({
                 Regler zurücksetzen
               </Button>
             </div>
-          ) : activeSection === 'eq' ? (
+          ) : section === 'eq' ? (
             <div className="space-y-4">
               <Switch
                 checked={tenBandEq.enabled}

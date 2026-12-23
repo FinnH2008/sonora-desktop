@@ -140,6 +140,28 @@ function DockVolume() {
   );
 }
 
+/** Was beim Loslassen passiert. Der Inhalt der Leiste macht dafür Platz. */
+function SwipeLabel({ direction }: { direction: 'next' | 'prev' }) {
+  const from = direction === 'next' ? 36 : -36;
+  return (
+    <motion.div
+      aria-hidden="true"
+      initial={{ opacity: 0, x: from }}
+      animate={{ opacity: 1, x: 0 }}
+      exit={{ opacity: 0, x: -from, transition: { duration: 0.12 } }}
+      transition={SPRING.snappy}
+      className="pointer-events-none absolute inset-0 flex items-center justify-center gap-2.5 pt-1 text-[15px] font-semibold text-[var(--st-text)]"
+    >
+      <span
+        className={`flex ${direction === 'next' ? 'order-2' : 'rotate-180'}`}
+      >
+        <NextIcon size={22} />
+      </span>
+      {direction === 'next' ? 'Nächster Titel' : 'Vorheriger Titel'}
+    </motion.div>
+  );
+}
+
 const SWIPE_THRESHOLD = 48;
 
 /**
@@ -154,6 +176,7 @@ export function GlassDock({ tabs, worldTint }: GlassDockProps) {
   const station = player.activeRadioStation;
   const hasNowPlaying = Boolean(item ?? station);
   const coverRef = useRef<HTMLDivElement | null>(null);
+  const isSwipingRef = useRef(false);
 
   // Schließt der Player, landet sein Cover wieder in der Leiste.
   const isSheetOpen = player.isPlayerSheetOpen;
@@ -169,6 +192,10 @@ export function GlassDock({ tabs, worldTint }: GlassDockProps) {
 
   const handleDragEnd = (_: unknown, info: PanInfo) => {
     setSwipeHint(null);
+    // Der Klick kommt erst nach dem Loslassen.
+    setTimeout(() => {
+      isSwipingRef.current = false;
+    }, 80);
     if (station) return;
     if (info.offset.y < -SWIPE_THRESHOLD && Math.abs(info.offset.x) < 60) {
       openPlayer();
@@ -206,12 +233,26 @@ export function GlassDock({ tabs, worldTint }: GlassDockProps) {
               dragDirectionLock
               dragConstraints={{ left: 0, right: 0, top: 0, bottom: 0 }}
               dragElastic={0.35}
+              onDragStart={() => {
+                isSwipingRef.current = true;
+              }}
               onDrag={(_, info) => {
                 if (info.offset.x < -SWIPE_THRESHOLD) setSwipeHint('next');
                 else if (info.offset.x > SWIPE_THRESHOLD) setSwipeHint('prev');
                 else setSwipeHint(null);
               }}
               onDragEnd={handleDragEnd}
+              onClickCapture={(event) => {
+                // Loslassen nach dem Wischen ist kein Antippen.
+                if (!isSwipingRef.current) return;
+                event.preventDefault();
+                event.stopPropagation();
+              }}
+              animate={{
+                opacity: swipeHint ? 0 : 1,
+                scale: swipeHint ? 0.96 : 1,
+              }}
+              transition={{ duration: 0.16 }}
               className="flex h-[60px] items-center gap-3 px-3 pt-1"
             >
               <button
@@ -279,23 +320,6 @@ export function GlassDock({ tabs, worldTint }: GlassDockProps) {
                 </div>
               </button>
 
-              <AnimatePresence>
-                {swipeHint ? (
-                  <motion.span
-                    key={swipeHint}
-                    initial={{ opacity: 0, scale: 0.8 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0, scale: 0.8 }}
-                    className="pointer-events-none absolute inset-y-0 flex items-center text-[11px] font-semibold text-[var(--st-text-2)]"
-                    style={swipeHint === 'next' ? { right: 16 } : { left: 16 }}
-                  >
-                    {swipeHint === 'next'
-                      ? 'Nächster Titel'
-                      : 'Vorheriger Titel'}
-                  </motion.span>
-                ) : null}
-              </AnimatePresence>
-
               <DockVolume />
               <motion.button
                 type="button"
@@ -348,6 +372,9 @@ export function GlassDock({ tabs, worldTint }: GlassDockProps) {
                 </motion.button>
               )}
             </motion.div>
+            <AnimatePresence>
+              {swipeHint ? <SwipeLabel direction={swipeHint} /> : null}
+            </AnimatePresence>
             {station ? null : <DockProgress tint={worldTint} />}
           </motion.div>
         ) : null}

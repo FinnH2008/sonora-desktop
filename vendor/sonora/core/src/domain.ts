@@ -609,6 +609,8 @@ export const TrackLyricsSchema = z.object({
   rawLyrics: z.string().nullable(),
   lines: z.array(LyricsLineSchema),
   fetchedAt: z.string(),
+  /** Plain text for now; `refresh=true` searches for a synced version. */
+  searchPending: z.boolean().optional(),
 });
 export type TrackLyrics = z.infer<typeof TrackLyricsSchema>;
 

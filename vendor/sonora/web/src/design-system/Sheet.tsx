@@ -35,7 +35,7 @@ const WIDE_QUERY = '(min-width: 640px)';
 /** Mehrere Blätter können sich stapeln; erst das letzte gibt die Seite frei. */
 let scrollLocks = 0;
 
-function lockPageScroll(): () => void {
+export function lockPageScroll(): () => void {
   scrollLocks += 1;
   document.body.style.overflow = 'hidden';
   return () => {

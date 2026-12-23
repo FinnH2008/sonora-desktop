@@ -30,6 +30,8 @@ const LrclibResponseSchema = z.object({
 const LrclibSearchResponseSchema = z.array(LrclibResponseSchema);
 
 const LRCLIB_SETTINGS_CACHE_TTL_MS = 30_000;
+/** So lange gilt eine Suche ohne Treffer, bevor erneut gefragt wird. */
+const LRCLIB_RETRY_AFTER_MS = 30 * 24 * 60 * 60 * 1000;
 
 interface CachedLrclibSettings {
   expiresAtMs: number;
@@ -297,6 +299,11 @@ async function readSidecarLyricsFile(
 export interface ResolveTrackLyricsOptions {
   trackId: string;
   refresh?: boolean;
+  /**
+   * Antwortet sofort mit einfachem Text, falls vorhanden, und meldet per
+   * `searchPending`, dass sich eine Suche nach Zeitangaben noch lohnt.
+   */
+  deferSearch?: boolean;
   config: EnvConfig;
   repos: SonoraRepositories;
 }
@@ -304,7 +311,13 @@ export interface ResolveTrackLyricsOptions {
 export async function resolveTrackLyrics(
   options: ResolveTrackLyricsOptions,
 ): Promise<TrackLyrics> {
-  const { trackId, refresh = false, config, repos } = options;
+  const {
+    trackId,
+    refresh = false,
+    deferSearch = false,
+    config,
+    repos,
+  } = options;
   const track = repos.catalog.getTrackById(trackId);
 
   // Skeleton tracks from Phase 1 have not been enriched yet: return empty without caching negative hits or hitting LRCLIB
@@ -326,18 +339,40 @@ export async function resolveTrackLyrics(
       ? track.rawTags.sidecarLyrics.trim()
       : null;
 
-  if (!refresh) {
-    const cached = repos.lyrics.getCached(trackId);
-    if (cached && !(cached.source === 'none' && rawSidecarTag !== null)) {
+  const { lrclibEnabled, lrclibBaseUrl } = resolveLrclibSettings(
+    repos,
+    config,
+    refresh,
+  );
+  const cached = repos.lyrics.getCached(trackId);
+  if (!refresh && cached) {
+    const isFinal = cached.isSynced || cached.instrumental;
+    const isSearchDue =
+      lrclibEnabled &&
+      repos.lyrics.needsOnlineCheck(
+        trackId,
+        new Date(Date.now() - LRCLIB_RETRY_AFTER_MS).toISOString(),
+      );
+    const hasNewSidecar = cached.source === 'none' && rawSidecarTag !== null;
+    if (isFinal || (!isSearchDue && !hasNewSidecar)) {
       return cached;
     }
   }
 
+  // Früher gefundener Text bleibt, falls die Suche jetzt nichts bringt.
   let plainFallback: {
     source: 'embedded' | 'sidecar' | 'lrclib';
     rawLyrics: string;
     lines: LyricsLine[];
-  } | null = null;
+  } | null =
+    cached?.source === 'lrclib' && !cached.isSynced && cached.rawLyrics
+      ? {
+          source: 'lrclib',
+          rawLyrics: cached.rawLyrics,
+          lines: cached.lines,
+        }
+      : null;
+  let hasAnswer = false;
 
   // Tier 1: Embedded tags on the track (short-circuit only if synced; keep plain lyrics as fallback)
   const embeddedText = extractEmbeddedLyricsFromRawTags(track.rawTags);
@@ -398,13 +433,19 @@ export async function resolveTrackLyrics(
     }
   }
 
-  // Tier 3: External LRCLIB lookup (if enabled)
-  const { lrclibEnabled, lrclibBaseUrl } = resolveLrclibSettings(
-    repos,
-    config,
-    refresh,
-  );
+  if (deferSearch && !refresh && lrclibEnabled && plainFallback) {
+    const saved = repos.lyrics.upsertCache({
+      trackId,
+      source: plainFallback.source,
+      isSynced: false,
+      instrumental: false,
+      rawLyrics: plainFallback.rawLyrics,
+      lines: plainFallback.lines,
+    });
+    return { ...saved, searchPending: true };
+  }
 
+  // Tier 3: External LRCLIB lookup (if enabled)
   if (lrclibEnabled) {
     let safeBaseUrl: string;
     try {
@@ -445,6 +486,7 @@ export async function resolveTrackLyrics(
             headers,
             signal: controller.signal,
           });
+          if (response.ok || response.status === 404) hasAnswer = true;
           if (!response.ok) return null;
           return (await response.json()) as unknown;
         } catch {
@@ -578,6 +620,7 @@ export async function resolveTrackLyrics(
       instrumental: false,
       rawLyrics: plainFallback.rawLyrics,
       lines: plainFallback.lines,
+      onlineChecked: hasAnswer,
     });
   }
 
@@ -588,5 +631,6 @@ export async function resolveTrackLyrics(
     instrumental: false,
     rawLyrics: null,
     lines: [],
+    onlineChecked: hasAnswer,
   });
 }

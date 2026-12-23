@@ -81,6 +81,16 @@ export function createMediaAndStatsRepositories(db: SqliteDatabase) {
       return row ? mapTrackLyricsCacheRow(row) : null;
     },
 
+    /** True while no synced version was searched online since `sinceIso`. */
+    needsOnlineCheck(trackId: string, sinceIso: string): boolean {
+      const row = stmtCache
+        .prepare<[string], { online_checked_at: string | null }>(
+          'SELECT online_checked_at FROM track_lyrics_cache WHERE track_id = ?',
+        )
+        .get(trackId);
+      return !row?.online_checked_at || row.online_checked_at < sinceIso;
+    },
+
     upsertCache(input: {
       trackId: string;
       source: LyricsSource;
@@ -88,6 +98,8 @@ export function createMediaAndStatsRepositories(db: SqliteDatabase) {
       instrumental?: boolean;
       rawLyrics: string | null;
       lines: LyricsLine[];
+      /** A search service answered just now, with or without a match. */
+      onlineChecked?: boolean;
     }): TrackLyrics {
       const now = nowIso();
       const exists = db
@@ -109,15 +121,16 @@ export function createMediaAndStatsRepositories(db: SqliteDatabase) {
       const linesJson = JSON.stringify(input.lines);
       db.prepare(
         `INSERT INTO track_lyrics_cache (
-           track_id, source, is_synced, instrumental, raw_lyrics, synced_lines_json, fetched_at
-         ) VALUES (?, ?, ?, ?, ?, ?, ?)
+           track_id, source, is_synced, instrumental, raw_lyrics, synced_lines_json, fetched_at, online_checked_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(track_id) DO UPDATE SET
            source = excluded.source,
            is_synced = excluded.is_synced,
            instrumental = excluded.instrumental,
            raw_lyrics = excluded.raw_lyrics,
            synced_lines_json = excluded.synced_lines_json,
-           fetched_at = excluded.fetched_at`,
+           fetched_at = excluded.fetched_at,
+           online_checked_at = COALESCE(excluded.online_checked_at, online_checked_at)`,
       ).run(
         input.trackId,
         input.source,
@@ -126,6 +139,7 @@ export function createMediaAndStatsRepositories(db: SqliteDatabase) {
         input.rawLyrics,
         linesJson,
         now,
+        input.onlineChecked ? now : null,
       );
 
       const saved = this.getCached(input.trackId);

@@ -43,6 +43,7 @@ import {
 } from '../../utils/gestures.js';
 import { HeartIcon, MoonIcon } from '../../components/StudioIcons.js';
 import { Cover } from '../../design-system/components.js';
+import { lockPageScroll } from '../../design-system/Sheet.js';
 import { formatDurationSeconds } from '../../design-system/theme.js';
 import type { ResolvedAudioGraphSpec } from '../../player/effects-engine.js';
 import {
@@ -386,6 +387,9 @@ export function FullscreenPlayer({
   const [isLookOpen, setIsLookOpen] = useState(false);
   const [shareSubject, setShareSubject] = useState<ShareSubject | null>(null);
   const remainingSec = Math.max(0, durationSec - positionSec);
+
+  // Die Seite dahinter steht still, solange der Player alles verdeckt.
+  useEffect(() => (open ? lockPageScroll() : undefined), [open]);
 
   // Focus Trap, Escape Handling & Focus Restoration
   useEffect(() => {
@@ -1573,7 +1577,7 @@ export function FullscreenPlayer({
                     stage.activePanel === 'lyrics'
                       ? 'relative flex w-full flex-col'
                       : stage.activePanel === 'effects'
-                        ? '-mx-6 overflow-y-auto overflow-x-hidden overscroll-contain px-6 pb-6 pt-1 [scrollbar-width:none]'
+                        ? '-mx-6 overflow-y-auto lg:self-stretch overflow-x-hidden overscroll-contain px-6 pb-6 pt-1 [scrollbar-width:none]'
                         : '-mx-2 overflow-y-auto overscroll-contain px-2 pb-6 pt-2'
                   }`}
                 >

@@ -49,3 +49,9 @@ export function sleevePose(offset: number, size: number): SleevePose {
 export function clampIndex(index: number, count: number): number {
   return Math.max(0, Math.min(count - 1, index));
 }
+
+/** Wie viele Hüllen ein Zug mit der Maus weiterblättert. */
+export function panSteps(offset: { x: number; y: number }): number {
+  const main = Math.abs(offset.y) >= Math.abs(offset.x) ? offset.y : offset.x;
+  return Math.trunc(-main / 56) || 0;
+}

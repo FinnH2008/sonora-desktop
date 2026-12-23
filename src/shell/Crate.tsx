@@ -17,6 +17,7 @@ import { SPRING } from '../../vendor/sonora/web/src/studio/motion.js';
 import type { CollectionView } from '../shared/state.js';
 import {
   clampIndex,
+  panSteps,
   sleevePose,
   VISIBLE_AHEAD,
   VISIBLE_BEHIND,
@@ -182,6 +183,7 @@ export function Crate({
     [count, onSelect, selected],
   );
 
+  const panRef = useRef<{ from: number } | null>(null);
   // React hängt Mausrad-Ereignisse passiv ein; hier darf die Seite nicht mit.
   const wheelRest = useRef(0);
   useEffect(() => {
@@ -239,9 +241,23 @@ export function Crate({
       aria-valuenow={selected + 1}
       aria-valuetext={front ? `${front.title}, ${front.subtitle}` : ''}
       onKeyDown={onKeyDown}
-      onPanEnd={(_event, info) => {
-        const by = Math.round(-(info.offset.y || info.offset.x) / 60);
-        if (by !== 0) step(by);
+      onPanStart={() => {
+        panRef.current = { from: selected };
+      }}
+      onPan={(_event, { offset }) => {
+        const pan = panRef.current;
+        if (!pan) return;
+        const next = clampIndex(pan.from + panSteps(offset), count);
+        if (next !== selected) onSelect(next);
+      }}
+      onPanEnd={() => {
+        // Der Klick kommt erst nach dem Loslassen und zählt dann nicht.
+        setTimeout(() => {
+          panRef.current = null;
+        }, 60);
+      }}
+      onClickCapture={(event) => {
+        if (panRef.current) event.stopPropagation();
       }}
     >
       <div className="kf-stack">

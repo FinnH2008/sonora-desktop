@@ -691,6 +691,7 @@ export function registerCatalogAndCoverRoutes(ctx: ApiV1RouteContext): void {
       const lyrics = await resolveTrackLyrics({
         trackId: track.id,
         refresh: Boolean(parsedQuery.data.refresh),
+        deferSearch: true,
         config,
         repos,
       });

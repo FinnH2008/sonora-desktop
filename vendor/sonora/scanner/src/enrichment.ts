@@ -716,6 +716,14 @@ function commitEnrichmentBatch(
   if (lyricsItems.length > 0) {
     const upsertLyrics = () => {
       for (const item of lyricsItems) {
+        // Text ohne Zeitangaben ersetzt keinen, der schon mitläuft.
+        const text = item.embeddedLyrics ?? item.sidecarLyrics ?? '';
+        if (
+          !parseLrcContentForCache(text).isSynced &&
+          repos.lyrics.getCached(item.track.id)?.isSynced
+        ) {
+          continue;
+        }
         if (item.embeddedLyrics) {
           const parsed = parseLrcContentForCache(item.embeddedLyrics);
           repos.lyrics.upsertCache({

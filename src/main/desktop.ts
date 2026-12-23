@@ -60,6 +60,8 @@ const REMEMBERED = [
 const MAX_REMEMBERED_BYTES = 8 * 1024 * 1024;
 const MAX_KNOWN_SERVERS = 6;
 const REFRESH_EVERY_MS = 30 * 60_000;
+/** Mehrere Änderungen kurz nacheinander lösen nur einen Abgleich aus. */
+const FOLLOW_AFTER_MS = 1200;
 const COVER_FRESH_MS = 24 * 60 * 60_000;
 const COVER_CACHE_BYTES = 300 * 1024 * 1024;
 
@@ -139,6 +141,7 @@ export class Desktop {
   /** Für diese Sitzung, falls Windows gerade nichts verschlüsseln kann. */
   private readonly parkedTokens = new Map<string, string>();
   private readonly listeners = new Set<(event: DesktopEvent) => void>();
+  private readonly followTimers = new Map<CollectionKind, NodeJS.Timeout>();
   private stateTimer: NodeJS.Timeout | null = null;
   private readonly refreshTimer: NodeJS.Timeout;
   private freeBytes: number | null = null;
@@ -241,6 +244,7 @@ export class Desktop {
 
   async close(): Promise<void> {
     clearInterval(this.refreshTimer);
+    for (const timer of this.followTimers.values()) clearTimeout(timer);
     if (this.stateTimer) clearTimeout(this.stateTimer);
     this.link.dispose();
     await this.speakers.turnAllOff();
@@ -863,6 +867,9 @@ export class Desktop {
 
     const token = response.headers.get('x-sonora-session')?.trim();
     if (token) this.setToken(token);
+    if (response.ok && request.method !== 'GET') {
+      this.followChange(url.pathname);
+    }
     const outgoing = returnedHeaders(response);
     const type = response.headers.get('content-type') ?? '';
     const { pathname } = url;
@@ -888,6 +895,23 @@ export class Desktop {
       });
     }
     return passOn(response, outgoing);
+  }
+
+  /** Ein neues Herz oder ein Titel mehr in der Playlist kommt gleich mit. */
+  private followChange(pathname: string): void {
+    const kind = pathname.startsWith('/api/v1/favorites')
+      ? 'favorites'
+      : pathname.startsWith('/api/v1/playlists/')
+        ? 'playlist'
+        : null;
+    if (!kind) return;
+    clearTimeout(this.followTimers.get(kind));
+    this.followTimers.set(
+      kind,
+      setTimeout(() => {
+        void this.downloads?.refresh(kind);
+      }, FOLLOW_AFTER_MS),
+    );
   }
 
   /** Merkt, wer angemeldet ist, und behält den Schlüssel im Hauptprozess. */

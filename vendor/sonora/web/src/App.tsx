@@ -28,6 +28,7 @@ import {
 } from './session-cache.js';
 import { peekCoverFlightKey } from './components/CoverFlight.js';
 import { ErrorBoundary } from './components/ErrorBoundary.js';
+import { installDragScroll } from './utils/drag-scroll.js';
 import {
   clampElasticOffset,
   type EdgeSwipeDirection,
@@ -423,6 +424,7 @@ function SonoraStudioRoot() {
   const { pushToast } = useToast();
   const queryClient = useQueryClient();
   const [theme, setTheme] = useState<ThemeMode>(() => loadUiPrefs().theme);
+  useEffect(installDragScroll, []);
   useEffect(() => {
     saveUiPrefs({ theme });
     // Portal-like surfaces (mini player, sheets, body) live outside the shell wrapper.

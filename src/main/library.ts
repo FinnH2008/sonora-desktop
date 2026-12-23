@@ -19,6 +19,7 @@ export interface TrackBundle {
   track: Track;
   artists: TrackArtistCredit[];
   genres: Genre[];
+  /** `null`: noch nicht vom Server geholt. */
   lyrics: TrackLyrics | null;
   features: TrackAudioFeatures | null;
   /** Eigene Datei dieses Rechners; sie wird nur gelesen, nie gelöscht. */
@@ -163,6 +164,14 @@ export class Library {
       .run(id, JSON.stringify(bundle), mime, bytes, addedAt);
     this.tracks.set(id, { ...bundle, mime, bytes, addedAt });
     this.dequeue(id);
+  }
+
+  /** Der Songtext kommt nach, sobald der Titel schon da ist. */
+  saveLyrics(id: string, lyrics: TrackLyrics): void {
+    const stored = this.tracks.get(id);
+    if (!stored) return;
+    const { track, artists, genres, features, mime, bytes } = stored;
+    this.saveTrack({ track, artists, genres, features, lyrics }, mime, bytes);
   }
 
   saveAlbum(stored: StoredAlbum): void {
