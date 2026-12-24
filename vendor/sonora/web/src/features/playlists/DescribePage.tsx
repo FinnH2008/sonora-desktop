@@ -2,7 +2,7 @@ import { SheetAction } from '../../design-system/Sheet.js';
 import type { Album, GenerateAiPlaylistResponse } from '@sonora/core';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { motion } from 'motion/react';
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useEffect, useState } from 'react';
 import { sonoraApi } from '../../client.js';
 import { QueueListIcon, RefreshIcon } from '../../components/StudioIcons.js';
 import {
@@ -80,6 +80,13 @@ export function DescribePage({
     refetchInterval: (query) => (query.state.data?.download ? 2000 : false),
   });
   const download = statusQuery.data?.download ?? null;
+  const isEnabled = statusQuery.data?.enabled === true;
+  useEffect(() => {
+    if (!isEnabled) return;
+    sonoraApi.wakeAi().catch(() => {
+      // Ältere Server kennen das nicht; dann lädt das Modell beim Wunsch.
+    });
+  }, [isEnabled]);
   const [prompt, setPrompt] = useState('');
   const [limit, setLimit] = useState(25);
   const [result, setResult] = useState<GenerateAiPlaylistResponse | null>(null);
@@ -149,8 +156,8 @@ export function DescribePage({
       {statusQuery.data?.enabled === false ? (
         <p className="max-w-[56ch] text-[15px] leading-relaxed">
           {isStandalone()
-            ? 'Die KI ist noch ausgeschaltet. Installiere Ollama auf diesem Rechner und trag es in der Verwaltung unter Einstellungen ein.'
-            : 'Die KI ist auf diesem Server noch ausgeschaltet. Wer den Server verwaltet, kann sie in der Verwaltung unter Einstellungen einschalten.'}
+            ? 'Die KI ist noch ausgeschaltet. Installiere Ollama auf diesem Rechner und schalte sie in der Verwaltung unter „KI“ ein.'
+            : 'Die KI ist auf diesem Server noch ausgeschaltet. Wer den Server verwaltet, kann sie in der Verwaltung unter „KI“ einschalten.'}
         </p>
       ) : (
         <form

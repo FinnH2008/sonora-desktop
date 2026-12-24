@@ -2,7 +2,9 @@ import type {
   AddCollectionItemRequest,
   AdminAnalysisStatus,
   AdminFsRootsResponse,
+  AdminAiResponse,
   AiPlaylistsStatusResponse,
+  UpdateAdminAiRequest,
   Album,
   AlbumDetailResponse,
   AlbumRadioResponse,
@@ -801,6 +803,11 @@ export function createSonoraApiClient(options: SonoraClientOptions = {}) {
       );
     },
 
+    /** Lädt das Modell schon beim Öffnen von „Beschreiben“. */
+    wakeAi(): Promise<unknown> {
+      return requestJson('/api/v1/ai-playlists/wake', { method: 'POST' });
+    },
+
     generateAiPlaylist(
       body: GenerateAiPlaylistRequest,
     ): Promise<GenerateAiPlaylistResponse> {
@@ -1362,6 +1369,24 @@ export function createSonoraApiClient(options: SonoraClientOptions = {}) {
       return requestJson<EnrichmentStatusResponse>(
         '/api/v1/admin/enrichment/status',
       );
+    },
+
+    adminGetAi(): Promise<AdminAiResponse> {
+      return requestJson<AdminAiResponse>('/api/v1/admin/ai');
+    },
+
+    adminUpdateAi(changes: UpdateAdminAiRequest): Promise<AdminAiResponse> {
+      return requestJson<AdminAiResponse>('/api/v1/admin/ai', {
+        method: 'PATCH',
+        body: JSON.stringify(changes),
+      });
+    },
+
+    adminRemoveAiModel(model: string): Promise<AdminAiResponse> {
+      return requestJson<AdminAiResponse>('/api/v1/admin/ai/models/remove', {
+        method: 'POST',
+        body: JSON.stringify({ model }),
+      });
     },
 
     adminRunEnrichment(options?: {

@@ -23,6 +23,8 @@ export interface AiModelLoader {
   ensure(baseUrl: string, model: string): Promise<'ready' | 'loading' | null>;
   getDownload(): ModelDownload | null;
   getProblem(): string | null;
+  /** Bricht einen laufenden Download ab; Ollama macht später dort weiter. */
+  stop(): void;
   close(): void;
 }
 
@@ -53,6 +55,15 @@ export function createAiModelLoader(
   const closing = new AbortController();
   let download: ModelDownload | null = null;
   let problem: string | null = null;
+  let pulling: AbortController | null = null;
+  let wanted: string | null = null;
+
+  const stop = () => {
+    pulling?.abort();
+    pulling = null;
+    download = null;
+    problem = null;
+  };
 
   async function ask(url: string, body?: unknown): Promise<Response> {
     return fetch(url, {
@@ -71,7 +82,11 @@ export function createAiModelLoader(
     });
   }
 
-  async function pull(root: string, target: ModelDownload): Promise<void> {
+  async function pull(
+    root: string,
+    target: ModelDownload,
+    stopped: AbortSignal,
+  ): Promise<void> {
     const stalled = new AbortController();
     let timer = setTimeout(() => {
       stalled.abort();
@@ -82,7 +97,7 @@ export function createAiModelLoader(
         redirect: 'error',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ model: target.model, stream: true }),
-        signal: AbortSignal.any([closing.signal, stalled.signal]),
+        signal: AbortSignal.any([closing.signal, stopped, stalled.signal]),
       });
       const layers = new Map<string, { total: number; completed: number }>();
       let isComplete = false;
@@ -122,6 +137,7 @@ export function createAiModelLoader(
         }
       }
       failure ??= readLine(rest);
+      if (stopped.aborted) return;
       if (failure !== null || !isComplete) {
         const detail = failure ?? `HTTP ${String(response.status)}`;
         problem = describeProblem(target.model, detail);
@@ -130,7 +146,7 @@ export function createAiModelLoader(
       }
       options.onLoaded?.(target.model);
     } catch (err) {
-      if (closing.signal.aborted) return;
+      if (closing.signal.aborted || stopped.aborted) return;
       const detail = err instanceof Error ? err.message : 'unknown error';
       problem = describeProblem(target.model, detail);
       options.onProblem?.(target.model, detail);
@@ -142,7 +158,10 @@ export function createAiModelLoader(
 
   return {
     async ensure(baseUrl, model) {
-      if (download) return 'loading';
+      if (download?.model === model) return 'loading';
+      // Ein anderes Modell ist gewünscht: Der alte Download hat ausgedient.
+      stop();
+      wanted = model;
       const root = baseUrl.replace(/\/v1\/?$/, '');
       try {
         const version = await ask(`${root}/api/version`);
@@ -158,16 +177,18 @@ export function createAiModelLoader(
         return null;
       }
       // Zwischen den Fragen kann ein anderer Wunsch schon begonnen haben.
-      if (!download && !closing.signal.aborted) {
+      if (!download && wanted === model && !closing.signal.aborted) {
         problem = null;
         const target: ModelDownload = { model, percent: null };
         download = target;
-        void pull(root, target);
+        pulling = new AbortController();
+        void pull(root, target, pulling.signal);
       }
       return 'loading';
     },
     getDownload: () => download,
     getProblem: () => problem,
+    stop,
     close: () => {
       closing.abort();
     },

@@ -1714,6 +1714,19 @@ export function buildOpenApiV1Spec(
           },
         },
       },
+      '/api/v1/ai-playlists/wake': {
+        post: {
+          operationId: 'wakeAi',
+          summary:
+            'Load the AI model into memory in the background, so the first wish does not have to wait for it',
+          security: [{ sessionCookie: [] }, { bearerApiKey: [] }],
+          responses: {
+            '202': {
+              description: 'Accepted; does nothing while the AI is off',
+            },
+          },
+        },
+      },
       '/api/v1/ai-playlists/generate': {
         post: {
           operationId: 'generateAiPlaylist',
@@ -2692,6 +2705,43 @@ export function buildOpenApiV1Spec(
           security: [{ sessionCookie: [] }, { bearerApiKey: [] }],
           responses: {
             '200': { description: 'Enrichment status' },
+          },
+        },
+      },
+      '/api/v1/admin/ai': {
+        get: {
+          operationId: 'adminGetAi',
+          summary:
+            'Effective AI settings, the reachable engine, its models, memory use and a running download (admin only)',
+          security: [{ sessionCookie: [] }, { bearerApiKey: [] }],
+          responses: {
+            '200': { description: 'State of the local AI, never the API key' },
+            '403': { description: 'Forbidden' },
+          },
+        },
+        patch: {
+          operationId: 'adminUpdateAi',
+          summary:
+            'Change any of enabled, model, baseUrl, apiKey, timeoutMs, thoroughness (quick|auto|thorough) and keepAwake (short|hour|always); a missing Ollama model starts downloading (admin only)',
+          security: [{ sessionCookie: [] }, { bearerApiKey: [] }],
+          responses: {
+            '200': { description: 'The new state' },
+            '400': { description: 'Invalid value or address' },
+            '403': { description: 'Forbidden' },
+          },
+        },
+      },
+      '/api/v1/admin/ai/models/remove': {
+        post: {
+          operationId: 'adminRemoveAiModel',
+          summary:
+            'Delete a downloaded Ollama model that is not in use (admin only)',
+          security: [{ sessionCookie: [] }, { bearerApiKey: [] }],
+          responses: {
+            '200': { description: 'The new state' },
+            '400': { description: 'The model is in use' },
+            '403': { description: 'Forbidden' },
+            '502': { description: 'Ollama is unreachable or refused' },
           },
         },
       },

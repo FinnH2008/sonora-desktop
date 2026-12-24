@@ -1,6 +1,6 @@
-import { DEFAULT_AI_LLM_MODEL, type Setting } from '@sonora/core';
+import type { Setting } from '@sonora/core';
 import { useQuery } from '@tanstack/react-query';
-import { AnimatePresence, motion } from 'motion/react';
+import { motion } from 'motion/react';
 import { type FormEvent, useState } from 'react';
 import { sonoraApi } from '../../client.js';
 import {
@@ -122,104 +122,6 @@ function QualityPicker({ values }: { values: AdminSettingsFormValues }) {
           {`Eingestellt ist gerade ${values.transcodeFormat.toUpperCase()} mit ${String(values.transcodeBitrate)} kbit/s.`}
         </p>
       ) : null}
-    </div>
-  );
-}
-
-function AiForm({ values }: { values: AdminSettingsFormValues }) {
-  const { busy, run } = useAdminAction();
-  const [baseUrl, setBaseUrl] = useState(values.aiBaseUrl);
-  const [model, setModel] = useState(values.aiModel);
-  const [seconds, setSeconds] = useState(String(values.aiTimeoutMs / 1000));
-  const [error, setError] = useState<string | null>(null);
-  const [isSaved, setIsSaved] = useState(false);
-  const refresh = [...REFRESH, ['ai-playlists', 'status']];
-
-  async function save(event: FormEvent) {
-    event.preventDefault();
-    setIsSaved(false);
-    const wait = Number(seconds.replace(',', '.'));
-    if (!Number.isFinite(wait) || wait < 0.5 || wait > 120) {
-      setError('Die Wartezeit muss zwischen 0,5 und 120 Sekunden liegen.');
-      return;
-    }
-    setError(null);
-    const ok = await run(
-      'ai',
-      () =>
-        Promise.all([
-          sonoraApi.adminSetSetting('ai.base_url', baseUrl.trim()),
-          sonoraApi.adminSetSetting('ai.model', model.trim()),
-          sonoraApi.adminSetSetting('ai.timeout_ms', Math.round(wait * 1000)),
-        ]),
-      refresh,
-      setError,
-    );
-    setIsSaved(ok);
-  }
-
-  return (
-    <div className="space-y-5">
-      <Switch
-        checked={values.aiEnabled}
-        disabled={busy !== null}
-        label="Playlists aus Beschreibungen"
-        description="„Ruhige Musik für einen Regentag“ wird zu einer Playlist"
-        onChange={(next) => {
-          void run(
-            'ai-on',
-            () => sonoraApi.adminSetSetting('ai.enabled', next),
-            refresh,
-          );
-        }}
-      />
-      <AnimatePresence initial={false}>
-        {values.aiEnabled ? (
-          <motion.form
-            noValidate
-            initial={{ opacity: 0, y: -16 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -16 }}
-            transition={SPRING.soft}
-            className="space-y-4"
-            onSubmit={(event) => {
-              void save(event);
-            }}
-          >
-            <Input
-              label="Adresse des Sprachmodells"
-              placeholder="http://127.0.0.1:11434/v1"
-              hint="Ollama oder ein anderer Dienst mit OpenAI-Schnittstelle"
-              value={baseUrl}
-              onChange={(event) => {
-                setBaseUrl(event.target.value);
-              }}
-            />
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Input
-                label="Modell"
-                placeholder={DEFAULT_AI_LLM_MODEL}
-                value={model}
-                onChange={(event) => {
-                  setModel(event.target.value);
-                }}
-              />
-              <Input
-                label="Höchstens warten (Sekunden)"
-                inputMode="decimal"
-                value={seconds}
-                onChange={(event) => {
-                  setSeconds(event.target.value);
-                }}
-              />
-            </div>
-            {error ? <FormAlert message={error} /> : null}
-            <Button type="submit" variant="secondary" disabled={busy !== null}>
-              {isSaved ? 'Gesichert' : 'Sichern'}
-            </Button>
-          </motion.form>
-        ) : null}
-      </AnimatePresence>
     </div>
   );
 }
@@ -375,13 +277,6 @@ export function SettingsPanel() {
             }}
           />
         </div>
-      </AdminBlock>
-      <AdminBlock
-        id="admin-ai"
-        title="KI-Playlists"
-        hint="Läuft mit deinem eigenen Sprachmodell. Es bekommt weder Dateien noch Pfade zu sehen."
-      >
-        <AiForm values={values} />
       </AdminBlock>
       {isStandalone() ? null : (
         <AdminBlock

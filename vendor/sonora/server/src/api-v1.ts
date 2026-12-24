@@ -5,6 +5,7 @@ import {
   BackgroundScanManager,
 } from '@sonora/scanner';
 import { registerAdminRoutes } from './api-v1/admin-routes.js';
+import { registerAiRoutes } from './api-v1/ai-routes.js';
 import { registerLanHttpsRoutes } from './api-v1/lan-https-routes.js';
 import { registerCatalogAndCoverRoutes } from './api-v1/catalog-routes.js';
 import { registerCollectionsRoutes } from './api-v1/collections-routes.js';
@@ -178,6 +179,7 @@ export function registerApiV1Routes(
   registerCatalogAndCoverRoutes(ctx);
   registerCollectionsRoutes(ctx);
   registerPlaylistsAndDiscoveryRoutes(ctx);
+  registerAiRoutes(ctx);
   registerUserMediaRoutes(ctx);
   registerJamAndPartyRoutes(ctx);
   registerRadioRoutes(ctx);

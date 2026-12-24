@@ -1,5 +1,12 @@
 # Änderungen
 
+## 1.5.0
+
+- Neuer Bereich „KI“ in der Verwaltung: Ein magisches Auge wie an alten Radios zeigt, wie es der KI geht. Es wärmt sich auf, schließt sich mit dem Download und wandert beim Nachdenken.
+- Modell wählen, laden und löschen, die KI mit einem Beispielwunsch ausprobieren und festlegen, wie gründlich sie arbeitet und wie lange sie im Arbeitsspeicher bleibt.
+- Ohne Server reicht jetzt Ollama auf diesem Rechner: einschalten, den Rest lädt Sonora.
+- Der erste Wunsch nach einer Pause läuft nicht mehr in die Wartezeit.
+
 ## 1.4.0
 
 - Playlists für Feste: Weihnachten, Silvester, Geburtstag, Karneval, Valentinstag und Halloween füllen sich von selbst aus deiner Musik und mischen sich jeden Tag neu. Rund um ein Fest steht die passende Playlist auf der Startseite.

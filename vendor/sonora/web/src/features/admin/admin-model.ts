@@ -319,6 +319,9 @@ const SETTING_NAMES: Readonly<Record<string, string>> = {
   'ai.base_url': 'die Adresse der KI',
   'ai.model': 'das KI-Modell',
   'ai.timeout_ms': 'die Wartezeit der KI',
+  'ai.api_key': 'den Schlüssel der KI',
+  'ai.thoroughness': 'die Gründlichkeit der KI',
+  'ai.keep_awake': 'die Wachzeit der KI',
 };
 
 const named = (known: string, unknown: string, name: string | null) =>
@@ -426,6 +429,11 @@ export function describeLogEntry(
         `${actor} hat ${SETTING_NAMES[key] ?? `die Einstellung ${key}`} geändert`,
       );
     }
+    case 'admin.ai_model_removed':
+      return say(
+        'settings',
+        `${actor} hat ${named('das KI-Modell', 'ein KI-Modell', entry.targetId ? `„${entry.targetId}“` : null)} gelöscht`,
+      );
     case 'admin.dlna_settings_updated':
       return say('settings', `${actor} hat die Freigabe im Heimnetz geändert`);
     case 'admin.webhook_created':

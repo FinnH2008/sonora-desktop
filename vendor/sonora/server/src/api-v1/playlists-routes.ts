@@ -8,32 +8,17 @@ import {
   ForbiddenError,
   GalaxyQuerySchema,
   OccasionIdSchema,
-  GenerateAiPlaylistRequestSchema,
   ImportM3uPlaylistRequestSchema,
   NotFoundError,
-  type Playlist,
   type PlaylistDetailEntry,
   PreviewSmartPlaylistRequestSchema,
   RadioQuerySchema,
   ReorderPlaylistTracksRequestSchema,
-  type SmartPlaylist,
   SonicJourneyRequestSchema,
-  type Track,
   UpdatePlaylistRequestSchema,
   UpdateSmartPlaylistRequestSchema,
   ValidationError,
 } from '@sonora/core';
-import { createAiModelLoader } from '../ai-model-loader.js';
-import {
-  AI_RERANK_TIME_BUDGET_MS,
-  aiCandidatePoolSize,
-  getAiPlaylistsStatus,
-  prepareAiModel,
-  relaxedRankedQueries,
-  rerankCandidatesWithLocalLlm,
-  translatePromptWithLocalLlm,
-  varyArtists,
-} from '../ai-playlists.js';
 import { buildAttachmentContentDisposition } from '../stream.js';
 import {
   type ApiV1RouteContext,
@@ -46,7 +31,6 @@ export function registerPlaylistsAndDiscoveryRoutes(
 ): void {
   const {
     app,
-    config,
     repos,
     authenticateRequest,
     requireAuth,
@@ -614,188 +598,6 @@ export function registerPlaylistsAndDiscoveryRoutes(
 
       repos.smartPlaylists.deleteSmartPlaylist(existing.id);
       return reply.status(200).send({ status: 'deleted' });
-    },
-  );
-
-  // Natural-Language Playlists via Local LLM (Ollama / OpenAI-Compatible, off by default)
-  const aiModelLoader = createAiModelLoader({
-    onLoaded: (model) => {
-      app.log.info({ model }, 'AI model downloaded');
-    },
-    onProblem: (model, detail) => {
-      app.log.warn({ model, detail }, 'AI model download failed');
-    },
-  });
-  app.addHook('onListen', async () => {
-    void prepareAiModel({ config, repos, loader: aiModelLoader });
-  });
-  app.addHook('onClose', async () => {
-    aiModelLoader.close();
-  });
-
-  app.get(
-    '/api/v1/ai-playlists/status',
-    { preHandler: requireAuth },
-    async (_request, reply) => {
-      const status = getAiPlaylistsStatus(config, repos, aiModelLoader);
-      return reply.status(200).send(status);
-    },
-  );
-
-  app.post(
-    '/api/v1/ai-playlists/generate',
-    { preHandler: requireAuth },
-    async (request, reply) => {
-      const authCtx = authenticateRequest(request);
-      const allowedLibraryIds = resolveAllowedLibraries(repos, authCtx.user);
-      const parsed = GenerateAiPlaylistRequestSchema.safeParse(
-        request.body ?? {},
-      );
-      if (!parsed.success) {
-        throw new ValidationError(
-          parsed.error.issues.map((i) => i.message).join('; '),
-        );
-      }
-
-      ensureCatalogAnalyzedIfIdle();
-
-      const startedAt = Date.now();
-      const { translation: rawTranslation, promptInjectionFiltered } =
-        await translatePromptWithLocalLlm({
-          prompt: parsed.data.prompt,
-          limit: parsed.data.limit,
-          libraryIds: allowedLibraryIds,
-          config,
-          repos,
-          loader: aiModelLoader,
-        });
-      const isQuickModel = Date.now() - startedAt < AI_RERANK_TIME_BUDGET_MS;
-
-      // Step 1: the database builds a larger shortlist from the translated filters.
-      const poolSize = aiCandidatePoolSize(parsed.data.limit);
-      const withinAllowedLibraries = (list: Track[]): Track[] =>
-        allowedLibraryIds === null
-          ? list
-          : list.filter((t) => allowedLibraryIds.includes(t.libraryId));
-      let translation = rawTranslation;
-      let candidates = withinAllowedLibraries(
-        translation.strategy.kind === 'smart_rules'
-          ? repos.smartPlaylists.evaluateRules(authCtx.user.id, {
-              ...translation.strategy.rules,
-              limit: poolSize,
-            })
-          : repos.aiPlaylists.evaluateRankedQuery(authCtx.user.id, {
-              ...translation.strategy.query,
-              limit: poolSize,
-            }),
-      );
-      if (
-        translation.strategy.kind === 'ranked_query' &&
-        candidates.length < Math.ceil(parsed.data.limit / 2)
-      ) {
-        // Drop hard filters the model may have set without being asked.
-        for (const relaxed of relaxedRankedQueries(
-          translation.strategy.query,
-        )) {
-          const more = withinAllowedLibraries(
-            repos.aiPlaylists.evaluateRankedQuery(authCtx.user.id, {
-              ...relaxed,
-              limit: poolSize,
-            }),
-          );
-          if (more.length > candidates.length) {
-            candidates = more;
-            translation = {
-              ...translation,
-              strategy: { kind: 'ranked_query', query: relaxed },
-            };
-          }
-          if (candidates.length >= Math.ceil(parsed.data.limit / 2)) break;
-        }
-      }
-
-      // Step 2: the LLM picks and orders the best matches from that shortlist.
-      // A saved smart playlist keeps its live rules, so its preview stays rule-ordered.
-      const keepRuleOrder =
-        translation.strategy.kind === 'smart_rules' &&
-        parsed.data.saveAs === 'smart_playlist';
-      const reranked =
-        !keepRuleOrder && isQuickModel && candidates.length > parsed.data.limit
-          ? await rerankCandidatesWithLocalLlm({
-              prompt: parsed.data.prompt,
-              candidates,
-              limit: parsed.data.limit,
-              config,
-              repos,
-              loader: aiModelLoader,
-              onFailure: (reason) => {
-                request.log.warn(
-                  { reason },
-                  'AI playlist re-ranking skipped; keeping database order',
-                );
-              },
-            })
-          : null;
-      const wantsMix =
-        translation.strategy.kind === 'ranked_query' &&
-        translation.strategy.query.artistNames.length === 0 &&
-        translation.strategy.query.sortBy !== 'play_count_desc';
-      const tracks =
-        reranked ??
-        (wantsMix
-          ? varyArtists(candidates, parsed.data.limit)
-          : candidates.slice(0, parsed.data.limit));
-
-      let savedPlaylist: Playlist | null = null;
-      let savedSmartPlaylist: SmartPlaylist | null = null;
-
-      if (parsed.data.saveAs === 'smart_playlist') {
-        if (translation.strategy.kind === 'smart_rules') {
-          savedSmartPlaylist = repos.smartPlaylists.createSmartPlaylist({
-            ownerUserId: authCtx.user.id,
-            name: translation.name,
-            description: translation.explanation,
-            isPublic: parsed.data.isPublic,
-            rules: translation.strategy.rules,
-          });
-        } else {
-          // Convert ranked_query into a standard playlist if user asked to save
-          savedPlaylist = repos.playlists.createPlaylist({
-            ownerUserId: authCtx.user.id,
-            name: translation.name,
-            description: translation.explanation,
-            isPublic: parsed.data.isPublic,
-          });
-          if (tracks.length > 0) {
-            repos.playlists.addTracksBatch(
-              savedPlaylist.id,
-              tracks.map((track) => track.id),
-            );
-          }
-        }
-      } else if (parsed.data.saveAs === 'playlist') {
-        savedPlaylist = repos.playlists.createPlaylist({
-          ownerUserId: authCtx.user.id,
-          name: translation.name,
-          description: translation.explanation,
-          isPublic: parsed.data.isPublic,
-        });
-        if (tracks.length > 0) {
-          repos.playlists.addTracksBatch(
-            savedPlaylist.id,
-            tracks.map((track) => track.id),
-          );
-        }
-      }
-
-      return reply.status(200).send({
-        translation,
-        tracks,
-        savedPlaylist,
-        savedSmartPlaylist,
-        promptInjectionFiltered,
-        reranked: reranked !== null,
-      });
     },
   );
 

@@ -552,6 +552,59 @@ export type AiPlaylistsStatusResponse = z.infer<
   typeof AiPlaylistsStatusResponseSchema
 >;
 
+/** How much time the AI may take: one question, a second one if quick, or always both. */
+export const AiThoroughnessSchema = z.enum(['quick', 'auto', 'thorough']);
+export type AiThoroughness = z.infer<typeof AiThoroughnessSchema>;
+
+/** How long the model stays in memory after a wish. */
+export const AiKeepAwakeSchema = z.enum(['short', 'hour', 'always']);
+export type AiKeepAwake = z.infer<typeof AiKeepAwakeSchema>;
+
+export const AdminAiResponseSchema = z.object({
+  enabled: z.boolean(),
+  baseUrl: z.string(),
+  model: z.string(),
+  timeoutMs: z.number().int(),
+  hasApiKey: z.boolean(),
+  thoroughness: AiThoroughnessSchema,
+  keepAwake: AiKeepAwakeSchema,
+  /** `other` speaks the OpenAI interface but is not Ollama, so Sonora cannot manage its models. */
+  engine: z.object({
+    kind: z.enum(['ollama', 'other', 'unreachable']),
+    version: z.string().nullable(),
+  }),
+  models: z.array(
+    z.object({ name: z.string(), sizeBytes: z.number().nullable() }),
+  ),
+  /** Whether the configured model is held in memory right now. */
+  awake: z.boolean(),
+  download: z
+    .object({ percent: z.number().int().min(0).max(100).nullable() })
+    .nullable(),
+  problem: z.string().nullable(),
+});
+export type AdminAiResponse = z.infer<typeof AdminAiResponseSchema>;
+
+export const UpdateAdminAiRequestSchema = z
+  .object({
+    enabled: z.boolean(),
+    baseUrl: z.string().trim().min(1).max(500),
+    model: z.string().trim().min(1).max(200),
+    timeoutMs: z.number().int().min(500).max(120_000),
+    /** An empty key removes the saved one. */
+    apiKey: z.string().trim().max(500),
+    thoroughness: AiThoroughnessSchema,
+    keepAwake: AiKeepAwakeSchema,
+  })
+  .partial()
+  .strict();
+export type UpdateAdminAiRequest = z.infer<typeof UpdateAdminAiRequestSchema>;
+
+export const RemoveAiModelRequestSchema = z.object({
+  model: z.string().trim().min(1).max(200),
+});
+export type RemoveAiModelRequest = z.infer<typeof RemoveAiModelRequestSchema>;
+
 export const AiPlaylistSaveModeSchema = z.enum([
   'none',
   'smart_playlist',

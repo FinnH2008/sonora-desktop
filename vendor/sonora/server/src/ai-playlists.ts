@@ -1,7 +1,11 @@
 import {
+  type AiKeepAwake,
+  AiKeepAwakeSchema,
   type AiPlaylistsStatusResponse,
   type AiPlaylistTranslation,
   type AiRankedLibraryQuery,
+  type AiThoroughness,
+  AiThoroughnessSchema,
   DEFAULT_AI_LLM_MODEL,
   type EnvConfig,
   FORMER_DEFAULT_AI_LLM_MODEL,
@@ -27,6 +31,8 @@ export interface ResolvedAiLlmConfig {
   model: string;
   timeoutMs: number;
   apiKey: string;
+  thoroughness: AiThoroughness;
+  keepAwake: AiKeepAwake;
 }
 
 const CONTROL_AND_BIDI_REGEX =
@@ -133,6 +139,13 @@ export function resolveAiLlmConfig(
       ? Math.round(rawTimeout)
       : config.AI_LLM_TIMEOUT_MS;
 
+  const thoroughness = AiThoroughnessSchema.safeParse(
+    allSettings.get('ai.thoroughness'),
+  );
+  const keepAwake = AiKeepAwakeSchema.safeParse(
+    allSettings.get('ai.keep_awake'),
+  );
+
   const rawApiKey = allSettings.get('ai.api_key');
   const apiKey =
     typeof rawApiKey === 'string' && rawApiKey.trim().length > 0
@@ -145,6 +158,8 @@ export function resolveAiLlmConfig(
     model,
     timeoutMs,
     apiKey,
+    thoroughness: thoroughness.data ?? 'auto',
+    keepAwake: keepAwake.data ?? 'short',
   };
 }
 
@@ -388,7 +403,7 @@ export async function prepareAiModel(options: {
   }
 }
 
-async function resolveEndpointUrl(
+export async function resolveEndpointUrl(
   llmConfig: ResolvedAiLlmConfig,
   config: EnvConfig,
 ): Promise<string> {
@@ -431,7 +446,7 @@ export async function translatePromptWithLocalLlm(options: {
   const llmConfig = resolveAiLlmConfig(options.config, options.repos);
   if (!llmConfig.enabled) {
     throw new ValidationError(
-      'KI-Playlists sind ausgeschaltet. Ein Administrator kann sie unter Verwaltung, Einstellungen einschalten.',
+      'KI-Playlists sind ausgeschaltet. Ein Administrator kann sie in der Verwaltung unter „KI“ einschalten.',
     );
   }
 

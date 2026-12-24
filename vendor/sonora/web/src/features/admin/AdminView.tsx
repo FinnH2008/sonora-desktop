@@ -6,6 +6,7 @@ import {
 } from '../../components/MotionPrimitives.js';
 import { LibrarySegments } from '../../studio/LibrarySegments.js';
 import { isStandalone } from '../../utils/app-features.js';
+import { AiPanel } from './AiPanel.js';
 import { DevicesPanel } from './DevicesPanel.js';
 import { LogPanel } from './LogPanel.js';
 import { MusicPanel } from './MusicPanel.js';
@@ -16,6 +17,7 @@ const SECTIONS = [
   { id: 'music', label: 'Musik' },
   { id: 'people', label: 'Personen' },
   { id: 'devices', label: 'Geräte & Apps' },
+  { id: 'ai', label: 'KI' },
   { id: 'settings', label: 'Einstellungen' },
   { id: 'log', label: 'Protokoll' },
 ] as const;
@@ -52,6 +54,8 @@ export function AdminView({ user }: { user: PublicUserDto }) {
           <PeoplePanel selfId={user.id} />
         ) : section === 'devices' ? (
           <DevicesPanel />
+        ) : section === 'ai' ? (
+          <AiPanel />
         ) : section === 'settings' ? (
           <SettingsPanel />
         ) : (
