@@ -37,7 +37,6 @@ import {
   Button,
   EmptyState,
   ErrorState,
-  isTrackHiRes,
   List,
   Sheet,
   Skeleton,
@@ -51,6 +50,10 @@ import {
 } from '../../player/offline-cache.js';
 import { usePlayer } from '../../player/PlayerContext.js';
 import { loadCatalogSortPrefs, saveCatalogSortPrefs } from '../../prefs.js';
+import {
+  describeResolution,
+  qualityOfTracks,
+} from '../../studio/QualitySeal.js';
 import {
   CoverTile,
   DetailHero,
@@ -411,7 +414,6 @@ export function AlbumsView(
       const artistNames =
         artists.map((a) => localizeCatalogLabel(a.artistName)).join(', ') ||
         'Unbekannter Künstler';
-      const hasHiResTrack = tracks.some((t) => isTrackHiRes(t));
       const releaseTypeLabel = formatReleaseTypeLabelDe(
         album.releaseType,
         album.isCompilation,
@@ -440,6 +442,8 @@ export function AlbumsView(
               album.coverArtPath ? sonoraApi.getCoverUrl(album.id, '512') : null
             }
             coverRef={detailCoverRef}
+            quality={qualityOfTracks(tracks)}
+            resolution={describeResolution(tracks)}
             byline={
               artists.length > 0
                 ? artists.map((artistCredit, idx) => (
@@ -463,7 +467,6 @@ export function AlbumsView(
               album.releaseYear ? String(album.releaseYear) : null,
               `${String(tracks.length)} Titel`,
               totalDurationLabel,
-              hasHiResTrack ? 'Hi-Res' : null,
             ]
               .filter(Boolean)
               .join(' · ')}
@@ -898,6 +901,7 @@ export function AlbumsView(
                         : null
                     }
                     isPlaying={player.currentItem?.track.albumId === album.id}
+                    quality={album.quality}
                     flightKey={`album-${album.id}`}
                     openLabel={`Album ${displayTitle} öffnen`}
                     onOpen={() => {

@@ -1,5 +1,11 @@
 # Änderungen
 
+## 1.3.0
+
+- Titel wechseln ohne Hänger: Kommt vom Server nichts mehr, lädt der Player den Titel von selbst neu.
+- Cover tragen ein Siegel für Hi-Res, Lossless oder Lossy. In der Albumansicht stehen Bit-Tiefe und Abtastrate daneben.
+- Meldungen haben ein neues Aussehen: Eine kleine Platte rollt herein und zieht den Text auf.
+
 ## 1.2.0
 
 - Der Koffer packt viel schneller: Musik kommt zuerst, Songtexte danach. Neue Favoriten und Titel in gepackten Playlists sind nach etwa einer Sekunde dabei.

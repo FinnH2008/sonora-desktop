@@ -1,17 +1,13 @@
-import { ConfigError } from '@sonora/core';
+import { resolveAudioQuality } from '@sonora/core';
 import {
   type AriaAttributes,
-  createContext,
   type InputHTMLAttributes,
   type KeyboardEvent,
   memo,
   type ReactNode,
   type PointerEvent as ReactPointerEvent,
-  useCallback,
-  useContext,
   useEffect,
   useId,
-  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -19,7 +15,6 @@ import { AnimatePresence, motion } from 'motion/react';
 import { MOTION } from '../components/MotionPrimitives.js';
 import {
   ChevronDownIcon,
-  CloseIcon,
   HeartIcon,
   MoreHorizontalIcon,
   PlayIcon,
@@ -528,40 +523,6 @@ export const Cover = memo(function Cover({
 /* ==========================================================================
    7. List & TrackRow (Titelzeile mit Hover-Play und Wischgesten)
    ========================================================================== */
-export interface TrackQualityInput {
-  codec?: string | null | undefined;
-  sampleRateHz?: number | null | undefined;
-  bitsPerSample?: number | null | undefined;
-  bitrateKbps?: number | null | undefined;
-}
-
-export function isTrackHiRes(input: TrackQualityInput): boolean {
-  const normalizedCodec = (input.codec ?? '').trim().toLowerCase();
-  const isLosslessCodec =
-    normalizedCodec === 'flac' ||
-    normalizedCodec === 'wav' ||
-    normalizedCodec === 'alac' ||
-    normalizedCodec.includes('hi-res') ||
-    normalizedCodec.includes('hires') ||
-    normalizedCodec.includes('lossless');
-
-  if (
-    (input.sampleRateHz !== null &&
-      input.sampleRateHz !== undefined &&
-      input.sampleRateHz >= 48000) ||
-    (input.bitsPerSample !== null &&
-      input.bitsPerSample !== undefined &&
-      input.bitsPerSample >= 24) ||
-    (input.bitrateKbps !== null &&
-      input.bitrateKbps !== undefined &&
-      input.bitrateKbps >= 1411)
-  ) {
-    return true;
-  }
-
-  return isLosslessCodec;
-}
-
 export function HiResBadge({
   active = false,
   label = 'Hi-Res',
@@ -599,7 +560,6 @@ export interface TrackRowProps {
   isHiRes?: boolean | undefined;
   sampleRateHz?: number | null | undefined;
   bitsPerSample?: number | null | undefined;
-  bitrateKbps?: number | null | undefined;
   showInlineQualityBadge?: boolean | undefined;
   showFormatChip?: boolean | undefined;
   variant?: 'default' | 'album' | undefined;
@@ -632,7 +592,6 @@ export const TrackRow = memo(function TrackRow({
   isHiRes,
   sampleRateHz,
   bitsPerSample,
-  bitrateKbps,
   showInlineQualityBadge = false,
   showFormatChip = false,
   variant = 'default',
@@ -660,12 +619,7 @@ export const TrackRow = memo(function TrackRow({
       : null;
   const resolvedHiRes =
     isHiRes ??
-    isTrackHiRes({
-      codec,
-      sampleRateHz,
-      bitsPerSample,
-      bitrateKbps,
-    });
+    resolveAudioQuality({ codec, sampleRateHz, bitsPerSample }) === 'hires';
 
   const [swipeOffsetX, setSwipeOffsetX] = useState(0);
   const lastSwipeAtRef = useRef(0);
@@ -1045,131 +999,9 @@ export function List({
 }
 
 /* ==========================================================================
-   9. Toast (Accessible Polite Live Region Notifications)
+   9. Toast (eigene Datei)
    ========================================================================== */
-export type ToastTone = 'info' | 'success' | 'danger';
-
-export interface ToastMessage {
-  id: string;
-  title: string;
-  detail?: string | undefined;
-  tone: ToastTone;
-}
-
-export interface ToastActionsContextValue {
-  pushToast: (title: string, detailOrTone?: string) => void;
-  dismissToast: (id: string) => void;
-}
-
-export const ToastActionsContext =
-  createContext<ToastActionsContextValue | null>(null);
-export const ToastStateContext = createContext<readonly ToastMessage[]>([]);
-
-function isToastTone(value: string | undefined): value is ToastTone {
-  return value === 'info' || value === 'success' || value === 'danger';
-}
-
-function ToastViewport({
-  dismissToast,
-}: {
-  dismissToast: (id: string) => void;
-}) {
-  const toasts = useContext(ToastStateContext);
-
-  return (
-    <div
-      role="region"
-      aria-live="polite"
-      aria-label="Benachrichtigungen"
-      className="pointer-events-none fixed left-1/2 -translate-x-1/2 z-[95] flex w-full max-w-md flex-col gap-2 px-4"
-      style={{ top: 'calc(0.75rem + var(--sn-safe-top))' }}
-    >
-      {toasts.map((t) => (
-        <div
-          key={t.id}
-          role={t.tone === 'danger' ? 'alert' : 'status'}
-          className={`pointer-events-auto st-glass sn-toast-enter flex items-start justify-between gap-3 rounded-xl p-3.5 ${
-            t.tone === 'danger'
-              ? 'border-[var(--sn-danger)]'
-              : t.tone === 'success'
-                ? 'border-[var(--sn-success)]/45'
-                : ''
-          }`}
-        >
-          <div className="min-w-0">
-            <p
-              className={`text-sm font-semibold ${
-                t.tone === 'danger' ? 'sn-text-danger' : 'sn-text-primary'
-              }`}
-            >
-              {t.title}
-            </p>
-            {t.detail && (
-              <p className="sn-text-secondary mt-0.5 text-xs">{t.detail}</p>
-            )}
-          </div>
-          <IconButton
-            label={`Benachrichtigung ${t.title} schließen`}
-            onClick={() => {
-              dismissToast(t.id);
-            }}
-          >
-            <CloseIcon className="w-3.5 h-3.5" />
-          </IconButton>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-export function ToastProvider({ children }: { children: ReactNode }) {
-  const [toasts, setToasts] = useState<ToastMessage[]>([]);
-
-  const dismissToast = useCallback((id: string) => {
-    setToasts((prev) => prev.filter((item) => item.id !== id));
-  }, []);
-
-  const pushToast = useCallback((title: string, detailOrTone?: string) => {
-    const id = `${String(Date.now())}-${String(Math.random()).slice(2, 7)}`;
-    const tone: ToastTone = isToastTone(detailOrTone) ? detailOrTone : 'info';
-    const detail = isToastTone(detailOrTone) ? undefined : detailOrTone;
-
-    setToasts((prev) => {
-      const next: ToastMessage = detail
-        ? { id, title, detail, tone }
-        : { id, title, tone };
-      return [...prev.slice(-2), next];
-    });
-
-    if (tone !== 'danger') {
-      window.setTimeout(() => {
-        setToasts((prev) => prev.filter((item) => item.id !== id));
-      }, 4500);
-    }
-  }, []);
-
-  const actionsValue = useMemo<ToastActionsContextValue>(
-    () => ({ pushToast, dismissToast }),
-    [pushToast, dismissToast],
-  );
-
-  return (
-    <ToastActionsContext.Provider value={actionsValue}>
-      <ToastStateContext.Provider value={toasts}>
-        {children}
-        <ToastViewport dismissToast={dismissToast} />
-      </ToastStateContext.Provider>
-    </ToastActionsContext.Provider>
-  );
-}
-
-export function useToast(): ToastActionsContextValue {
-  const ctx = useContext(ToastActionsContext);
-  if (!ctx) {
-    throw new ConfigError('useToast must be used within a ToastProvider');
-  }
-  return ctx;
-}
+export * from './toast.js';
 
 /* ==========================================================================
    10. Skeleton (Calm Loading Placeholders)

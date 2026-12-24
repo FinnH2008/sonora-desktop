@@ -1091,23 +1091,6 @@ input[type='radio'] {
   }
 }
 
-/* Toasts fallen von oben federnd herein */
-@keyframes sn-toast-in {
-  from {
-    opacity: 0;
-    transform: translateY(-18px) scale(0.92);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-.sn-toast-enter {
-  transform-origin: 50% 0;
-  animation: sn-toast-in 420ms var(--sn-ease-spring) both;
-}
-
 /* Listen: Zeilen erscheinen beim Laden gestaffelt (nur die ersten 16) */
 .sn-list-reveal > li {
   animation: sn-card-in var(--sn-duration-slow) var(--sn-ease-out) both;

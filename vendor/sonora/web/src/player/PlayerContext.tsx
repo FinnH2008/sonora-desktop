@@ -71,6 +71,8 @@ import {
   resolveInteractiveEqNode,
   WebAudioEffectsController,
 } from './effects-engine.js';
+import { findOfflineStreamUrl } from './offline-cache.js';
+import { useStreamGuard } from './stream-guard.js';
 import {
   advanceQueueTrack,
   computeNextShuffleIndex,
@@ -378,6 +380,8 @@ export function PlayerProvider({
           if (isAbort || gen !== playRequestGenRef.current) {
             return false;
           }
+          // Ladefehler behandelt onError, dort läuft auch der neue Versuch.
+          if (el.error && !opts?.onNonAbortError) return false;
           if (opts?.onNonAbortError) {
             opts.onNonAbortError(err);
           } else {
@@ -1774,7 +1778,10 @@ export function PlayerProvider({
         void effectsControllerRef.current?.resumeOnGesture();
         setIsPlaying(true);
       }
-      pushToast(`„${track.title}“ zur Warteschlange hinzugefügt`, 'info');
+      pushToast(`„${track.title}“ zur Warteschlange hinzugefügt`, 'info', {
+        icon: 'queue',
+        coverSrc: sonoraApi.getCoverUrl(track.id, '256'),
+      });
     },
     [pushToast],
   );
@@ -1836,10 +1843,86 @@ export function PlayerProvider({
         void effectsControllerRef.current?.resumeOnGesture();
         setIsPlaying(true);
       }
-      pushToast(`„${track.title}“ läuft als Nächstes`, 'info');
+      pushToast(`„${track.title}“ läuft als Nächstes`, 'info', {
+        icon: 'queue',
+        coverSrc: sonoraApi.getCoverUrl(track.id, '256'),
+      });
     },
     [pushToast],
   );
+
+  const reloadActiveDeck = useCallback(
+    (nextSrc?: string) => {
+      const el = getActiveAudioElement();
+      const src = nextSrc ?? el?.getAttribute('src');
+      if (!el || !src || isRemoteRef.current) return;
+      if (!activeRadioStationRef.current) {
+        const resumeSec =
+          pendingSeekSecRef.current ??
+          (el.currentTime > 0.5 ? el.currentTime : positionSecRef.current);
+        pendingSeekSecRef.current = resumeSec > 0.5 ? resumeSec : null;
+      }
+      // Der vorgeladene Titel gibt seine Verbindung für diesen hier frei.
+      const standbyIdx = getStandbyDeckIndex();
+      const standbyEl = getDeckElement(standbyIdx);
+      if (standbyEl?.getAttribute('src')) {
+        standbyEl.removeAttribute('src');
+        standbyEl.load();
+        deckLoadedKeysRef.current[standbyIdx] = null;
+      }
+      activeDeckReadyRef.current = false;
+      el.preload = 'auto';
+      el.src = src;
+      el.load();
+      void safePlayElement(el);
+    },
+    [
+      getActiveAudioElement,
+      getDeckElement,
+      getStandbyDeckIndex,
+      isRemoteRef,
+      safePlayElement,
+    ],
+  );
+
+  /** Neu laden, und zwar vom Gerät, wenn der Titel dort gesichert ist. */
+  const recoverPlayback = useCallback(() => {
+    const failedSrc = getActiveAudioElement()?.src;
+    const trackId = activeRadioStationRef.current
+      ? null
+      : (currentItemRef.current?.track.id ?? null);
+    void (trackId ? findOfflineStreamUrl(trackId) : Promise.resolve(null)).then(
+      (offlineUrl) => {
+        const isStillWanted =
+          isPlayingRef.current && getActiveAudioElement()?.src === failedSrc;
+        if (isStillWanted) reloadActiveDeck(offlineUrl ?? undefined);
+      },
+    );
+  }, [getActiveAudioElement, reloadActiveDeck]);
+
+  const streamGuard = useStreamGuard({
+    isActive:
+      isPlaying && !isRemote && Boolean(currentItem ?? activeRadioStation),
+    getDeck: getActiveAudioElement,
+    isBusyRef: crossfadeInProgressRef,
+    onReload: recoverPlayback,
+    onResume: () => {
+      const el = getActiveAudioElement();
+      void effectsControllerRef.current?.resumeOnGesture();
+      if (!el?.paused) return;
+      void safePlayElement(
+        el,
+        jamSyncActiveRef.current ? { onNonAbortError: () => {} } : undefined,
+      );
+    },
+    onGiveUp: () => {
+      setIsPlaying(false);
+      pushToast(
+        'Die Verbindung zum Server hängt',
+        'Tippe auf Play, um es noch einmal zu versuchen.',
+      );
+    },
+  });
 
   const playCurrent = useCallback(() => {
     if (isRemoteRef.current) {
@@ -1869,8 +1952,23 @@ export function PlayerProvider({
     void effectsControllerRef.current?.resumeOnGesture();
     isPlayingRef.current = true;
     setIsPlaying(true);
+    const isDead =
+      audio.error !== null ||
+      (audio.readyState === 0 && (audio.paused || streamGuard.isStuck()));
+    if (isDead && audio.getAttribute('src')) {
+      // Ein gescheiterter Titel spielt nie wieder, ohne neu zu laden.
+      reloadActiveDeck();
+      return;
+    }
     void safePlayElement(audio);
-  }, [getActiveAudioElement, isRemoteRef, link, safePlayElement]);
+  }, [
+    getActiveAudioElement,
+    isRemoteRef,
+    link,
+    reloadActiveDeck,
+    safePlayElement,
+    streamGuard,
+  ]);
 
   const pauseCurrent = useCallback(() => {
     if (isRemoteRef.current) {
@@ -3375,8 +3473,15 @@ export function PlayerProvider({
         if (!cur) return;
         if (
           el.src.includes('format=raw') &&
+          el.error?.code !== MediaError.MEDIA_ERR_NETWORK &&
           fallbackTranscodeAttemptedRef.current !== cur.queueItemId
         ) {
+          if (
+            pendingSeekSecRef.current === null &&
+            positionSecRef.current > 1
+          ) {
+            pendingSeekSecRef.current = positionSecRef.current;
+          }
           fallbackTranscodeAttemptedRef.current = cur.queueItemId;
           const aacUrl = sonoraApi.getStreamUrl(cur.track.id, {
             format: 'aac',
@@ -3391,6 +3496,7 @@ export function PlayerProvider({
           return;
         }
         if (isPlayingRef.current) {
+          if (streamGuard.retry(cur.queueItemId)) return;
           setIsPlaying(false);
           pushToast(
             `„${cur.track.title}“ konnte nicht geladen werden`,
@@ -3413,6 +3519,8 @@ export function PlayerProvider({
           return;
         }
         if (crossfadeInProgressRef.current) return;
+        // Ein Ladefehler hält auch an, um den kümmert sich onError.
+        if (e.currentTarget.error) return;
         setIsPlaying(false);
         if (activeRadioStationRef.current) return;
         syncMediaSessionPosition(e.currentTarget);

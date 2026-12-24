@@ -1,4 +1,4 @@
-import type { Track } from '@sonora/core';
+import { resolveAudioQuality, type Track } from '@sonora/core';
 
 export type TrackSortKey =
   'title' | 'artist' | 'album' | 'duration' | 'quality';
@@ -36,28 +36,15 @@ function isTrackDsdContainer(track: Track): boolean {
 }
 
 export function isTrackLossless(track: Track): boolean {
-  const containerUpper = (track.container ?? '').toUpperCase();
-  return (
-    track.codec === 'flac' ||
-    track.codec === 'wav' ||
-    containerUpper === 'ALAC' ||
-    containerUpper === 'APE' ||
-    containerUpper === 'AIFF' ||
-    containerUpper === 'WAVPACK' ||
-    isTrackDsdContainer(track)
-  );
+  return resolveAudioQuality(track) !== 'lossy';
 }
 
 export function isTrackLossy(track: Track): boolean {
-  return !isTrackLossless(track);
+  return resolveAudioQuality(track) === 'lossy';
 }
 
 export function isTrackHiResQuality(track: Track): boolean {
-  return (
-    isTrackDsdContainer(track) ||
-    (isTrackLossless(track) &&
-      ((track.bitsPerSample ?? 0) >= 24 || (track.sampleRateHz ?? 0) >= 88200))
-  );
+  return resolveAudioQuality(track) === 'hires';
 }
 
 /**

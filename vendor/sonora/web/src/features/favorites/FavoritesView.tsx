@@ -224,6 +224,7 @@ export function FavoritesView({
                     : null
                 }
                 openLabel={`${album.title} öffnen`}
+                quality={album.quality}
                 flightKey={`album-${album.id}`}
                 index={index}
                 glow

@@ -29,6 +29,9 @@ import {
   type TrackPlaybackProgress,
   type UserPlayQueueState,
   ValidationError,
+  type AudioQuality,
+  lowestAudioQuality,
+  resolveAudioQuality,
 } from '@sonora/core';
 import { createStatementCache, type SqliteDatabase } from '../index.js';
 import {
@@ -701,6 +704,44 @@ export function createCatalogAndPlaylistRepositories(db: SqliteDatabase) {
     return res.changes;
   }
 
+  /** Ergänzt die Klangqualität aller Alben mit einer einzigen Abfrage. */
+  function mapAlbumRows(rows: readonly AlbumRow[]): Album[] {
+    if (rows.length === 0) return [];
+    const byAlbum = new Map<string, AudioQuality[]>();
+    const formats = stmtCache
+      .prepare<
+        [string],
+        {
+          album_id: string;
+          codec: string;
+          container: string | null;
+          bits_per_sample: number | null;
+          sample_rate_hz: number | null;
+        }
+      >(
+        `SELECT DISTINCT album_id, codec, container, bits_per_sample, sample_rate_hz
+         FROM tracks
+         WHERE deleted_at IS NULL
+           AND album_id IN (SELECT value FROM json_each(?))`,
+      )
+      .all(JSON.stringify(rows.map((row) => row.id)));
+    for (const format of formats) {
+      const quality = resolveAudioQuality({
+        codec: format.codec,
+        container: format.container,
+        bitsPerSample: format.bits_per_sample,
+        sampleRateHz: format.sample_rate_hz,
+      });
+      const known = byAlbum.get(format.album_id);
+      if (known) known.push(quality);
+      else byAlbum.set(format.album_id, [quality]);
+    }
+    return rows.map((row) => ({
+      ...mapAlbumRow(row),
+      quality: lowestAudioQuality(byAlbum.get(row.id) ?? []),
+    }));
+  }
+
   const catalog = {
     upsertArtist(input: UpsertArtistInput): Artist {
       const normalized = normalizeCatalogKey(input.name);
@@ -995,7 +1036,8 @@ export function createCatalogAndPlaylistRepositories(db: SqliteDatabase) {
       if (!row) {
         throw new NotFoundError('Dieses Album gibt es nicht mehr.');
       }
-      return mapAlbumRow(row);
+      const [album = mapAlbumRow(row)] = mapAlbumRows([row]);
+      return album;
     },
 
     listAlbums(options?: AlbumListFilterOptions): Album[] {
@@ -1204,7 +1246,7 @@ export function createCatalogAndPlaylistRepositories(db: SqliteDatabase) {
            ORDER BY ${orderByClause}${limitSql}`,
         )
         .all(...params);
-      return rows.map(mapAlbumRow);
+      return mapAlbumRows(rows);
     },
 
     upsertTrack(input: UpsertTrackInput): Track {
@@ -1514,8 +1556,8 @@ export function createCatalogAndPlaylistRepositories(db: SqliteDatabase) {
             `SELECT * FROM albums WHERE id IN (${placeholders})`,
           )
           .all(...chunk);
-        for (const row of rows) {
-          result.set(row.id, mapAlbumRow(row));
+        for (const album of mapAlbumRows(rows)) {
+          result.set(album.id, album);
         }
       }
       return result;
@@ -2238,7 +2280,7 @@ export function createCatalogAndPlaylistRepositories(db: SqliteDatabase) {
            LIMIT ?`,
         )
         .all(...params);
-      return rows.map(mapAlbumRow);
+      return mapAlbumRows(rows);
     },
 
     listGenresWithCounts(
@@ -2379,7 +2421,7 @@ export function createCatalogAndPlaylistRepositories(db: SqliteDatabase) {
            ORDER BY COALESCE(al.release_year, 0) DESC, COALESCE(al.sort_title, al.normalized_title) ASC`,
         )
         .all(...params);
-      return rows.map(mapAlbumRow);
+      return mapAlbumRows(rows);
     },
 
     listTracksForAlbum(

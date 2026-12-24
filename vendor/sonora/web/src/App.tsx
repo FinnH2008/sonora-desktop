@@ -668,13 +668,20 @@ function AuthenticatedStudioApp({
           ? favoriteAlbumIds.has(entityId)
           : favoriteArtistIds.has(entityId);
 
+    const coverSrc = sonoraApi.getCoverUrl(entityId, '256');
     try {
       if (isStarred) {
         await sonoraApi.unstarEntity(entityType, entityId);
-        pushToast('Aus den Favoriten entfernt', 'info');
+        pushToast('Aus den Favoriten entfernt', 'info', {
+          icon: 'heart-off',
+          coverSrc,
+        });
       } else {
         await sonoraApi.starEntity(entityType, entityId);
-        pushToast('Zu Favoriten hinzugefügt', 'success');
+        pushToast('Zu Favoriten hinzugefügt', 'success', {
+          icon: 'heart',
+          coverSrc,
+        });
       }
       await queryClient.invalidateQueries({ queryKey: ['favorites'] });
     } catch (err) {
@@ -691,7 +698,10 @@ function AuthenticatedStudioApp({
     try {
       await sonoraApi.addPlaylistTrack(playlistId, trackId);
       await queryClient.invalidateQueries({ queryKey: ['playlists'] });
-      pushToast('Titel zur Playlist hinzugefügt', 'success');
+      pushToast('Titel zur Playlist hinzugefügt', 'success', {
+        icon: 'playlist',
+        coverSrc: sonoraApi.getCoverUrl(trackId, '256'),
+      });
     } catch (err) {
       pushToast(
         err instanceof Error

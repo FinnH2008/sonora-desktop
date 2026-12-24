@@ -342,6 +342,7 @@ export function CollectionDetail({
                         : null
                     }
                     openLabel={`${album.title} öffnen`}
+                    quality={album.quality}
                     flightKey={`album-${album.id}`}
                     index={index}
                     glow

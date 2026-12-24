@@ -162,6 +162,22 @@ export async function cacheCollectionOffline(
   return saved;
 }
 
+/** Adresse, unter der der Service Worker nur die gesicherte Kopie ausgibt. */
+export async function findOfflineStreamUrl(
+  trackId: string,
+): Promise<string | null> {
+  const storage = getCacheStorage();
+  if (!storage || !navigator.serviceWorker?.controller) return null;
+  try {
+    const cache = await storage.open(CACHE_NAME);
+    const marker = await cache.match(buildTrackMarkerUrl(trackId));
+    if (!marker) return null;
+    return `/api/stream/${encodeURIComponent(trackId)}?offline=1`;
+  } catch {
+    return null;
+  }
+}
+
 export async function removeTrackOffline(trackId: string): Promise<void> {
   const storage = getCacheStorage();
   if (!storage || !trackId.trim()) {

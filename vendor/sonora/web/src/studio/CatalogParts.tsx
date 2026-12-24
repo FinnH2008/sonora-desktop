@@ -1,3 +1,4 @@
+import type { AudioQuality } from '@sonora/core';
 import {
   motion,
   type MotionStyle,
@@ -15,6 +16,7 @@ import {
 } from '../features/player/cover-colors.js';
 import { ForwardIcon, PlayIcon } from './icons.js';
 import { SPRING, staggerDelay } from './motion.js';
+import { QualitySeal } from './QualitySeal.js';
 
 /** Cover-Farben eines Bildes, zuerst als ruhiger Ersatzton, dann aus dem Cover. */
 export function useCoverPalette(
@@ -114,6 +116,8 @@ export interface CoverTileProps {
   glow?: boolean | undefined;
   round?: boolean | undefined;
   isPlaying?: boolean | undefined;
+  /** Klangqualität als Siegel unten links. */
+  quality?: AudioQuality | null | undefined;
 }
 
 /** Cover-Kachel für Regale und Raster: gibt beim Drücken nach, Cover führt. */
@@ -131,6 +135,7 @@ export function CoverTile({
   glow = false,
   round = false,
   isPlaying = false,
+  quality,
 }: CoverTileProps) {
   const shape = round ? 'rounded-full' : 'rounded-[var(--st-radius-card)]';
   return (
@@ -172,6 +177,7 @@ export function CoverTile({
             />
           )}
         </button>
+        <QualitySeal quality={quality} />
         {onPlay ? (
           <motion.button
             type="button"
@@ -284,6 +290,9 @@ export interface DetailHeroProps {
   coverSubtitle: string;
   coverRef?: Ref<HTMLDivElement> | undefined;
   round?: boolean | undefined;
+  quality?: AudioQuality | null | undefined;
+  /** Auflösung neben dem Siegel, z. B. „24 Bit, 96 kHz“. */
+  resolution?: string | null | undefined;
   byline?: ReactNode;
   meta?: string | undefined;
   children?: ReactNode;
@@ -301,6 +310,8 @@ export function DetailHero({
   coverSubtitle,
   coverRef,
   round = false,
+  quality,
+  resolution,
   byline,
   meta,
   children,
@@ -352,6 +363,7 @@ export function DetailHero({
                 className={round ? 'rounded-full' : 'rounded-none'}
               />
             )}
+            <QualitySeal quality={quality} detail={resolution} size="hero" />
           </div>
         </motion.div>
         <div className="w-full min-w-0 flex-1 text-center sm:text-left">

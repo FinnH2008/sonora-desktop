@@ -1,11 +1,13 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import crypto from 'node:crypto';
+import { once } from 'node:events';
 import fs from 'node:fs';
 import path from 'node:path';
 import { PassThrough, type Readable } from 'node:stream';
 import { z } from 'zod';
 import { RateLimitError, SonoraError, ValidationError } from '@sonora/core';
 import { sha256Hex } from './crypto.js';
+import { GrowingFileReader } from './growing-file.js';
 
 export const TranscodeFormatSchema = z.enum(['opus', 'mp3', 'aac']);
 export type TranscodeFormat = z.infer<typeof TranscodeFormatSchema>;
@@ -139,6 +141,9 @@ export function buildFfmpegArgs(
         rateArg,
         '-movflags',
         'frag_keyframe+empty_moov+default_base_moof',
+        // Sonst kommt der erste Ton erst, wenn das ganze Lied fertig ist.
+        '-frag_duration',
+        '1000000',
         '-f',
         'mp4',
         'pipe:1',
@@ -231,6 +236,9 @@ export class AsyncSemaphore {
   }
 }
 
+/** So lange wird nach einem Schreibfehler ohne Datei umgewandelt. */
+const WRITE_FAILURE_PAUSE_MS = 10 * 60_000;
+
 interface CacheEntry {
   key: string;
   format: TranscodeFormat;
@@ -252,6 +260,7 @@ export class TranscodeCache {
   private readonly maxBytes: number;
   private readonly entries = new Map<string, CacheEntry>();
   private totalSizeBytes = 0;
+  private unwritableUntilMs = 0;
 
   constructor(cacheDir: string, maxBytes: number) {
     this.cacheDir = path.resolve(cacheDir);
@@ -358,6 +367,15 @@ export class TranscodeCache {
       this.removeEntry(key);
       return null;
     }
+  }
+
+  /** Volle oder schreibgeschützte Platte: eine Weile ohne Datei auskommen. */
+  public noteWriteFailure(): void {
+    this.unwritableUntilMs = Date.now() + WRITE_FAILURE_PAUSE_MS;
+  }
+
+  public canWrite(): boolean {
+    return this.maxBytes > 0 && Date.now() >= this.unwritableUntilMs;
   }
 
   public createTempFilePath(key: string, format: TranscodeFormat): string {
@@ -509,71 +527,38 @@ export async function startLiveTranscode(
   }
 
   const cacheKey = cache.computeKey(fileSha256, format, bitrateKbps);
-  const canCache = cache.getStats().maxBytes > 0;
-  const tempFilePath = canCache
-    ? cache.createTempFilePath(cacheKey, format)
-    : null;
-  const tempWriteStream = tempFilePath
-    ? fs.createWriteStream(tempFilePath)
-    : null;
-
-  const args = buildFfmpegArgs(inputPath, format, bitrateKbps);
-  const child = spawn(ffmpegBinary, args, {
-    stdio: ['ignore', 'pipe', 'pipe'],
-    shell: false,
-    windowsHide: true,
-  });
-
-  const outputStream = new PassThrough();
-  let aborted = false;
-  let cleanedUp = false;
-  let tempWriteFailed = false;
-  let pausedForOutputDrain = false;
-  let pausedForTempDrain = false;
-
-  const syncStdoutFlow = (): void => {
-    if (aborted || child.stdout.destroyed) {
-      return;
-    }
-    if (pausedForOutputDrain || pausedForTempDrain) {
-      child.stdout.pause();
-    } else {
-      child.stdout.resume();
-    }
-  };
-
-  const cleanupTempFile = (): void => {
-    pausedForTempDrain = false;
-    if (tempWriteStream) {
-      tempWriteStream.destroy();
-    }
-    if (tempFilePath) {
-      try {
-        if (fs.existsSync(tempFilePath)) {
-          fs.unlinkSync(tempFilePath);
-        }
-      } catch {
-        // Ignore
-      }
-    }
-    syncStdoutFlow();
-  };
-
-  if (tempWriteStream) {
-    tempWriteStream.on('error', () => {
-      tempWriteFailed = true;
-      cleanupTempFile();
-    });
+  const temp = await openTempFile(cache, cacheKey, format);
+  if (signal?.aborted) {
+    temp?.stream.destroy();
+    if (temp) removeQuietly(temp.path);
+    releaseSlot();
+    throw new ValidationError('Transcode request aborted before start');
   }
 
+  const child = spawn(
+    ffmpegBinary,
+    buildFfmpegArgs(inputPath, format, bitrateKbps),
+    {
+      stdio: ['ignore', 'pipe', 'pipe'],
+      shell: false,
+      windowsHide: true,
+    },
+  );
+
+  // Mit Datei hängt ffmpeg nie am Hörer: Wer langsam abholt oder pausiert,
+  // belegt so keinen der wenigen Plätze zum Umwandeln.
+  const follower = temp ? new GrowingFileReader(temp.path) : null;
+  const direct = new PassThrough();
+  const outputStream: Readable = follower ?? direct;
+  let aborted = false;
+  let cleanedUp = false;
+  let waitsForListener = false;
   let timeoutTimer: NodeJS.Timeout | null = null;
-  const onOutputDrain = (): void => {
-    pausedForOutputDrain = false;
-    syncStdoutFlow();
-  };
-  const onTempDrain = (): void => {
-    pausedForTempDrain = false;
-    syncStdoutFlow();
+
+  const discardTemp = (): void => {
+    if (!temp) return;
+    temp.stream.destroy();
+    removeQuietly(temp.path);
   };
 
   const finalizeOnce = (): void => {
@@ -584,15 +569,13 @@ export async function startLiveTranscode(
       timeoutTimer = null;
     }
     signal?.removeEventListener('abort', abort);
-    outputStream.removeListener('drain', onOutputDrain);
-    tempWriteStream?.removeListener('drain', onTempDrain);
     releaseSlot();
   };
 
   const abort = (): void => {
     if (aborted) return;
     aborted = true;
-    cleanupTempFile();
+    if (!cleanedUp) discardTemp();
     if (child.exitCode === null && !child.killed) {
       child.kill('SIGTERM');
       const killTimer = setTimeout(() => {
@@ -606,29 +589,46 @@ export async function startLiveTranscode(
     finalizeOnce();
   };
 
-  if (timeoutMs > 0) {
+  const armTimeout = (): void => {
+    if (timeoutMs <= 0) return;
     timeoutTimer = setTimeout(() => {
-      abort();
+      // Nur ein festsitzendes ffmpeg abbrechen, nicht einen langsamen Hörer.
+      if (waitsForListener) armTimeout();
+      else abort();
     }, timeoutMs);
     timeoutTimer.unref();
-  }
+  };
+  armTimeout();
   signal?.addEventListener('abort', abort, { once: true });
+
+  temp?.stream.on('error', () => {
+    if (aborted || cleanedUp) return;
+    cache.noteWriteFailure();
+    abort();
+  });
 
   child.stdout.on('data', (chunk: Buffer) => {
     if (aborted) return;
-    if (tempWriteStream && !tempWriteFailed && !tempWriteStream.destroyed) {
-      const tempOk = tempWriteStream.write(chunk);
-      if (!tempOk && !pausedForTempDrain) {
-        pausedForTempDrain = true;
-        tempWriteStream.once('drain', onTempDrain);
+    if (temp && follower) {
+      const hasRoom = temp.stream.write(chunk, (error) => {
+        if (!error) follower.grow(chunk.length);
+      });
+      if (!hasRoom) {
+        child.stdout.pause();
+        temp.stream.once('drain', () => {
+          child.stdout.resume();
+        });
       }
+      return;
     }
-    const ok = outputStream.write(chunk);
-    if (!ok && !pausedForOutputDrain) {
-      pausedForOutputDrain = true;
-      outputStream.once('drain', onOutputDrain);
+    if (!direct.write(chunk)) {
+      waitsForListener = true;
+      child.stdout.pause();
+      direct.once('drain', () => {
+        waitsForListener = false;
+        child.stdout.resume();
+      });
     }
-    syncStdoutFlow();
   });
 
   let stderrBuf = '';
@@ -639,54 +639,15 @@ export async function startLiveTranscode(
   });
 
   child.on('error', (err) => {
-    cleanupTempFile();
+    discardTemp();
     outputStream.destroy(err);
     finalizeOnce();
   });
 
   child.on('close', (code) => {
-    if (aborted) {
-      cleanupTempFile();
-      finalizeOnce();
-      return;
-    }
-
-    if (code === 0) {
-      if (
-        tempWriteStream &&
-        tempFilePath &&
-        !tempWriteFailed &&
-        !tempWriteStream.destroyed
-      ) {
-        let settledClose = false;
-        const finishSuccess = (): void => {
-          if (settledClose) return;
-          settledClose = true;
-          outputStream.end();
-          finalizeOnce();
-        };
-        const onCloseError = (): void => {
-          tempWriteFailed = true;
-          cleanupTempFile();
-          finishSuccess();
-        };
-        tempWriteStream.once('error', onCloseError);
-        tempWriteStream.end(() => {
-          tempWriteStream.removeListener('error', onCloseError);
-          if (!tempWriteFailed && !aborted) {
-            cache.commitTempFile(cacheKey, format, tempFilePath);
-          } else {
-            cleanupTempFile();
-          }
-          finishSuccess();
-        });
-      } else {
-        cleanupTempFile();
-        outputStream.end();
-        finalizeOnce();
-      }
-    } else {
-      cleanupTempFile();
+    if (aborted || cleanedUp) return;
+    if (code !== 0) {
+      discardTemp();
       outputStream.destroy(
         new SonoraError(
           `ffmpeg transcode exited with code ${String(code)}: ${stderrBuf.trim()}`,
@@ -695,13 +656,23 @@ export async function startLiveTranscode(
         ),
       );
       finalizeOnce();
+      return;
     }
+    if (!temp || !follower) {
+      direct.end();
+      finalizeOnce();
+      return;
+    }
+    temp.stream.end(() => {
+      if (aborted) return;
+      cache.commitTempFile(cacheKey, format, temp.path);
+      finalizeOnce();
+      follower.finish();
+    });
   });
 
   outputStream.on('close', () => {
-    if (child.exitCode === null) {
-      abort();
-    }
+    if (!cleanedUp) abort();
   });
 
   return {
@@ -709,4 +680,28 @@ export async function startLiveTranscode(
     childProcess: child,
     abort,
   };
+}
+
+function removeQuietly(filePath: string): void {
+  fs.rm(filePath, { force: true }, () => {
+    // Eine übrig gebliebene Zwischendatei räumt der Cache beim Start weg.
+  });
+}
+
+/** Zwischendatei für das Ergebnis, oder `null`, wenn sie nicht möglich ist. */
+async function openTempFile(
+  cache: TranscodeCache,
+  cacheKey: string,
+  format: TranscodeFormat,
+): Promise<{ path: string; stream: fs.WriteStream } | null> {
+  if (!cache.canWrite()) return null;
+  try {
+    const tempPath = cache.createTempFilePath(cacheKey, format);
+    const stream = fs.createWriteStream(tempPath);
+    await once(stream, 'open');
+    return { path: tempPath, stream };
+  } catch {
+    cache.noteWriteFailure();
+    return null;
+  }
 }

@@ -483,6 +483,7 @@ export function ArtistsView(
                         : null
                     }
                     isPlaying={player.currentItem?.track.albumId === al.id}
+                    quality={al.quality}
                     flightKey={`album-${al.id}`}
                     openLabel={`Album ${displayAlbumTitle} öffnen`}
                     onOpen={() => {

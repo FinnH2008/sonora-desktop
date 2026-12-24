@@ -438,6 +438,7 @@ export function SearchCatalogView(
                                 codec={track.codec}
                                 sampleRateHz={track.sampleRateHz}
                                 bitsPerSample={track.bitsPerSample}
+                                isHiRes={isTrackHiResQuality(track)}
                                 showInlineQualityBadge={Boolean(qualityFilter)}
                                 showFormatChip={Boolean(qualityFilter)}
                                 isPlaying={
@@ -504,6 +505,7 @@ export function SearchCatalogView(
                                 ? sonoraApi.getCoverUrl(al.id, '256')
                                 : null
                             }
+                            quality={al.quality}
                             flightKey={`album-${al.id}`}
                             openLabel={`Album ${displayTitle} öffnen`}
                             onOpen={() => {

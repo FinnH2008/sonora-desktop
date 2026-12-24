@@ -199,8 +199,11 @@ describe('Mitnehmen', () => {
 
     expect((await read('/api/auth/session')).user).toEqual(server.user);
 
-    const albums = await read<{ items: { id: string }[] }>('/api/v1/albums');
+    const albums = await read<{ items: { id: string; quality?: string }[] }>(
+      '/api/v1/albums',
+    );
     expect(albums.items.map((album) => album.id)).toEqual(['a1']);
+    expect(['lossless', 'hires']).toContain(albums.items[0]?.quality);
     const detail = await read<{ tracks: { id: string }[] }>(
       '/api/v1/albums/a1',
     );

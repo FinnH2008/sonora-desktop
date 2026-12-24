@@ -115,6 +115,54 @@ export const ArtistSchema = z.object({
 });
 export type Artist = z.infer<typeof ArtistSchema>;
 
+export const AudioQualitySchema = z.enum(['hires', 'lossless', 'lossy']);
+export type AudioQuality = z.infer<typeof AudioQualitySchema>;
+
+/** Uncompressed or reversibly packed containers behind other codec names. */
+const LOSSLESS_CONTAINERS: ReadonlySet<string> = new Set([
+  'ALAC',
+  'APE',
+  'AIFF',
+  'WAVPACK',
+]);
+const DSD_CONTAINERS: ReadonlySet<string> = new Set(['DSF', 'DFF', 'DSD']);
+
+/** Hi-Res means more than a CD holds: 24 bit, at least 88.2 kHz, or DSD. */
+export function resolveAudioQuality(source: {
+  codec?: string | null | undefined;
+  container?: string | null | undefined;
+  bitsPerSample?: number | null | undefined;
+  sampleRateHz?: number | null | undefined;
+}): AudioQuality {
+  const codec = (source.codec ?? '').toLowerCase();
+  const container = (source.container ?? '').toUpperCase();
+  if (DSD_CONTAINERS.has(container)) return 'hires';
+  if (
+    codec !== 'flac' &&
+    codec !== 'wav' &&
+    !LOSSLESS_CONTAINERS.has(container)
+  ) {
+    return 'lossy';
+  }
+  return (source.bitsPerSample ?? 0) >= 24 ||
+    (source.sampleRateHz ?? 0) >= 88_200
+    ? 'hires'
+    : 'lossless';
+}
+
+const QUALITY_ORDER = AudioQualitySchema.options;
+
+/** An album is only as good as its weakest track; `null` without tracks. */
+export function lowestAudioQuality(
+  qualities: Iterable<AudioQuality>,
+): AudioQuality | null {
+  let lowest = -1;
+  for (const quality of qualities) {
+    lowest = Math.max(lowest, QUALITY_ORDER.indexOf(quality));
+  }
+  return QUALITY_ORDER[lowest] ?? null;
+}
+
 export const AlbumSchema = z.object({
   id: z.string().min(1),
   title: z.string().min(1),
@@ -129,6 +177,8 @@ export const AlbumSchema = z.object({
   coverArtPath: z.string().nullable(),
   replaygainAlbumGain: z.number().nullable(),
   replaygainAlbumPeak: z.number().nullable(),
+  /** Quality of the weakest track; missing on older servers. */
+  quality: AudioQualitySchema.nullable().optional(),
   metadataLockedFields: z.array(z.string()).optional(),
   createdAt: z.string(),
   updatedAt: z.string(),

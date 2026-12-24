@@ -1,3 +1,4 @@
+import { lowestAudioQuality, resolveAudioQuality } from '@sonora/core';
 import type {
   Album,
   Artist,
@@ -424,7 +425,15 @@ export class OfflineCatalog {
         continue;
       }
       newest.set(id, Math.max(...items.map((item) => item.addedAt)));
-      albums.push(album);
+      albums.push({
+        ...album,
+        // Vor 1.3.0 Gepacktes kennt sein Siegel noch nicht.
+        quality:
+          album.quality ??
+          lowestAudioQuality(
+            items.map((item) => resolveAudioQuality(item.track)),
+          ),
+      });
     }
     switch (get('sortBy')) {
       case 'recent':

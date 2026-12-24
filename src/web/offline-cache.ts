@@ -50,3 +50,8 @@ export async function listOfflineTrackIds(): Promise<Set<string>> {
     return new Set();
   }
 }
+
+/** Gepackte Titel liefert der Vermittler unter der normalen Adresse aus. */
+export function findOfflineStreamUrl(): Promise<string | null> {
+  return Promise.resolve(null);
+}

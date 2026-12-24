@@ -194,6 +194,11 @@ export function buildOpenApiV1Spec(
             coverArtPath: { type: ['string', 'null'] },
             replaygainAlbumGain: { type: ['number', 'null'] },
             replaygainAlbumPeak: { type: ['number', 'null'] },
+            quality: {
+              type: ['string', 'null'],
+              enum: ['hires', 'lossless', 'lossy', null],
+              description: 'Quality of the weakest track on the album',
+            },
             metadataLockedFields: {
               type: 'array',
               items: { type: 'string' },

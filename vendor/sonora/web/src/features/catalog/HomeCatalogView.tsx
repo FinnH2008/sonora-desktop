@@ -1,4 +1,8 @@
-import type { Track } from '@sonora/core';
+import {
+  type AudioQuality,
+  resolveAudioQuality,
+  type Track,
+} from '@sonora/core';
 import { useQuery } from '@tanstack/react-query';
 import {
   motion,
@@ -24,6 +28,7 @@ import {
 } from '../../design-system/components.js';
 import { usePlayer, usePlayerTime } from '../../player/PlayerContext.js';
 import { buildResumeEntries } from '../../resume.js';
+import { QualitySeal } from '../../studio/QualitySeal.js';
 import { CoverTile, Shelf, ShelfHeading } from '../../studio/CatalogParts.js';
 import { MOOD_FIELD_BY_ID, MoodTile } from '../../studio/MoodTile.js';
 import { SPRING } from '../../studio/motion.js';
@@ -138,6 +143,7 @@ function HomeHero({
   title,
   artist,
   coverSrc,
+  quality,
   flightKey,
   isPlaying,
   onOpen,
@@ -146,6 +152,7 @@ function HomeHero({
   title: string;
   artist: string;
   coverSrc: string | null;
+  quality?: AudioQuality | null | undefined;
   flightKey?: string | undefined;
   isPlaying: boolean;
   onOpen?: (() => void) | undefined;
@@ -207,6 +214,9 @@ function HomeHero({
             size="fill"
             className="rounded-none"
           />
+          <span className="hidden md:block">
+            <QualitySeal quality={quality} size="hero" />
+          </span>
         </motion.button>
         <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end gap-4 bg-gradient-to-t from-black/85 via-black/45 to-transparent p-5 pt-28 sm:p-7 sm:pt-36 md:bottom-8 md:left-[360px] md:right-8 md:bg-none md:p-0">
           <div className="min-w-0 flex-1">
@@ -540,6 +550,11 @@ export function HomeCatalogView(props: CatalogSharedProps) {
               ? sonoraApi.getCoverUrl(heroAlbumId ?? heroTrack.id, '512')
               : null
           }
+          quality={
+            featuredAlbum
+              ? featuredAlbum.quality
+              : resolveAudioQuality(heroTrack)
+          }
           flightKey={heroAlbumId ? `album-${heroAlbumId}` : undefined}
           isPlaying={
             (isHeroAlbumCurrent || isHeroTrackCurrent) && player.isPlaying
@@ -667,6 +682,7 @@ export function HomeCatalogView(props: CatalogSharedProps) {
                     : null
                 }
                 isPlaying={player.currentItem?.track.albumId === album.id}
+                quality={album.quality}
                 flightKey={`album-${album.id}`}
                 openLabel={`Album ${title} öffnen`}
                 onOpen={() => {
@@ -763,6 +779,7 @@ export function HomeCatalogView(props: CatalogSharedProps) {
                   ? sonoraApi.getCoverUrl(gem.albumId ?? gem.id, '256')
                   : null
               }
+              quality={resolveAudioQuality(gem)}
               isPlaying={player.currentItem?.track.id === gem.id}
               openLabel={`${gem.title} abspielen`}
               onOpen={() => {
