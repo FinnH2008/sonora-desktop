@@ -4,12 +4,18 @@ import {
   type AlbumReleaseType,
   isCloudMetadataHost,
   isPrivateOrReservedIpAddress,
+  isVariousArtists,
   NotFoundError,
   type OnlineAlbumCandidate,
   type OnlineArtistCandidate,
+  type OnlineTrackCandidate,
+  UpstreamError,
   validateExternalServiceUrl,
   ValidationError,
+  VARIOUS_ARTISTS_MBID,
 } from '@sonora/core';
+import type { AlbumToMatch } from '@sonora/db';
+import type { ReleaseDetails } from './album-matcher.js';
 
 export const DEFAULT_MUSICBRAINZ_BASE_URL = 'https://musicbrainz.org';
 export const DEFAULT_COVER_ART_ARCHIVE_BASE_URL = 'https://coverartarchive.org';
@@ -106,6 +112,24 @@ export interface OnlineMetadataClient {
     limit?: number | undefined;
     signal?: AbortSignal | undefined;
   }): Promise<OnlineAlbumCandidate[]>;
+  /** Wirft `UpstreamError`, wenn MusicBrainz nicht antwortet. */
+  searchTrackCandidates(params: {
+    query: string;
+    artist?: string | undefined;
+    durationMs?: number | undefined;
+    limit?: number | undefined;
+    signal?: AbortSignal | undefined;
+  }): Promise<OnlineTrackCandidate[]>;
+  /**
+   * Holt mögliche Veröffentlichungen eines Albums samt Titellisten. Wirft
+   * `UpstreamError`, wenn MusicBrainz nicht antwortet.
+   */
+  findAlbumReleases(params: {
+    album: AlbumToMatch;
+    signal?: AbortSignal | undefined;
+    /** Prüft nach jeder Liste, ob sich das Weitersuchen erübrigt. */
+    isEnough: (release: ReleaseDetails) => boolean;
+  }): Promise<ReleaseDetails[]>;
   searchArtistCandidates(params: {
     query: string;
     limit?: number | undefined;
@@ -124,6 +148,7 @@ interface MusicBrainzTag {
 
 interface MusicBrainzReleaseGroup {
   id?: string;
+  'first-release-date'?: string;
   'primary-type'?: string;
   'secondary-types'?: string[];
 }
@@ -135,8 +160,22 @@ interface MusicBrainzRelease {
   status?: string;
   country?: string;
   score?: number;
-  'artist-credit'?: Array<{ name?: string; artist?: { name?: string } }>;
+  'artist-credit'?: Array<{
+    name?: string;
+    artist?: { id?: string; name?: string };
+  }>;
   'release-group'?: MusicBrainzReleaseGroup;
+  'track-count'?: number;
+  media?: Array<{
+    position?: number;
+    track?: Array<{ number?: string }>;
+    tracks?: Array<{
+      position?: number;
+      title?: string;
+      length?: number | null;
+      recording?: MusicBrainzRecording;
+    }>;
+  }>;
   tags?: MusicBrainzTag[];
 }
 
@@ -148,6 +187,8 @@ interface MusicBrainzRecording {
   id?: string;
   title?: string;
   score?: number;
+  length?: number | null;
+  'artist-credit'?: MusicBrainzRelease['artist-credit'];
   releases?: MusicBrainzRelease[];
   tags?: MusicBrainzTag[];
 }
@@ -222,6 +263,42 @@ export function isFreeLicense(license: string): boolean {
 
 function normalizeTextForCompare(value: string): string {
   return value.normalize('NFC').trim().toLocaleLowerCase('en-US');
+}
+
+/** „Song (feat. Anna) [Remastered 2011]“ → „song“ */
+function reduceTrackTitle(value: string): string {
+  return normalizeTextForCompare(
+    value
+      .replace(/[\u2018\u2019\u02bc]/g, "'")
+      .replace(/\s*[([][^)\]]*[)\]]/g, ' ')
+      .replace(/\s+(?:feat\.?|ft\.?)\s.*$/i, ' ')
+      .replace(/\s+/g, ' '),
+  );
+}
+
+/** Das eigentliche Album zählt mehr als Single, Sampler oder Konzert. */
+const RELEASE_TYPE_ORDER: ReadonlyArray<AlbumReleaseType | null> = [
+  'album',
+  'ep',
+  'single',
+  'soundtrack',
+  'compilation',
+  'live',
+  null,
+];
+const LENGTH_TOLERANCE_MS = 6000;
+/** Mehr Titellisten holt der Abgleich je Album nicht; jede kostet eine Sekunde. */
+const MAX_RELEASES_PER_ALBUM = 5;
+
+function joinArtistCredit(
+  credit: MusicBrainzRelease['artist-credit'],
+): string | null {
+  return (
+    credit
+      ?.map((entry) => entry.name ?? entry.artist?.name ?? '')
+      .filter(Boolean)
+      .join(', ') || null
+  );
 }
 
 function escapeLucenePhrase(value: string): string {
@@ -351,6 +428,39 @@ async function sleepWithAbort(ms: number, signal?: AbortSignal): Promise<void> {
     timer.unref();
     signal?.addEventListener('abort', onAbort, { once: true });
   });
+}
+
+function toReleaseDetails(release: MusicBrainzRelease): ReleaseDetails | null {
+  if (!release.id || !release.title) return null;
+  const group = release['release-group'];
+  return {
+    id: release.id,
+    title: release.title,
+    artistName: joinArtistCredit(release['artist-credit']),
+    isVariousArtists:
+      release['artist-credit']?.[0]?.artist?.id === VARIOUS_ARTISTS_MBID,
+    releaseGroupId: group?.id ?? null,
+    releaseYear:
+      parseReleaseYear(group?.['first-release-date']) ??
+      parseReleaseYear(release.date),
+    releaseType: mapReleaseGroupType(group),
+    isOfficial: !release.status || release.status === 'Official',
+    tracks: (release.media ?? []).flatMap((medium, index) =>
+      (medium.tracks ?? []).flatMap((track, place) =>
+        track.recording?.id
+          ? [
+              {
+                recordingId: track.recording.id,
+                title: track.title ?? track.recording.title ?? '',
+                discNumber: medium.position ?? index + 1,
+                trackNumber: track.position ?? place + 1,
+                lengthMs: track.length ?? track.recording.length ?? null,
+              },
+            ]
+          : [],
+      ),
+    ),
+  };
 }
 
 export function createOnlineMetadataClient(
@@ -646,6 +756,35 @@ export function createOnlineMetadataClient(
     }
 
     return null;
+  }
+
+  /** Wie `fetchJsonSafely`, unterscheidet aber „gibt es nicht“ von „gestört“. */
+  async function askMusicBrainz<T>(
+    path: string,
+    signal?: AbortSignal,
+  ): Promise<T | null> {
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      try {
+        const response = await ssrfSafeFetch(
+          `${mbBase}${path}`,
+          'application/json',
+          signal,
+          true,
+        );
+        if (response?.ok) return (await response.json()) as T;
+        if (response?.status === 404 || response?.status === 400) return null;
+      } catch {
+        // Netz weg, Name nicht auflösbar, Antwort abgeschnitten: noch einmal.
+      }
+      if (signal?.aborted) break;
+      // 503 heißt „zu schnell“; kurz warten hilft fast immer.
+      if (attempt < 2) {
+        await sleepWithAbort(minIntervalMs * 3 * (attempt + 1), signal);
+      }
+    }
+    throw new UpstreamError(
+      'MusicBrainz ist gerade nicht erreichbar. Tippe später noch einmal auf „Neu taggen“.',
+    );
   }
 
   function stripEditionSuffixes(value: string): string {
@@ -1203,6 +1342,179 @@ export function createOnlineMetadataClient(
         });
       }
       return results;
+    },
+
+    async searchTrackCandidates({
+      query,
+      artist,
+      durationMs,
+      limit = 8,
+      signal,
+    }): Promise<OnlineTrackCandidate[]> {
+      const wanted = reduceTrackTitle(query);
+      const searchFor = async (
+        title: string,
+      ): Promise<MusicBrainzRecording[]> => {
+        const phrase = escapeLucenePhrase(title);
+        if (!phrase) return [];
+        const terms = [`recording:"${phrase}"`];
+        const cleanArtist = artist?.trim();
+        if (cleanArtist && cleanArtist !== 'Unknown Artist') {
+          terms.push(`artist:"${escapeLucenePhrase(cleanArtist)}"`);
+        }
+        const data = await fetchJsonSafely<MusicBrainzRecordingSearchResponse>(
+          `${mbBase}/ws/2/recording?query=${encodeURIComponent(terms.join(' AND '))}&fmt=json&limit=25`,
+          signal,
+          true,
+        );
+        if (!data) {
+          throw new UpstreamError('MusicBrainz antwortet gerade nicht.');
+        }
+        return data.recordings ?? [];
+      };
+      let recordings = await searchFor(query.trim());
+      if (
+        recordings.length === 0 &&
+        wanted &&
+        wanted !== normalizeTextForCompare(query)
+      ) {
+        recordings = await searchFor(wanted);
+      }
+
+      const found = recordings.flatMap((recording) => {
+        const isSameTitle =
+          wanted !== '' && reduceTrackTitle(recording.title ?? '') === wanted;
+        const isSameLength =
+          !durationMs ||
+          !recording.length ||
+          Math.abs(recording.length - durationMs) <= LENGTH_TOLERANCE_MS;
+        return (recording.releases ?? []).flatMap((release) => {
+          if (!recording.id || !recording.title) return [];
+          if (!release.id || !release.title) return [];
+          const group = release['release-group'];
+          const releaseType = mapReleaseGroupType(group);
+          const medium = release.media?.[0];
+          const trackNumber = Number(medium?.track?.[0]?.number);
+          const candidate: OnlineTrackCandidate = {
+            kind: 'track',
+            mbid: recording.id,
+            title: recording.title,
+            artistName: joinArtistCredit(recording['artist-credit']),
+            albumMbid: release.id,
+            releaseGroupId: group?.id ?? null,
+            albumTitle: release.title,
+            releaseYear: parseReleaseYear(release.date),
+            releaseType,
+            trackNumber:
+              Number.isInteger(trackNumber) && trackNumber > 0
+                ? trackNumber
+                : null,
+            discNumber: medium?.position ? medium.position : null,
+            coverPreviewUrl: group?.id
+              ? `${caaBase}/release-group/${encodeURIComponent(group.id)}/front-250`
+              : `${caaBase}/release/${encodeURIComponent(release.id)}/front-250`,
+            isConfident: isSameTitle && isSameLength,
+          };
+          const order = [
+            isSameTitle ? 0 : 1,
+            isSameLength ? 0 : 1,
+            release.status && release.status !== 'Official' ? 1 : 0,
+            RELEASE_TYPE_ORDER.indexOf(releaseType),
+            candidate.releaseYear ?? 9999,
+          ];
+          return [{ candidate, order }];
+        });
+      });
+      found.sort((a, b) => {
+        for (const [index, value] of a.order.entries()) {
+          const difference = value - (b.order[index] ?? 0);
+          if (difference !== 0) return difference;
+        }
+        return 0;
+      });
+      const seen = new Set<string>();
+      return found
+        .map((entry) => entry.candidate)
+        .filter((candidate) => {
+          const key = candidate.releaseGroupId ?? candidate.albumMbid;
+          if (seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        })
+        .slice(0, Math.max(1, Math.min(10, limit)));
+    },
+
+    async findAlbumReleases({
+      album,
+      signal,
+      isEnough,
+    }): Promise<ReleaseDetails[]> {
+      const found: ReleaseDetails[] = [];
+      const seen = new Set<string>();
+      const load = async (releaseId: string): Promise<boolean> => {
+        if (seen.has(releaseId)) return false;
+        seen.add(releaseId);
+        const data = await askMusicBrainz<MusicBrainzRelease>(
+          `/ws/2/release/${encodeURIComponent(releaseId)}?inc=recordings+artist-credits+release-groups&fmt=json`,
+          signal,
+        );
+        const details = data ? toReleaseDetails(data) : null;
+        if (!details) return false;
+        found.push(details);
+        return isEnough(details);
+      };
+
+      if (album.releaseId && (await load(album.releaseId))) return found;
+
+      const count = album.tracks.length;
+      const isSampler = isVariousArtists(album.artistName ?? '');
+      const search = async (title: string): Promise<MusicBrainzRelease[]> => {
+        const terms = [`release:"${escapeLucenePhrase(title)}"`];
+        if (
+          !isSampler &&
+          album.artistName &&
+          album.artistName !== 'Unknown Artist'
+        ) {
+          terms.push(`artist:"${escapeLucenePhrase(album.artistName)}"`);
+        } else if (isSampler) {
+          terms.push(`arid:${VARIOUS_ARTISTS_MBID}`);
+        }
+        const data = await askMusicBrainz<MusicBrainzReleaseSearchResponse>(
+          `/ws/2/release?query=${encodeURIComponent(terms.join(' AND '))}&fmt=json&limit=50`,
+          signal,
+        );
+        return data?.releases ?? [];
+      };
+      let candidates = await search(album.title);
+      const shorter = stripEditionSuffixes(album.title);
+      if (candidates.length === 0 && shorter && shorter !== album.title) {
+        candidates = await search(shorter);
+      }
+      // Fast volle Alben zuerst, danach je Album nur wenige Pressungen.
+      const perGroup = new Map<string, number>();
+      const ordered = candidates
+        .filter((item) => (item['track-count'] ?? count) >= count * 0.9)
+        .sort(
+          (a, b) =>
+            Number(b['release-group']?.id === album.releaseGroupId) -
+              Number(a['release-group']?.id === album.releaseGroupId) ||
+            Math.abs((a['track-count'] ?? 0) - count) -
+              Math.abs((b['track-count'] ?? 0) - count) ||
+            Number(b.status === 'Official') - Number(a.status === 'Official') ||
+            (b.score ?? 0) - (a.score ?? 0),
+        )
+        .filter((item) => {
+          const group = item['release-group']?.id ?? item.id ?? '';
+          const used = perGroup.get(group) ?? 0;
+          perGroup.set(group, used + 1);
+          return used < 2;
+        })
+        .slice(0, MAX_RELEASES_PER_ALBUM);
+      for (const { id } of ordered) {
+        if (signal?.aborted) break;
+        if (id) await load(id);
+      }
+      return found;
     },
 
     async searchArtistCandidates({

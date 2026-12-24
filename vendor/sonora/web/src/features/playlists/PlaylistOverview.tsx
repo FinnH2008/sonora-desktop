@@ -15,6 +15,7 @@ import { usePlayer } from '../../player/PlayerContext.js';
 import { CoverTile } from '../../studio/CatalogParts.js';
 import { SearchIcon } from '../../studio/icons.js';
 import { SPRING } from '../../studio/motion.js';
+import { OccasionShelf } from '../occasions/OccasionShelf.js';
 import { CreatePlaylistSheet } from './CreatePlaylist.js';
 import { CoverFlow } from './CoverFlow.js';
 import { describeTracks, type PlaylistUi } from './playlist-helpers.js';
@@ -150,10 +151,12 @@ function PlaylistTile({
 }
 
 export function PlaylistOverview({
+  libraryId,
   currentUserId,
   ui,
   onNavigate,
 }: {
+  libraryId?: string | undefined;
   currentUserId: string;
   ui: PlaylistUi;
   onNavigate: (route: PlaylistRoute) => void;
@@ -319,6 +322,13 @@ export function PlaylistOverview({
           ))}
         </div>
       )}
+
+      <OccasionShelf
+        libraryId={libraryId}
+        onOpen={(id) => {
+          onNavigate({ kind: 'occasion', id });
+        }}
+      />
 
       <CreatePlaylistSheet
         open={createOpen}

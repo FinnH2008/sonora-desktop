@@ -234,6 +234,31 @@ describe('Mitnehmen', () => {
     expect((await ask('/api/v1/albums/a1')).status).toBe(503);
   });
 
+  it('hat offline die passenden Lieder für ein Fest', async () => {
+    await take('track', 't3');
+    await take('track', 't4');
+    await goOffline();
+    const list = await read<{
+      occasions: { id: string; trackCount: number }[];
+    }>('/api/v1/occasions');
+    expect(list.occasions[0]).toMatchObject({
+      id: 'weihnachten',
+      trackCount: 1,
+    });
+    const detail = await read<{ tracks: { id: string }[] }>(
+      '/api/v1/occasions/weihnachten',
+    );
+    expect(detail.tracks.map((track) => track.id)).toEqual(['t4']);
+  });
+
+  it('zeigt offline keinen Download der KI, der stehen geblieben ist', async () => {
+    await take('track', 't3');
+    const path = '/api/v1/ai-playlists/status';
+    expect(await read(path)).toMatchObject({ download: { percent: 43 } });
+    await goOffline();
+    expect(await read(path)).toMatchObject({ enabled: true, download: null });
+  });
+
   it('behält Titel, die noch in einer anderen Sammlung stecken', async () => {
     await take('album', 'a1');
     await take('playlist', 'p1');

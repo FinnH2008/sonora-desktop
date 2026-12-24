@@ -41,6 +41,7 @@ import {
 } from './admin-model.js';
 import { FolderSheet } from './FolderSheet.js';
 import { InspectorBlock } from './InspectorBlock.js';
+import { RetagSheet } from './RetagSheet.js';
 import { TapeKey, TapeMachine } from './TapeMachine.js';
 import { useAdminAction } from './useAdminAction.js';
 
@@ -327,6 +328,7 @@ export function MusicPanel() {
     };
   }, [isLooking]);
   const [isBrowsing, setIsBrowsing] = useState(false);
+  const [isRetagOpen, setIsRetagOpen] = useState(false);
   const [openLibraryId, setOpenLibraryId] = useState<string | null>(null);
 
   const librariesQuery = useQuery({
@@ -511,13 +513,13 @@ export function MusicPanel() {
             }}
           />
           <TapeKey
-            label="Angaben neu lesen"
+            label="Alles neu taggen"
             icon={<DiscIcon size={20} />}
             isDown={state.key === 'tags' || busy === 'tags'}
             percent={percentFor('tags')}
             disabled={libraries.length === 0 || busy !== null}
             onClick={() => {
-              void enrich(true);
+              setIsRetagOpen(true);
             }}
           />
           <TapeKey
@@ -545,6 +547,25 @@ export function MusicPanel() {
           />
         </div>
       </TapeMachine>
+      <RetagSheet
+        open={isRetagOpen}
+        enrichment={enrichment}
+        onClose={() => {
+          setIsRetagOpen(false);
+        }}
+        onRetag={() => {
+          setIsRetagOpen(false);
+          void run(
+            'tags',
+            () => sonoraApi.adminRunEnrichment({ retag: true }),
+            [['admin', 'enrichment'], ['catalog']],
+          );
+        }}
+        onReadFiles={() => {
+          setIsRetagOpen(false);
+          void enrich(true);
+        }}
+      />
 
       <AdminBlock
         id="admin-libraries"

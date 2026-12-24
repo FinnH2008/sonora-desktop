@@ -19,6 +19,7 @@ import {
 import { AnimatePresence } from 'motion/react';
 import {
   createContext,
+  Fragment,
   type ReactNode,
   useCallback,
   useContext,
@@ -27,6 +28,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { flushSync } from 'react-dom';
 import { sonoraApi } from '../client.js';
 import { useToast } from '../design-system/components.js';
 import { clampSliderValue } from '../design-system/theme.js';
@@ -72,6 +74,7 @@ import {
   WebAudioEffectsController,
 } from './effects-engine.js';
 import { findOfflineStreamUrl } from './offline-cache.js';
+import { useDirectSound } from './useDirectSound.js';
 import { useStreamGuard } from './stream-guard.js';
 import {
   advanceQueueTrack,
@@ -434,9 +437,16 @@ export function PlayerProvider({
     [isRemoteRef, link, readLocalPosition],
   );
 
+  const platformCaps = useMemo(() => detectAudioPlatformCapabilities(), []);
   const [initialPrefs] = useState(() => loadPlayerPrefs());
-  const [volumePercent, setVolumeState] = useState(initialPrefs.volumePercent);
-  const [isMuted, setIsMuted] = useState(initialPrefs.isMuted);
+  // Auf iPhones gelten nur die Tasten am Gerät. Ein alter Wert von anderswo
+  // würde die Musik dort stumm machen, ohne dass ein Regler zu sehen ist.
+  const [volumePercent, setVolumeState] = useState(
+    platformCaps.isIosWebKit ? 100 : initialPrefs.volumePercent,
+  );
+  const [isMuted, setIsMuted] = useState(
+    !platformCaps.isIosWebKit && initialPrefs.isMuted,
+  );
   const [streamFormat, setStreamFormat] = useState<StreamFormatProfile>(
     initialPrefs.streamFormat,
   );
@@ -470,7 +480,6 @@ export function PlayerProvider({
   );
   const automixGlideTimerRef = useRef<number | null>(null);
 
-  const platformCaps = useMemo(() => detectAudioPlatformCapabilities(), []);
   const tenBandEqRef = useRef(tenBandEq);
   tenBandEqRef.current = tenBandEq;
   const replayGainModeRef = useRef(replayGainMode);
@@ -1885,6 +1894,48 @@ export function PlayerProvider({
     ],
   );
 
+  const [deckGeneration, setDeckGeneration] = useState(0);
+  const renewDecks = useCallback(() => {
+    const old = getActiveAudioElement();
+    if (!old || crossfadeInProgressRef.current) return;
+    const src = old.getAttribute('src');
+    const atSec = pendingSeekSecRef.current ?? old.currentTime;
+    effectsControllerRef.current?.close();
+    const controller = new WebAudioEffectsController();
+    controller.setPlaying(isPlayingRef.current);
+    effectsControllerRef.current = controller;
+    const oldDecks = [deck0Ref.current, deck1Ref.current];
+    flushSync(() => {
+      setDeckGeneration((generation) => generation + 1);
+    });
+    for (const deck of oldDecks) {
+      deck?.pause();
+      deck?.removeAttribute('src');
+      deck?.load();
+    }
+    deckLoadedKeysRef.current[getStandbyDeckIndex()] = null;
+    activeDeckReadyRef.current = false;
+    reapplyActiveEffectsRef.current();
+    const fresh = getActiveAudioElement();
+    if (!fresh || !src) return;
+    if (!activeRadioStationRef.current) {
+      pendingSeekSecRef.current = atSec > 0.2 ? atSec : null;
+    }
+    fresh.src = src;
+    fresh.load();
+    if (isPlayingRef.current) void safePlayElement(fresh);
+  }, [getActiveAudioElement, getStandbyDeckIndex, safePlayElement]);
+
+  useDirectSound({
+    isEnabled: platformCaps.isIosWebKit,
+    isPlaying: isPlaying && !isRemote,
+    needsEffects: activePreset.presetId !== 'off' || tenBandEq.enabled,
+    isSilentOnPurpose: isMuted || volumePercent === 0,
+    controllerRef: effectsControllerRef,
+    getDeck: getActiveAudioElement,
+    renewDecks,
+  });
+
   /** Neu laden, und zwar vom Gerät, wenn der Titel dort gesichert ist. */
   const recoverPlayback = useCallback(() => {
     const failedSrc = getActiveAudioElement()?.src;
@@ -2780,16 +2831,25 @@ export function PlayerProvider({
       ms.setActionHandler('nexttrack', () => {
         nextTrack();
       });
-      ms.setActionHandler('seekbackward', (details) => {
-        const offset = details.seekOffset ?? 10;
-        const current = getPositionSec();
-        seekToSeconds(Math.max(0, current - offset));
-      });
-      ms.setActionHandler('seekforward', (details) => {
-        const offset = details.seekOffset ?? 10;
-        const current = getPositionSec();
-        seekToSeconds(current + offset);
-      });
+      // iPhones zeigen sonst „10 Sekunden“ statt „vorheriger“ und „nächster“.
+      const hasSkipKeys = !platformCaps.isIosWebKit;
+      ms.setActionHandler(
+        'seekbackward',
+        hasSkipKeys
+          ? (details) => {
+              const offset = details.seekOffset ?? 10;
+              seekToSeconds(Math.max(0, getPositionSec() - offset));
+            }
+          : null,
+      );
+      ms.setActionHandler(
+        'seekforward',
+        hasSkipKeys
+          ? (details) => {
+              seekToSeconds(getPositionSec() + (details.seekOffset ?? 10));
+            }
+          : null,
+      );
       ms.setActionHandler('seekto', (details) => {
         if (typeof details.seekTime === 'number') {
           seekToSeconds(details.seekTime);
@@ -2805,6 +2865,7 @@ export function PlayerProvider({
     isPlaying,
     nextTrack,
     pauseCurrent,
+    platformCaps.isIosWebKit,
     playCurrent,
     prevTrack,
     seekToSeconds,
@@ -3515,6 +3576,8 @@ export function PlayerProvider({
         syncMediaSessionPosition(e.currentTarget);
       }}
       onPause={(e) => {
+        // Ein ausgetauschter Abspieler hat nichts mehr zu melden.
+        if (e.currentTarget !== getDeckElement(deckIndex)) return;
         if (deckIndex !== activeDeckIndexRef.current || isRemoteRef.current) {
           return;
         }
@@ -3729,8 +3792,10 @@ export function PlayerProvider({
   return (
     <PlayerContext.Provider value={value}>
       <PlayerTimeContext.Provider value={timeValue}>
-        {renderDeckElement(0)}
-        {renderDeckElement(1)}
+        <Fragment key={deckGeneration}>
+          {renderDeckElement(0)}
+          {renderDeckElement(1)}
+        </Fragment>
 
         {children}
 

@@ -3,6 +3,7 @@ import '../features/playlists/stages.css';
 import { useCatalogLookup } from '../features/catalog/useCatalogLookup.js';
 import { AutoPlaylistDetail } from '../features/playlists/AutoPlaylistDetail.js';
 import { DescribePage } from '../features/playlists/DescribePage.js';
+import { OccasionDetail } from '../features/occasions/OccasionDetail.js';
 import { JourneyPage } from '../features/playlists/JourneyPage.js';
 import { MixPage } from '../features/playlists/MixPage.js';
 import type { PlaylistUi } from '../features/playlists/playlist-helpers.js';
@@ -62,6 +63,7 @@ export function PlaylistsView({
     case 'overview':
       return (
         <PlaylistOverview
+          libraryId={libraryId}
           currentUserId={currentUserId}
           ui={ui}
           onNavigate={onNavigate}
@@ -87,6 +89,16 @@ export function PlaylistsView({
             onNavigate({ kind: 'rules', id: route.id });
           }}
           onDeleted={openOverview}
+        />
+      );
+    case 'occasion':
+      return (
+        <OccasionDetail
+          key={route.id}
+          occasionId={route.id}
+          libraryId={libraryId}
+          ui={ui}
+          onSaved={openSavedPlaylist}
         />
       );
     case 'rules':

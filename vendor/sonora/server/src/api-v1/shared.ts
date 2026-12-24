@@ -14,6 +14,7 @@ import type {
   BackgroundAnalysisManager,
   BackgroundEnrichmentManager,
   BackgroundScanManager,
+  OnlineMetadataClient,
 } from '@sonora/scanner';
 import type { AuthContext } from '../auth.js';
 import { resolveCoverVariantPath } from '../cover-http.js';
@@ -44,6 +45,7 @@ export interface RegisterApiV1RoutesOptions {
   radioRelayManager?: RadioRelayManager;
   upnpControlPoint?: UpnpControlPoint;
   lanHttps: LanHttpsController;
+  onlineMetadataClient?: OnlineMetadataClient | undefined;
 }
 
 export interface ApiV1RouteContext {
@@ -63,6 +65,7 @@ export interface ApiV1RouteContext {
   radioRelayManager: RadioRelayManager;
   upnpControlPoint: UpnpControlPoint;
   lanHttps: LanHttpsController;
+  onlineMetadataClient?: OnlineMetadataClient | undefined;
   ensureCatalogAnalyzedIfIdle: () => void;
 }
 

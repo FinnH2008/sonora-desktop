@@ -1,5 +1,13 @@
 import path from 'node:path';
-import { type JobProgress, type Track, ValidationError } from '@sonora/core';
+import {
+  isVariousArtists,
+  type JobProgress,
+  type Track,
+  UpstreamError,
+  ValidationError,
+  VARIOUS_ARTISTS,
+  VARIOUS_ARTISTS_MBID,
+} from '@sonora/core';
 import {
   createRepositories,
   type EnrichTrackArtistCreditInput,
@@ -35,6 +43,7 @@ import {
   splitArtistNames,
   yieldEventLoop,
 } from './metadata-utils.js';
+import { compareAlbum, pickRelease, toAlbumMatch } from './album-matcher.js';
 import {
   createOnlineMetadataClient,
   type OnlineCoverArtResult,
@@ -113,6 +122,7 @@ export type EnrichmentPurpose = 'new' | 'covers' | 'tags';
 
 export interface EnrichmentStatusSnapshot {
   progress: JobProgress | null;
+  albums: { matched: number; total: number; problem: string | null };
   running: boolean;
   discoveredCount: number;
   enrichedCount: number;
@@ -393,13 +403,18 @@ async function prepareTrackEnrichment(
         )
       : ['Unknown Artist'];
 
-  const isCompilation = Boolean(common.compilation);
-  const albumArtistName =
-    common.albumartist?.trim() ||
-    trackSidecar?.albumArtist?.trim() ||
-    (isCompilation
-      ? 'Various Artists'
-      : (parsedArtistNames[0] ?? 'Unknown Artist'));
+  const taggedAlbumArtist =
+    common.albumartist?.trim() || trackSidecar?.albumArtist?.trim() || '';
+  const isSampler =
+    embeddedIds.albumArtistIds.includes(VARIOUS_ARTISTS_MBID) ||
+    isVariousArtists(taggedAlbumArtist);
+  const isCompilation = Boolean(common.compilation) || isSampler;
+  const albumArtistName = isSampler
+    ? VARIOUS_ARTISTS
+    : taggedAlbumArtist ||
+      (isCompilation
+        ? VARIOUS_ARTISTS
+        : (parsedArtistNames[0] ?? 'Unknown Artist'));
 
   const primaryArtistSortName = common.artistsort?.trim() || null;
   const albumArtistSortName = common.albumartistsort?.trim() || null;
@@ -1000,6 +1015,16 @@ export class BackgroundEnrichmentManager {
   private purpose: EnrichmentPurpose = 'new';
   /** Zähler des laufenden Durchgangs. */
   private run = { startedAt: 0, settled: 0, prepared: 0 };
+  private albumRun: Promise<void> | null = null;
+  private albumAbort: AbortController | null = null;
+  private albumProgress: {
+    startedAt: number;
+    done: number;
+    title: string | null;
+  } | null = null;
+  private albumProblem: string | null = null;
+  /** „Alles neu taggen“ fragt MusicBrainz auch ohne die Einstellung. */
+  private isRetagging = false;
   private portraits: { startedAt: number; done: number; total: number } | null =
     null;
 
@@ -1058,6 +1083,100 @@ export class BackgroundEnrichmentManager {
     }
 
     this.launchLoop(requestedLocalOnly);
+  }
+
+  /**
+   * Liest alle Angaben frisch aus den Dateien und vergleicht danach jedes Album
+   * mit MusicBrainz. Von Hand gesetzte Angaben bleiben.
+   */
+  public retag(libraryId?: string): number {
+    if (this.closed || !this.db.open) return 0;
+    const count = this.repos.catalog.requeueTracksForLocalMetadata(
+      libraryId ? { libraryId } : undefined,
+    );
+    this.repos.albumMatches.reopenAll(libraryId);
+    this.isRetagging = true;
+    this.start(libraryId, { localOnly: true, purpose: 'tags' });
+    return count;
+  }
+
+  /** Vergleicht offene Alben; höchstens ein Durchgang läuft gleichzeitig. */
+  public matchAlbums(): Promise<void> {
+    if (this.albumRun) return this.albumRun;
+    if (
+      this.closed ||
+      this.paused ||
+      !this.db.open ||
+      !(
+        this.isRetagging ||
+        readBooleanSetting(this.repos, 'metadata.lookup_enabled', false)
+      )
+    ) {
+      return Promise.resolve();
+    }
+    const controller = new AbortController();
+    this.albumAbort = controller;
+    this.albumProblem = null;
+    this.albumRun = this.runAlbumMatching(controller.signal)
+      .catch((err: unknown) => {
+        if (controller.signal.aborted) return;
+        this.albumProblem =
+          err instanceof UpstreamError
+            ? err.message
+            : 'Der Abgleich der Alben wurde unterbrochen.';
+        this.logger?.warn?.({ err }, 'Album matching stopped');
+      })
+      .finally(() => {
+        this.albumRun = null;
+        this.albumAbort = null;
+        this.albumProgress = null;
+        if (!controller.signal.aborted) this.isRetagging = false;
+      });
+    return this.albumRun;
+  }
+
+  private async runAlbumMatching(signal: AbortSignal): Promise<void> {
+    const client = createOnlineMetadataClient({
+      ...(this.onlineLookupFetch !== undefined
+        ? { fetchImpl: this.onlineLookupFetch }
+        : {}),
+      ...(this.onlineLookupMinIntervalMs !== undefined
+        ? { minIntervalMs: this.onlineLookupMinIntervalMs }
+        : {}),
+    });
+    const { albumMatches } = this.repos;
+    const progress = { startedAt: Date.now(), done: 0, title: null };
+    this.albumProgress = progress;
+    let hasMatches = false;
+    while (!signal.aborted && this.db.open) {
+      const [albumId] = albumMatches.listOpenAlbumIds(1);
+      if (albumId === undefined) break;
+      const album = albumMatches.getAlbum(albumId);
+      if (album) {
+        this.albumProgress = { ...progress, title: album.title };
+        const releases = await client.findAlbumReleases({
+          album,
+          signal,
+          isEnough: (release) => {
+            const { isMatch, distance } = compareAlbum(album, release);
+            return isMatch && distance < 0.05;
+          },
+        });
+        if (signal.aborted || !this.db.open) return;
+        const best = pickRelease(album, releases);
+        if (best) {
+          await retryEnrichmentDbWrite(() => {
+            albumMatches.applyMatch(albumId, toAlbumMatch(album, best));
+          });
+          hasMatches = true;
+        }
+      }
+      await retryEnrichmentDbWrite(() => {
+        albumMatches.markChecked(albumId);
+      });
+      progress.done += 1;
+    }
+    if (hasMatches && !signal.aborted) this.mergeSplitAlbums();
   }
 
   private launchLoop(localOnly: boolean): void {
@@ -1133,8 +1252,16 @@ export class BackgroundEnrichmentManager {
       ...stats,
       running,
       progress: this.describeProgress(running, stats.discoveredCount),
+      albums: {
+        ...this.repos.albumMatches.getStats(),
+        problem: this.albumProblem,
+      },
       currentTrackId: firstActive.done ? null : firstActive.value[0],
-      currentTrackTitle: firstActive.done ? null : firstActive.value[1],
+      currentTrackTitle: firstActive.done
+        ? running
+          ? null
+          : (this.albumProgress?.title ?? null)
+        : firstActive.value[1],
     };
   }
 
@@ -1145,6 +1272,15 @@ export class BackgroundEnrichmentManager {
         kind: this.purpose,
         done: settled + Math.min(prepared, open),
         total: settled + open,
+        elapsedMs: Date.now() - startedAt,
+      };
+    }
+    if (this.albumProgress) {
+      const { startedAt, done } = this.albumProgress;
+      return {
+        kind: 'albums',
+        done,
+        total: done + this.repos.albumMatches.countOpenAlbums(),
         elapsedMs: Date.now() - startedAt,
       };
     }
@@ -1161,6 +1297,7 @@ export class BackgroundEnrichmentManager {
   public pause(): void {
     this.paused = true;
     this.abortController?.abort();
+    this.albumAbort?.abort();
     if (this.wakeResolver) {
       const resolve = this.wakeResolver;
       this.wakeResolver = null;
@@ -1183,6 +1320,9 @@ export class BackgroundEnrichmentManager {
     }
     if (this.artistImageRun) {
       pending.push(this.artistImageRun);
+    }
+    if (this.albumRun) {
+      pending.push(this.albumRun);
     }
     if (pending.length === 0) {
       return;
@@ -1311,7 +1451,19 @@ export class BackgroundEnrichmentManager {
     }
   }
 
+  /** Heilt Alben, die beim Einlesen in mehrere Teile zerfallen sind. */
+  public mergeSplitAlbums(): void {
+    if (this.closed || !this.db.open) return;
+    try {
+      const merged = this.repos.catalog.mergeSplitAlbums();
+      if (merged > 0) this.logger?.info?.({ merged }, 'Merged split albums');
+    } catch (err) {
+      this.logger?.warn?.({ err }, 'Merging split albums failed');
+    }
+  }
+
   private safeNotifyLibraryEnriched(libraryId: string): void {
+    this.mergeSplitAlbums();
     if (!this.onLibraryEnriched) {
       return;
     }
@@ -1636,14 +1788,16 @@ export class BackgroundEnrichmentManager {
     }
 
     if (
-      !localOnly &&
+      (!localOnly || this.isRetagging) &&
       !this.paused &&
       !this.closed &&
       !signal.aborted &&
       this.db.open
     ) {
-      // Decouple slow rate-limited external artist portrait fetches so scan/sync completion never stalls
-      void this.enrichArtistImages(signal);
+      // Decouple slow rate-limited external lookups so scan/sync completion never stalls
+      void this.matchAlbums().then(() =>
+        localOnly ? 0 : this.enrichArtistImages(signal),
+      );
     }
   }
 }

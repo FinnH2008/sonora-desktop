@@ -924,6 +924,7 @@ export async function scanLibrary(
         await retryDbWrite(() => repos.catalog.pruneOrphanedEntities());
         prunedOrphans = true;
       }
+      await retryDbWrite(() => repos.catalog.mergeSplitAlbums());
     }
 
     if (options.signal?.aborted) {

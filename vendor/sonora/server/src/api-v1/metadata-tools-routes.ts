@@ -97,6 +97,9 @@ async function resolveArtworkPayload(body: unknown): Promise<{
 
 export function registerMetadataToolsRoutes(ctx: ApiV1RouteContext): void {
   const { app, config, repos, requireAdmin } = ctx;
+  // Ein gemeinsamer Zugang, damit alle Suchen zusammen MusicBrainz'
+  // Grenze von einer Anfrage pro Sekunde einhalten.
+  const client = ctx.onlineMetadataClient ?? createOnlineMetadataClient();
 
   app.post<{ Params: { id: string } }>(
     '/api/v1/albums/:id/artwork',
@@ -162,7 +165,20 @@ export function registerMetadataToolsRoutes(ctx: ApiV1RouteContext): void {
           parsed.error.issues[0]?.message ?? 'Ungültige Suchanfrage',
         );
       }
-      const client = createOnlineMetadataClient();
+      if (parsed.data.kind === 'track') {
+        const { trackId, query, artist, limit } = parsed.data;
+        const track = trackId ? repos.catalog.getTrackById(trackId) : null;
+        const mainArtist = track
+          ? repos.catalog.getTrackArtists(track.id)[0]?.artistName
+          : undefined;
+        const candidates = await client.searchTrackCandidates({
+          query,
+          artist: artist ?? mainArtist,
+          durationMs: track?.durationMs,
+          limit,
+        });
+        return reply.status(200).send({ candidates });
+      }
       const candidates =
         parsed.data.kind === 'album'
           ? await client.searchReleaseCandidates({

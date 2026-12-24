@@ -1433,6 +1433,7 @@ export class WebAudioEffectsController {
   private analyserBins: Uint8Array<ArrayBuffer> | null = null;
 
   private isPlaying = false;
+  private lastSignalCheckSec = -1;
   private lastIrSignature = '';
   private workletLoaded = false;
   private idleSuspendTimer: ReturnType<typeof setTimeout> | null = null;
@@ -1444,6 +1445,31 @@ export class WebAudioEffectsController {
 
   public getAudioContextState(): AudioContextState | 'uninitialized' {
     return this.ctx ? this.ctx.state : 'uninitialized';
+  }
+
+  /** Kommt am Ausgang gerade irgendetwas an? Reine Nullen heißen: nichts. */
+  public hasSignal(): boolean {
+    if (!this.ctx || !this.analyserNode || this.ctx.state !== 'running') {
+      return false;
+    }
+    // Steht die Uhr, liefert der Analysator nur noch alte Werte.
+    const isClockRunning = this.ctx.currentTime !== this.lastSignalCheckSec;
+    this.lastSignalCheckSec = this.ctx.currentTime;
+    if (!isClockRunning) return false;
+    const samples = new Float32Array(this.analyserNode.fftSize);
+    this.analyserNode.getFloatTimeDomainData(samples);
+    return samples.some((sample) => sample !== 0);
+  }
+
+  /** Gibt alles frei. Danach ist dieser Klang-Teil nicht mehr zu gebrauchen. */
+  public close(): void {
+    if (this.idleSuspendTimer) clearTimeout(this.idleSuspendTimer);
+    this.idleSuspendTimer = null;
+    const ctx = this.ctx;
+    this.ctx = null;
+    if (ctx && ctx.state !== 'closed') {
+      void ctx.close().catch(() => undefined);
+    }
   }
 
   public getAnalyserFftSize(): number {

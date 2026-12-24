@@ -24,6 +24,7 @@ import {
   BackgroundAnalysisManager,
   BackgroundEnrichmentManager,
   BackgroundScanManager,
+  type OnlineMetadataClient,
 } from '@sonora/scanner';
 import { registerApiV1Routes } from './api-v1.js';
 import { registerAuthAndSetupRoutes } from './auth.js';
@@ -76,6 +77,7 @@ export interface BuildServerOptions {
   webhookDispatcher?: WebhookDispatcher;
   radioRelayManager?: RadioRelayManager;
   upnpControlPoint?: UpnpControlPoint;
+  onlineMetadataClient?: OnlineMetadataClient;
 }
 
 const currentDir = path.dirname(fileURLToPath(import.meta.url));
@@ -577,6 +579,7 @@ export async function buildServer(
     radioRelayManager,
     upnpControlPoint,
     lanHttps,
+    onlineMetadataClient: options.onlineMetadataClient,
   };
   if (options.librarySync !== undefined) {
     apiV1Options.librarySync = options.librarySync;

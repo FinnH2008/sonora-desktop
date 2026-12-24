@@ -1,4 +1,4 @@
-import type { Album, Playlist, Track } from '@sonora/core';
+import type { Album, OccasionId, Playlist, Track } from '@sonora/core';
 import { formatDurationSeconds } from '../../design-system/theme.js';
 
 export interface CatalogSharedProps {
@@ -15,6 +15,7 @@ export interface CatalogSharedProps {
   onAddTrackToPlaylist: (playlistId: string, trackId: string) => void;
   onSelectArtist: (artistId: string) => void;
   onSelectAlbum: (albumId: string) => void;
+  onOpenOccasion: (id: OccasionId) => void;
   onOpenAlbums?: (() => void) | undefined;
   onOpenGalaxy?: (() => void) | undefined;
   onOpenTitles?: (() => void) | undefined;

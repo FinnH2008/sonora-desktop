@@ -190,6 +190,7 @@ export interface AlbumRow {
   cover_art_path: string | null;
   replaygain_album_gain: number | null;
   replaygain_album_peak: number | null;
+  matched_at?: string | null;
   metadata_locked_fields_json: string;
   created_at: string;
   updated_at: string;

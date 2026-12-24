@@ -2,7 +2,6 @@ export {
   AI_RERANK_MAX_CANDIDATES,
   aiCandidatePoolSize,
   getAiPlaylistsStatus,
-  groundTranslationInPrompt,
   type ResolvedAiLlmConfig,
   resolveAiLlmConfig,
   sanitizeUntrustedCatalogText,

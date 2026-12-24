@@ -245,6 +245,9 @@ export function localizeCatalogLabel(value: string): string {
   const lower = trimmed.toLowerCase();
   if (lower === 'unknown artist') return 'Unbekannter Künstler';
   if (lower === 'unknown album') return 'Unbekanntes Album';
+  if (lower === '[standalone recordings]' || lower === '[non-album tracks]') {
+    return 'Titel ohne Album';
+  }
   if (lower === 'unknown track') return 'Unbekannter Titel';
   return value;
 }

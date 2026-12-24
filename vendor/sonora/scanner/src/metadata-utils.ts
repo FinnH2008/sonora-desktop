@@ -1981,10 +1981,6 @@ export function deriveAlbumReleaseType(params: {
     if (/\bsingle\b/.test(joinedCandidates)) return 'single';
   }
 
-  if (params.isCompilation) {
-    return 'compilation';
-  }
-
   const lowerTitle = params.albumTitle.toLowerCase();
   const lowerGenres = params.genres.map((g) => g.toLowerCase());
   if (
@@ -2001,6 +1997,9 @@ export function deriveAlbumReleaseType(params: {
     )
   ) {
     return 'live';
+  }
+  if (params.isCompilation) {
+    return 'compilation';
   }
   if (/[[(]\s*ep\s*[)\]]|\bep$/.test(lowerTitle)) {
     return 'ep';

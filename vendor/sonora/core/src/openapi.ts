@@ -1162,6 +1162,41 @@ export function buildOpenApiV1Spec(
           },
         },
       },
+      '/api/v1/occasions': {
+        get: {
+          operationId: 'listOccasions',
+          summary:
+            'List playlists for festive days (Christmas, New Year, birthday, carnival, Valentine, Halloween) with how many tracks of the library fit',
+          security: [{ sessionCookie: [] }, { bearerApiKey: [] }],
+          parameters: [
+            { name: 'libraryId', in: 'query', schema: { type: 'string' } },
+          ],
+          responses: {
+            '200': { description: 'Occasions with track counts' },
+          },
+        },
+      },
+      '/api/v1/occasions/{id}': {
+        get: {
+          operationId: 'getOccasion',
+          summary:
+            'Get the tracks for a festive day; the order changes once a day',
+          security: [{ sessionCookie: [] }, { bearerApiKey: [] }],
+          parameters: [
+            {
+              name: 'id',
+              in: 'path',
+              required: true,
+              schema: { type: 'string' },
+            },
+            { name: 'libraryId', in: 'query', schema: { type: 'string' } },
+          ],
+          responses: {
+            '200': { description: 'Occasion with its tracks' },
+            '404': { description: 'Unknown occasion' },
+          },
+        },
+      },
       '/api/v1/galaxy': {
         get: {
           operationId: 'getMusicGalaxy',
@@ -1672,7 +1707,10 @@ export function buildOpenApiV1Spec(
             'Check whether local LLM natural-language playlist generation is enabled',
           security: [{ sessionCookie: [] }, { bearerApiKey: [] }],
           responses: {
-            '200': { description: 'AI playlist service status' },
+            '200': {
+              description:
+                'AI playlist service status; `download` shows a running model download, `problem` why the last one failed',
+            },
           },
         },
       },
@@ -2673,6 +2711,12 @@ export function buildOpenApiV1Spec(
                     libraryId: { type: 'string' },
                     missingCoversOnly: { type: 'boolean', default: true },
                     localOnly: { type: 'boolean', default: false },
+                    retag: {
+                      type: 'boolean',
+                      default: false,
+                      description:
+                        'Re-read all tags, then compare every album with MusicBrainz; ignores the other options',
+                    },
                     waitForCompletion: { type: 'boolean', default: false },
                   },
                 },
@@ -3099,12 +3143,13 @@ export function buildOpenApiV1Spec(
         post: {
           operationId: 'searchOnlineMetadata',
           summary:
-            'Search MusicBrainz and Cover Art Archive for album or artist metadata candidates (admin only)',
+            'Search MusicBrainz and Cover Art Archive for album, artist or track metadata candidates; a track search returns the releases the recording appeared on (admin only)',
           security: [{ sessionCookie: [] }, { bearerApiKey: [] }],
           responses: {
             '200': { description: 'Matching online metadata candidates' },
             '400': { description: 'Invalid search query' },
             '403': { description: 'Admin role required' },
+            '502': { description: 'MusicBrainz did not answer (track search)' },
           },
         },
       },

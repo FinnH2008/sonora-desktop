@@ -34,6 +34,9 @@ import type {
   CustomAudioPreset,
   DecadeRadioResponse,
   DiscoveryHubsResponse,
+  OccasionDetailResponse,
+  OccasionId,
+  OccasionsResponse,
   AlarmsResponse,
   GalaxyResponse,
   SaveAlarmRequest,
@@ -1365,6 +1368,7 @@ export function createSonoraApiClient(options: SonoraClientOptions = {}) {
       libraryId?: string | undefined;
       missingCoversOnly?: boolean | undefined;
       localOnly?: boolean | undefined;
+      retag?: boolean | undefined;
       waitForCompletion?: boolean | undefined;
     }): Promise<{
       requeuedCount: number;
@@ -1430,6 +1434,21 @@ export function createSonoraApiClient(options: SonoraClientOptions = {}) {
     getDiscoveryHubs(libraryId?: string): Promise<DiscoveryHubsResponse> {
       const qs = buildQuery({ libraryId });
       return requestJson<DiscoveryHubsResponse>(`/api/v1/discover/hubs${qs}`);
+    },
+
+    listOccasions(libraryId?: string): Promise<OccasionsResponse> {
+      return requestJson<OccasionsResponse>(
+        `/api/v1/occasions${buildQuery({ libraryId })}`,
+      );
+    },
+
+    getOccasion(
+      id: OccasionId,
+      libraryId?: string,
+    ): Promise<OccasionDetailResponse> {
+      return requestJson<OccasionDetailResponse>(
+        `/api/v1/occasions/${id}${buildQuery({ libraryId })}`,
+      );
     },
 
     getSimilarArtists(

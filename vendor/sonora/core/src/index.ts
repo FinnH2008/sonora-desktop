@@ -322,6 +322,7 @@ export {
 export {
   DEFAULT_AI_LLM_MODEL,
   DEFAULT_AI_LLM_TIMEOUT_MS,
+  FORMER_DEFAULT_AI_LLM_MODEL,
   DEFAULT_APP_NAME,
   MAX_JAM_QUEUE_ITEMS,
 } from './constants.js';
@@ -404,7 +405,10 @@ export {
   MusicalKeySchema,
   type MusicalScale,
   MusicalScaleSchema,
+  isVariousArtists,
   normalizeCatalogKey,
+  VARIOUS_ARTISTS,
+  VARIOUS_ARTISTS_MBID,
   type PartyGuestEntry,
   PartyGuestEntrySchema,
   type PartyPermissions,
@@ -525,6 +529,8 @@ export {
   OnlineArtistCandidateSchema,
   type OnlineMetadataCandidate,
   OnlineMetadataCandidateSchema,
+  type OnlineTrackCandidate,
+  OnlineTrackCandidateSchema,
   type OnlineMetadataSearchRequest,
   OnlineMetadataSearchRequestSchema,
   type OnlineMetadataSearchResponse,
@@ -589,3 +595,18 @@ export {
   type ToggleAlarmRequest,
   ToggleAlarmRequestSchema,
 } from './alarms.js';
+export {
+  fitsOccasion,
+  getOccasion,
+  type Occasion,
+  type OccasionDetailResponse,
+  OccasionDetailResponseSchema,
+  type OccasionId,
+  OccasionIdSchema,
+  occasionOn,
+  OCCASIONS,
+  type OccasionsResponse,
+  OccasionsResponseSchema,
+  type OccasionSummary,
+  OccasionSummarySchema,
+} from './occasions.js';

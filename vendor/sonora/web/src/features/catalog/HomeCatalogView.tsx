@@ -40,6 +40,7 @@ import {
 } from './catalogTypes.js';
 import { GalaxyDoor } from '../galaxy/GalaxyDoor.js';
 import { CollectionTile } from '../collections/CollectionTile.js';
+import { OccasionBanner } from '../occasions/OccasionShelf.js';
 import { useCatalogLookup } from './useCatalogLookup.js';
 
 function ResumeProgressBar({
@@ -575,6 +576,13 @@ export function HomeCatalogView(props: CatalogSharedProps) {
               player.playTrack(heroTrack, heroMeta);
             }
           }}
+        />
+      ) : null}
+
+      {tracks.length > 0 ? (
+        <OccasionBanner
+          libraryId={props.libraryId}
+          onOpen={props.onOpenOccasion}
         />
       ) : null}
 

@@ -20,7 +20,7 @@ export class FakeSonora {
       primaryArtistId: 'k1',
       artistName: 'Die Übung',
       albumTitle: albumId === 'a1' ? 'Erstes' : 'Zweites',
-      title: `Titel ${String(number)}`,
+      title: number === 4 ? 'Stille Nacht' : `Titel ${String(number)}`,
       trackNumber: number,
       discNumber: 1,
       durationMs: 1000,
@@ -125,6 +125,9 @@ export class FakeSonora {
           track: this.track(trackId),
         })),
       });
+    }
+    if (path === '/api/v1/ai-playlists/status') {
+      return json({ enabled: true, download: { percent: 43 }, problem: null });
     }
     if (path === '/api/v1/favorites' && method === 'GET') {
       return json({

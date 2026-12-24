@@ -390,6 +390,9 @@ export function summarizeAiStrategyDe(strategy: AiPlaylistStrategy): string[] {
   if (q.genres.length > 0) {
     chips.push(`Genres: ${q.genres.join(', ')}`);
   }
+  if (q.withoutGenres.length > 0) {
+    chips.push(`Ohne: ${q.withoutGenres.join(', ')}`);
+  }
   if (q.artistNames.length > 0) {
     chips.push(`Künstler: ${q.artistNames.join(', ')}`);
   }

@@ -190,6 +190,9 @@ export function checkDatabaseHealth(db: SqliteDatabase): boolean {
 
 export {
   type AddCollectionItemInput,
+  type AlbumMatch,
+  type AlbumToMatch,
+  type MatchTrack,
   type AlbumArtistCreditInput,
   type AlbumListFilterOptions,
   type AppendAuditLogInput,

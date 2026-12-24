@@ -859,6 +859,7 @@ export function registerAdminRoutes(ctx: ApiV1RouteContext): void {
     libraryId: z.string().min(1).optional(),
     missingCoversOnly: z.boolean().optional().default(true),
     localOnly: z.boolean().optional().default(false),
+    retag: z.boolean().optional().default(false),
     waitForCompletion: z.boolean().optional().default(false),
   });
 
@@ -874,6 +875,24 @@ export function registerAdminRoutes(ctx: ApiV1RouteContext): void {
 
       if (parsed.data.libraryId) {
         repos.libraries.getLibraryById(parsed.data.libraryId);
+      }
+
+      if (parsed.data.retag && enrichmentManager) {
+        const requeuedCount = enrichmentManager.retag(parsed.data.libraryId);
+        repos.auditLog.append({
+          actorUserId: authCtx.user.id,
+          action: 'admin.retag_started',
+          targetType: parsed.data.libraryId ? 'library' : 'enrichment',
+          targetId: parsed.data.libraryId ?? 'all',
+          ipAddress: request.ip,
+          metadata: { requeuedCount },
+        });
+        return reply.status(202).send({
+          requeuedCount,
+          requeuedArtistCount: 0,
+          localOnly: false,
+          status: enrichmentManager.getStatus(),
+        });
       }
 
       const libraryFilter = parsed.data.libraryId

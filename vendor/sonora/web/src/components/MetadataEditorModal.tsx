@@ -2,7 +2,8 @@ import type {
   Album,
   AlbumReleaseType,
   Artist,
-  OnlineMetadataCandidate,
+  OnlineAlbumCandidate,
+  OnlineArtistCandidate,
   Track,
 } from '@sonora/core';
 import { useQueryClient } from '@tanstack/react-query';
@@ -101,7 +102,7 @@ export function MetadataEditorModal({
   const [onlineQuery, setOnlineQuery] = useState('');
   const [isSearchingOnline, setIsSearchingOnline] = useState(false);
   const [onlineCandidates, setOnlineCandidates] = useState<
-    OnlineMetadataCandidate[]
+    (OnlineAlbumCandidate | OnlineArtistCandidate)[]
   >([]);
 
   useEffect(() => {
@@ -685,7 +686,9 @@ export function MetadataEditorModal({
                       limit: 6,
                     })
                     .then((res) => {
-                      setOnlineCandidates(res.candidates);
+                      setOnlineCandidates(
+                        res.candidates.filter((cand) => cand.kind !== 'track'),
+                      );
                       if (res.candidates.length === 0) {
                         pushToast(
                           'Keine Treffer auf MusicBrainz gefunden',

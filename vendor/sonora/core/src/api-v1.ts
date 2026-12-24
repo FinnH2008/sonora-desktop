@@ -540,6 +540,13 @@ export const AiPlaylistsStatusResponseSchema = z.object({
   enabled: z.boolean(),
   provider: z.literal('openai_compatible'),
   model: z.string(),
+  /** Set while Sonora fetches the model through Ollama. */
+  download: z
+    .object({ percent: z.number().int().min(0).max(100).nullable() })
+    .nullable()
+    .optional(),
+  /** Why the last download failed. */
+  problem: z.string().nullable().optional(),
 });
 export type AiPlaylistsStatusResponse = z.infer<
   typeof AiPlaylistsStatusResponseSchema

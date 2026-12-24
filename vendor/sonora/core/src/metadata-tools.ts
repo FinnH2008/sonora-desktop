@@ -21,9 +21,11 @@ export const UploadArtworkRequestSchema = z
 export type UploadArtworkRequest = z.infer<typeof UploadArtworkRequestSchema>;
 
 export const OnlineMetadataSearchRequestSchema = z.object({
-  kind: z.enum(['album', 'artist']),
+  kind: z.enum(['album', 'artist', 'track']),
   query: z.string().trim().min(1).max(200),
   artist: z.string().trim().max(200).optional(),
+  /** Bei `kind: 'track'`: liefert Künstler und Länge für die Suche. */
+  trackId: z.string().trim().min(1).max(100).optional(),
   limit: z.number().int().min(1).max(10).optional().default(6),
 });
 export type OnlineMetadataSearchRequest = z.infer<
@@ -44,6 +46,25 @@ export const OnlineAlbumCandidateSchema = z.object({
 });
 export type OnlineAlbumCandidate = z.infer<typeof OnlineAlbumCandidateSchema>;
 
+/** Ein Titel samt einem Album, auf dem er erschienen ist. */
+export const OnlineTrackCandidateSchema = z.object({
+  kind: z.literal('track'),
+  mbid: z.string().min(1),
+  title: z.string().min(1),
+  artistName: z.string().nullable(),
+  albumMbid: z.string().min(1),
+  releaseGroupId: z.string().nullable(),
+  albumTitle: z.string().min(1),
+  releaseYear: z.number().int().nullable(),
+  releaseType: AlbumReleaseTypeSchema.nullable(),
+  trackNumber: z.number().int().positive().nullable(),
+  discNumber: z.number().int().positive().nullable(),
+  coverPreviewUrl: z.string().nullable(),
+  /** Name und Länge passen so gut, dass niemand nachsehen muss. */
+  isConfident: z.boolean(),
+});
+export type OnlineTrackCandidate = z.infer<typeof OnlineTrackCandidateSchema>;
+
 export const OnlineArtistCandidateSchema = z.object({
   kind: z.literal('artist'),
   mbid: z.string().min(1),
@@ -60,6 +81,7 @@ export type OnlineArtistCandidate = z.infer<typeof OnlineArtistCandidateSchema>;
 export const OnlineMetadataCandidateSchema = z.discriminatedUnion('kind', [
   OnlineAlbumCandidateSchema,
   OnlineArtistCandidateSchema,
+  OnlineTrackCandidateSchema,
 ]);
 export type OnlineMetadataCandidate = z.infer<
   typeof OnlineMetadataCandidateSchema

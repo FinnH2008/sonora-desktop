@@ -290,6 +290,8 @@ export interface SheetProps {
   title: string;
   subtitle?: string | null | undefined;
   size?: 'sm' | 'md' | 'lg';
+  /** Bleibt unter dem scrollenden Inhalt stehen. */
+  footer?: ReactNode;
   children: ReactNode;
 }
 
@@ -300,6 +302,7 @@ export function Sheet({
   title,
   subtitle,
   size = 'md',
+  footer,
   children,
 }: SheetProps) {
   return (
@@ -311,6 +314,7 @@ export function Sheet({
       header={
         <SheetHeader title={title} subtitle={subtitle} onClose={onClose} />
       }
+      footer={footer}
     >
       {children}
     </SheetShell>

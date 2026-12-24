@@ -200,6 +200,7 @@ describe('ohne Server', () => {
 
     for (const route of [
       '/api/v1/galaxy',
+      '/api/v1/occasions',
       '/api/v1/collections',
       '/api/v1/alarms',
       '/api/v1/jams',

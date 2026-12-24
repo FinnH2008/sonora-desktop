@@ -99,6 +99,12 @@ const JOBS: Readonly<
     headline: 'Liest alle Angaben neu',
     unit: 'Titeln',
   },
+  albums: {
+    job: 'details',
+    key: 'tags',
+    headline: 'Vergleicht Alben mit MusicBrainz',
+    unit: 'Alben',
+  },
   portraits: {
     job: 'details',
     key: 'covers',

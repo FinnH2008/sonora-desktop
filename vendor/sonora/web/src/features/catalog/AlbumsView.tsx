@@ -30,6 +30,7 @@ import {
   PlayIcon,
   QueueListIcon,
   RadioIcon,
+  SearchIcon,
   ShuffleIcon,
 } from '../../components/StudioIcons.js';
 import { TrackActionSheet } from '../../components/TrackActionSheet.js';
@@ -63,6 +64,7 @@ import {
 import { CatalogToolbar, FilterChips } from '../../studio/CatalogToolbar.js';
 import { localizeCatalogLabel } from '../../utils/i18n.js';
 import { fetchAllPaginated } from '../../utils/pagination.js';
+import { AlbumCheckNotice, AlbumCheckSheet } from './AlbumCheckSheet.js';
 import type { CatalogSharedProps } from './catalogTypes.js';
 import { useCatalogLookup } from './useCatalogLookup.js';
 import { isStandalone } from '../../utils/app-features.js';
@@ -169,6 +171,7 @@ export function AlbumsView(
 
   const [selectedGenre, setSelectedGenre] = useState<string>('');
   const [isAlbumMenuOpen, setIsAlbumMenuOpen] = useState(false);
+  const [isCheckOpen, setIsCheckOpen] = useState(false);
   const [albumSearch, setAlbumSearch] = useState('');
   const [debouncedAlbumSearch, setDebouncedAlbumSearch] = useState('');
   const [albumSortBy, setAlbumSortBy] = useState<CatalogSortBy>(
@@ -423,6 +426,8 @@ export function AlbumsView(
       );
       const totalDurationLabel = formatDurationSeconds(totalDurationSec);
 
+      const canCheck = props.isAdmin;
+
       // Group tracks by discNumber for multi-disc releases
       const discsMap = new Map<number, Track[]>();
       for (const t of tracks) {
@@ -578,6 +583,18 @@ export function AlbumsView(
                 }}
               />
             ) : null}
+            {canCheck ? (
+              <SheetAction
+                icon={<SearchIcon className="h-5 w-5" />}
+                label="Album prüfen"
+                hint="Titel bei MusicBrainz nachschlagen"
+                disabled={tracks.length === 0}
+                onClick={() => {
+                  setIsAlbumMenuOpen(false);
+                  setIsCheckOpen(true);
+                }}
+              />
+            ) : null}
             {props.isAdmin ? (
               <SheetAction
                 icon={<EditIcon className="h-5 w-5" />}
@@ -589,6 +606,28 @@ export function AlbumsView(
               />
             ) : null}
           </Sheet>
+
+          {canCheck ? (
+            <>
+              <AlbumCheckNotice
+                albumTitle={album.title}
+                tracks={tracks}
+                onCheck={() => {
+                  setIsCheckOpen(true);
+                }}
+              />
+              <AlbumCheckSheet
+                key={album.id}
+                open={isCheckOpen}
+                albumId={album.id}
+                albumTitle={album.title}
+                tracks={tracks}
+                onClose={() => {
+                  setIsCheckOpen(false);
+                }}
+              />
+            </>
+          ) : null}
 
           {discNumbers.map((discNum) => {
             const discTracks = discsMap.get(discNum) ?? [];

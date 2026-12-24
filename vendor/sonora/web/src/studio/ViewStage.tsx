@@ -93,7 +93,9 @@ export function ViewStage({
     return () => {
       clearTimeout(timer);
     };
-  }, [isLeaving]);
+    // `shown.key` gehört dazu: Fällt ein Wechsel genau auf das Ende der Uhr,
+    // ist die gezeigte Ansicht schon wieder veraltet und braucht eine neue.
+  }, [isLeaving, shown.key]);
 
   if (reduceMotion) return <div>{children}</div>;
 

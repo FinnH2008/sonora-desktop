@@ -1,5 +1,14 @@
 # Änderungen
 
+## 1.4.0
+
+- Playlists für Feste: Weihnachten, Silvester, Geburtstag, Karneval, Valentinstag und Halloween füllen sich von selbst aus deiner Musik und mischen sich jeden Tag neu. Rund um ein Fest steht die passende Playlist auf der Startseite.
+- Album prüfen: Liegen Titel aus verschiedenen Alben in einem Topf, sucht Sonora bei MusicBrainz ihre richtigen Alben. Du kannst jeden Vorschlag ändern oder das Album selbst eintragen.
+- Alben fallen nicht mehr auseinander: Doppelte Alben mit je einem Teil der Titel wachsen beim Start von selbst zusammen, und Sampler werden als Sampler erkannt.
+- Alles neu taggen: Ein Knopf in der Verwaltung liest alle Dateien frisch und vergleicht jedes Album mit seiner ganzen Titelliste bei MusicBrainz. Was du von Hand geändert hast, bleibt.
+- KI-Playlists mit Gemma 4 E2B: versteht Wünsche besser, auch „aber keine Klassik“, und lädt sich über Ollama selbst.
+- Wer sehr schnell zwischen Seiten wechselt, sieht keine leere Seite mehr.
+
 ## 1.3.0
 
 - Titel wechseln ohne Hänger: Kommt vom Server nichts mehr, lädt der Player den Titel von selbst neu.

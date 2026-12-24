@@ -33,6 +33,7 @@ import {
   type TrackRadioResponse,
   type UserTrackRating,
   ValidationError,
+  normalizeCatalogKey,
 } from '@sonora/core';
 import { createStatementCache, type SqliteDatabase } from '../index.js';
 import type { createCatalogAndPlaylistRepositories } from './catalog-playlist-repos.js';
@@ -80,6 +81,18 @@ const NEEDS_ANALYSIS_SQL = `
       OR taf.file_hash_sha256 != t.file_hash_sha256
       OR (taf.status = 'completed' AND taf.mix_version < ?)
     )`;
+
+function libraryScope(libraryIds: readonly string[] | null): {
+  sql: string;
+  params: string[];
+} {
+  if (libraryIds === null) return { sql: '', params: [] };
+  if (libraryIds.length === 0) return { sql: ' AND 0', params: [] };
+  return {
+    sql: ` AND t.library_id IN (${libraryIds.map(() => '?').join(', ')})`,
+    params: [...libraryIds],
+  };
+}
 
 export function createDiscoveryRepositories(
   db: SqliteDatabase,
@@ -2598,144 +2611,49 @@ export function createDiscoveryRepositories(
   };
 
   const aiPlaylists = {
-    getUserLibraryVocabulary(
-      userId: string,
-      libraryIds: readonly string[] | null = null,
-    ): {
-      genres: string[];
-      artists: string[];
-      albums: string[];
-      sampleTrackTitles: string[];
-      minYear: number | null;
-      maxYear: number | null;
-      totalTracks: number;
-      userFavoritesCount: number;
-      userRatedTracksCount: number;
-    } {
-      // Restrict every query to the libraries the requesting user may access.
-      const scopeSql =
-        libraryIds === null
-          ? ''
-          : libraryIds.length === 0
-            ? ' AND 0'
-            : ` AND t.library_id IN (${libraryIds.map(() => '?').join(', ')})`;
-      const scopeParams: string[] = libraryIds === null ? [] : [...libraryIds];
-
-      const genreRows = db
-        .prepare(
+    /** Häufigste Genres der freigegebenen Mediatheken; mehr erfährt die KI nicht. */
+    listGenreNames(libraryIds: readonly string[] | null = null): string[] {
+      const scope = libraryScope(libraryIds);
+      return db
+        .prepare<string[], { name: string }>(
           `SELECT g.name
            FROM genres g
            INNER JOIN track_genres tg ON tg.genre_id = g.id
            INNER JOIN tracks t ON t.id = tg.track_id AND t.deleted_at IS NULL
            INNER JOIN libraries l ON l.id = t.library_id AND l.is_enabled = 1
-           WHERE 1 = 1${scopeSql}
+           WHERE 1 = 1${scope.sql}
            GROUP BY g.id
            ORDER BY COUNT(tg.track_id) DESC, g.name ASC
            LIMIT 40`,
         )
-        .all(...scopeParams) as Array<{ name: string }>;
+        .all(...scope.params)
+        .map((row) => row.name);
+    },
 
-      // Most represented artists first, so large libraries are not cut off alphabetically.
-      const artistRows = db
-        .prepare(
+    /** Künstler, deren Name irgendwo im Text vorkommt, längste zuerst. */
+    findArtistNamesIn(
+      text: string,
+      libraryIds: readonly string[] | null = null,
+    ): string[] {
+      const scope = libraryScope(libraryIds);
+      return db
+        .prepare<string[], { name: string }>(
           `SELECT ar.name
            FROM artists ar
-           INNER JOIN tracks t ON t.primary_artist_id = ar.id AND t.deleted_at IS NULL
-           INNER JOIN libraries l ON l.id = t.library_id AND l.is_enabled = 1
-           WHERE 1 = 1${scopeSql}
-           GROUP BY ar.id
-           ORDER BY COUNT(t.id) DESC, ar.name ASC
-           LIMIT 60`,
-        )
-        .all(...scopeParams) as Array<{ name: string }>;
-
-      const albumRows = db
-        .prepare(
-          `SELECT al.title
-           FROM albums al
-           WHERE EXISTS (
-             SELECT 1
-             FROM tracks t
-             INNER JOIN libraries l ON l.id = t.library_id
-             WHERE t.album_id = al.id
-               AND t.deleted_at IS NULL
-               AND l.is_enabled = 1${scopeSql}
-           )
-           ORDER BY al.release_year DESC, al.title ASC
+           WHERE length(ar.normalized_name) >= 2
+             AND instr(?, ar.normalized_name) > 0
+             AND EXISTS (
+               SELECT 1
+               FROM tracks t
+               INNER JOIN libraries l ON l.id = t.library_id AND l.is_enabled = 1
+               WHERE t.primary_artist_id = ar.id
+                 AND t.deleted_at IS NULL${scope.sql}
+             )
+           ORDER BY length(ar.normalized_name) DESC, ar.name ASC
            LIMIT 40`,
         )
-        .all(...scopeParams) as Array<{ title: string }>;
-
-      // Deliberately select ONLY title (never file_path, raw_tags_json, or file_hash_sha256)
-      const trackTitleRows = db
-        .prepare(
-          `SELECT t.title
-           FROM tracks t
-           INNER JOIN libraries l ON l.id = t.library_id
-           WHERE t.deleted_at IS NULL
-             AND l.is_enabled = 1${scopeSql}
-           ORDER BY t.created_at DESC, t.title ASC
-           LIMIT 40`,
-        )
-        .all(...scopeParams) as Array<{ title: string }>;
-
-      const statsRow = db
-        .prepare(
-          `SELECT
-             COUNT(t.id) AS total_tracks,
-             MIN(al.release_year) AS min_year,
-             MAX(al.release_year) AS max_year
-           FROM tracks t
-           INNER JOIN libraries l ON l.id = t.library_id
-           LEFT JOIN albums al ON al.id = t.album_id
-           WHERE t.deleted_at IS NULL
-             AND l.is_enabled = 1${scopeSql}`,
-        )
-        .get(...scopeParams) as
-        | {
-            total_tracks: number;
-            min_year: number | null;
-            max_year: number | null;
-          }
-        | undefined;
-
-      // Strictly scoped to the requesting userId only
-      const favCountRow = db
-        .prepare(
-          `SELECT COUNT(*) AS cnt
-           FROM favorites f
-           INNER JOIN tracks t ON t.id = f.track_id
-           INNER JOIN libraries l ON l.id = t.library_id
-           WHERE f.user_id = ?
-             AND f.entity_type = 'track'
-             AND t.deleted_at IS NULL
-             AND l.is_enabled = 1${scopeSql}`,
-        )
-        .get(userId, ...scopeParams) as { cnt: number } | undefined;
-
-      const ratedCountRow = db
-        .prepare(
-          `SELECT COUNT(*) AS cnt
-           FROM user_track_ratings r
-           INNER JOIN tracks t ON t.id = r.track_id
-           INNER JOIN libraries l ON l.id = t.library_id
-           WHERE r.user_id = ?
-             AND t.deleted_at IS NULL
-             AND l.is_enabled = 1${scopeSql}`,
-        )
-        .get(userId, ...scopeParams) as { cnt: number } | undefined;
-
-      return {
-        genres: genreRows.map((r) => r.name),
-        artists: artistRows.map((r) => r.name),
-        albums: albumRows.map((r) => r.title),
-        sampleTrackTitles: trackTitleRows.map((r) => r.title),
-        minYear: statsRow?.min_year ?? null,
-        maxYear: statsRow?.max_year ?? null,
-        totalTracks: statsRow?.total_tracks ?? 0,
-        userFavoritesCount: favCountRow?.cnt ?? 0,
-        userRatedTracksCount: ratedCountRow?.cnt ?? 0,
-      };
+        .all(normalizeCatalogKey(text), ...scope.params)
+        .map((row) => row.name);
     },
 
     /**
@@ -2834,6 +2752,17 @@ export function createDiscoveryRepositories(
       }
       if (query.onlyFavorites) {
         hardWhereClauses.push('fav.id IS NOT NULL');
+      }
+      if (query.withoutGenres.length > 0) {
+        hardWhereClauses.push(
+          `NOT EXISTS (
+             SELECT 1 FROM track_genres xtg
+             INNER JOIN genres xg ON xg.id = xtg.genre_id
+             WHERE xtg.track_id = t.id
+               AND xg.name COLLATE NOCASE IN (${query.withoutGenres.map(() => '?').join(', ')})
+           )`,
+        );
+        sqlParams.push(...query.withoutGenres);
       }
       if (query.musicalKey !== null && query.musicalKey !== undefined) {
         hardWhereClauses.push('taf.musical_key = ?');

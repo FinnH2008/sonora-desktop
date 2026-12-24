@@ -32,8 +32,11 @@ import {
   type AudioQuality,
   lowestAudioQuality,
   resolveAudioQuality,
+  VARIOUS_ARTISTS,
 } from '@sonora/core';
 import { createStatementCache, type SqliteDatabase } from '../index.js';
+import { createAlbumMatchRepository } from './album-match-repos.js';
+import { createAlbumMerger, looseKey } from './album-merge.js';
 import {
   buildAllowedLibrariesFragment,
   nowIso,
@@ -741,6 +744,20 @@ export function createCatalogAndPlaylistRepositories(db: SqliteDatabase) {
       quality: lowestAudioQuality(byAlbum.get(row.id) ?? []),
     }));
   }
+
+  const albumMerger = createAlbumMerger(db, {
+    syncTrackSearch: (trackId) => {
+      syncTrackFts(trackId);
+    },
+    getVariousArtistsId: () =>
+      catalog.upsertArtist({ name: VARIOUS_ARTISTS }).id,
+  });
+  const albumMatches = createAlbumMatchRepository(db, {
+    merger: albumMerger,
+    syncTrackSearch: (trackId) => {
+      syncTrackFts(trackId);
+    },
+  });
 
   const catalog = {
     upsertArtist(input: UpsertArtistInput): Artist {
@@ -2861,6 +2878,11 @@ export function createCatalogAndPlaylistRepositories(db: SqliteDatabase) {
       };
     },
 
+    /** Fügt Alben zusammen, die nur durch uneinheitliche Angaben zerfallen sind. */
+    mergeSplitAlbums(): number {
+      return albumMerger.mergeSplitAlbums();
+    },
+
     pruneOrphanedEntities(): {
       deletedAlbums: number;
       deletedArtists: number;
@@ -3881,6 +3903,38 @@ export function createCatalogAndPlaylistRepositories(db: SqliteDatabase) {
           }
         };
 
+        const findSettledAlbum = (
+          albumId: string | null,
+          file: {
+            title: string;
+            albumArtistId: string | null;
+            primaryArtistId: string | null;
+          },
+        ): AlbumRow | undefined => {
+          if (albumId === null) return undefined;
+          const album = stmtCache
+            .prepare<[string], AlbumRow>('SELECT * FROM albums WHERE id = ?')
+            .get(albumId);
+          if (!album || looseKey(album.title) !== looseKey(file.title)) {
+            return undefined;
+          }
+          if (album.album_artist_id === file.albumArtistId) return album;
+          // Ein erkannter Sampler, dessen Datei nur den Künstler des Titels nennt.
+          if (
+            album.is_compilation !== 1 ||
+            file.albumArtistId !== file.primaryArtistId
+          ) {
+            return undefined;
+          }
+          const artists = stmtCache
+            .prepare<[string], { n: number }>(
+              `SELECT COUNT(DISTINCT primary_artist_id) AS n FROM tracks
+               WHERE album_id = ? AND deleted_at IS NULL`,
+            )
+            .get(albumId);
+          return (artists?.n ?? 0) >= 3 ? album : undefined;
+        };
+
         for (const item of items) {
           const trackRow = selectTrackStmt.get(item.trackId);
           if (!trackRow) {
@@ -3993,7 +4047,16 @@ export function createCatalogAndPlaylistRepositories(db: SqliteDatabase) {
             const albumMbid = item.albumMbid ?? null;
             const albumCacheKey = `${normalizedAlbumTitle}\0${albumArtistId ?? ''}\0${albumMbid ?? ''}`;
 
-            let existingAlbum = albumCacheByKey.get(albumCacheKey);
+            // Ein erneut gelesener Titel bleibt in seinem Album, sonst zerfiele
+            // es wieder und Favoriten gingen verloren.
+            let existingAlbum =
+              (trackRow.duration_ms > 0
+                ? findSettledAlbum(trackRow.album_id, {
+                    title: cleanAlbumTitle,
+                    albumArtistId,
+                    primaryArtistId: resolvedPrimaryArtistId,
+                  })
+                : undefined) ?? albumCacheByKey.get(albumCacheKey);
             if (!existingAlbum) {
               existingAlbum = selectAlbumExactStmt.get(
                 normalizedAlbumTitle,
@@ -4019,6 +4082,10 @@ export function createCatalogAndPlaylistRepositories(db: SqliteDatabase) {
                   existingAlbum.metadata_locked_fields_json ?? '[]',
                 ),
               );
+              // Der Abgleich des ganzen Albums weiß mehr als eine einzelne Datei.
+              if (existingAlbum.matched_at) {
+                albumLocked.add('isCompilation').add('releaseType');
+              }
               const nextAlbumTitle = albumLocked.has('title')
                 ? existingAlbum.title
                 : cleanAlbumTitle;
@@ -4041,7 +4108,11 @@ export function createCatalogAndPlaylistRepositories(db: SqliteDatabase) {
                 : item.releaseType;
               const nextAlbumMbid = existingAlbum.mbid ?? albumMbid;
               const nextReleaseGroupId =
-                item.albumReleaseGroupId ?? existingAlbum.mb_release_group_id;
+                (existingAlbum.matched_at
+                  ? existingAlbum.mb_release_group_id
+                  : null) ??
+                item.albumReleaseGroupId ??
+                existingAlbum.mb_release_group_id;
               const nextAlbumCover = albumLocked.has('coverArtPath')
                 ? existingAlbum.cover_art_path
                 : (item.albumCoverArtPath ?? existingAlbum.cover_art_path);
@@ -4727,6 +4798,14 @@ export function createCatalogAndPlaylistRepositories(db: SqliteDatabase) {
               : {}),
           });
           nextAlbumId = album.id;
+          // Ein neues Album zeigt sonst kein Bild, obwohl der Titel eins hat.
+          if (album.coverArtPath === null && trackRow.cover_art_path) {
+            stmtCache
+              .prepare<[string, string, string]>(
+                'UPDATE albums SET cover_art_path = ?, updated_at = ? WHERE id = ?',
+              )
+              .run(trackRow.cover_art_path, now, album.id);
+          }
           if (input.releaseYear !== undefined) {
             const albumRow = stmtCache
               .prepare<[string], AlbumRow>('SELECT * FROM albums WHERE id = ?')
@@ -6556,6 +6635,7 @@ export function createCatalogAndPlaylistRepositories(db: SqliteDatabase) {
 
   return {
     catalog,
+    albumMatches,
     playlists,
     favorites,
     playHistory,

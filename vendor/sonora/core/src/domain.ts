@@ -600,6 +600,7 @@ export type SmartPlaylist = z.infer<typeof SmartPlaylistSchema>;
 
 export const AiRankedLibraryQuerySchema = z.object({
   genres: z.array(z.string().trim().min(1).max(80)).max(10).default([]),
+  withoutGenres: z.array(z.string().trim().min(1).max(80)).max(10).default([]),
   artistNames: z.array(z.string().trim().min(1).max(120)).max(10).default([]),
   searchTerms: z.array(z.string().trim().min(1).max(80)).max(10).default([]),
   yearFrom: z.number().int().min(1800).max(2100).nullable().optional(),
@@ -963,6 +964,7 @@ export const JobKindSchema = z.enum([
   'new',
   'covers',
   'tags',
+  'albums',
   'portraits',
   'analysis',
 ]);
@@ -987,6 +989,14 @@ export const EnrichmentStatusSchema = z.object({
   currentTrackTitle: z.string().nullable(),
   /** `null` while nothing runs; missing on older servers. */
   progress: JobProgressSchema.nullable().optional(),
+  /** Albums whose whole track list was confirmed; `problem` if it stopped. */
+  albums: z
+    .object({
+      matched: z.number().int().nonnegative(),
+      total: z.number().int().nonnegative(),
+      problem: z.string().nullable(),
+    })
+    .optional(),
 });
 export type EnrichmentStatus = z.infer<typeof EnrichmentStatusSchema>;
 
@@ -1025,6 +1035,17 @@ export const InternetRadioStationSchema = z.object({
   updatedAt: z.string(),
 });
 export type InternetRadioStation = z.infer<typeof InternetRadioStationSchema>;
+
+export const VARIOUS_ARTISTS = 'Various Artists';
+/** Der Sammelkünstler für Sampler bei MusicBrainz. */
+export const VARIOUS_ARTISTS_MBID = '89ad4ac3-39f7-470e-963a-56509c546377';
+
+/** „VA“, „Verschiedene Interpreten“ und Ähnliches meinen einen Sampler. */
+export function isVariousArtists(name: string): boolean {
+  return /^(?:v\.?\s?a\.?|various(?: artists?)?|varios(?: artistas)?|verschiedene(?: (?:interpreten|künstler))?|diverse(?: (?:interpreten|künstler))?|artistes divers)$/iu.test(
+    name.normalize('NFC').trim(),
+  );
+}
 
 export function normalizeCatalogKey(value: string): string {
   return value.normalize('NFC').trim().toLocaleLowerCase('en-US');

@@ -4,6 +4,7 @@ import {
   type Artist,
   DEFAULT_APP_NAME,
   type FavoriteEntityType,
+  type OccasionId,
   type Playlist,
   type Track,
 } from '@sonora/core';
@@ -1324,6 +1325,11 @@ function StudioShellFrame({
     },
     onSelectAlbum: (albumId: string) => {
       navigateTo('albums', { albumId });
+    },
+    onOpenOccasion: (id: OccasionId) => {
+      navigateTo('playlists', {
+        subRoute: encodePlaylistRoute({ kind: 'occasion', id }) ?? undefined,
+      });
     },
     onOpenAlbums: () => {
       navigateTo('albums');

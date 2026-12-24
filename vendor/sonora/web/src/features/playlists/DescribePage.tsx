@@ -30,6 +30,39 @@ const EXAMPLES = [
   'Etwas Warmes und Akustisches zum Kochen',
 ] as const;
 
+/** Beim ersten Mal holt Sonora das Modell selbst; so sieht man, wie weit es ist. */
+function ModelDownload({ percent }: { percent: number | null }) {
+  return (
+    <div className="max-w-[56ch] space-y-3">
+      <p className="flex items-baseline gap-3">
+        <span className="st-display st-tabular text-[34px] leading-none">
+          {percent === null ? '…' : `${String(percent)} %`}
+        </span>
+        <span className="text-[15px] font-semibold">Die KI zieht ein</span>
+      </p>
+      <div
+        role="progressbar"
+        aria-label="Download des KI-Modells"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        {...(percent === null ? {} : { 'aria-valuenow': percent })}
+        className="h-1 overflow-hidden rounded-full bg-[var(--st-hairline-strong)]"
+      >
+        <motion.div
+          className="h-full origin-left rounded-full bg-[var(--st-accent)]"
+          initial={{ scaleX: 0 }}
+          animate={{ scaleX: (percent ?? 0) / 100 }}
+          transition={SPRING.glide}
+        />
+      </div>
+      <p className="text-[14px] leading-relaxed text-[var(--st-text-2)]">
+        Das passiert nur einmal und dauert je nach Leitung ein paar Minuten. Du
+        kannst die Seite verlassen.
+      </p>
+    </div>
+  );
+}
+
 export function DescribePage({
   albums,
   ui,
@@ -44,7 +77,9 @@ export function DescribePage({
   const statusQuery = useQuery({
     queryKey: ['ai-playlists', 'status'],
     queryFn: () => sonoraApi.getAiPlaylistsStatus(),
+    refetchInterval: (query) => (query.state.data?.download ? 2000 : false),
   });
+  const download = statusQuery.data?.download ?? null;
   const [prompt, setPrompt] = useState('');
   const [limit, setLimit] = useState(25);
   const [result, setResult] = useState<GenerateAiPlaylistResponse | null>(null);
@@ -77,6 +112,8 @@ export function DescribePage({
           ? err.message
           : 'Das hat nicht geklappt. Versuch es noch einmal.',
       );
+      // Vielleicht lädt das Modell gerade erst; dann zeigt die Seite, wie weit.
+      void statusQuery.refetch();
     } finally {
       setBusy(false);
     }
@@ -167,12 +204,18 @@ export function DescribePage({
             value={limit}
             onChange={setLimit}
           />
-          {error ? (
+          {download ? (
+            <ModelDownload percent={download.percent} />
+          ) : (error ?? statusQuery.data?.problem) ? (
             <p role="alert" className="sn-text-danger text-[14px]">
-              {error}
+              {error ?? statusQuery.data?.problem}
             </p>
           ) : null}
-          <Button type="submit" variant="primary" disabled={busy}>
+          <Button
+            type="submit"
+            variant="primary"
+            disabled={busy || download !== null}
+          >
             {busy ? 'Wird ausgesucht …' : 'Aussuchen lassen'}
           </Button>
           {busy ? (

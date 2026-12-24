@@ -1,4 +1,10 @@
-import { lowestAudioQuality, resolveAudioQuality } from '@sonora/core';
+import {
+  fitsOccasion,
+  lowestAudioQuality,
+  type Occasion,
+  OCCASIONS,
+  resolveAudioQuality,
+} from '@sonora/core';
 import type {
   Album,
   Artist,
@@ -109,6 +115,13 @@ export class OfflineCatalog {
       return json(this.filterItems(path));
     }
     if (path === '/api/v1/player/state') return this.playerState();
+    if (path === '/api/v1/ai-playlists/status') {
+      // Ein Download, der beim Trennen lief, stünde sonst für immer still.
+      const status = this.library.recallResponse(path);
+      return status === undefined
+        ? null
+        : json({ ...(status as object), download: null });
+    }
     return null;
   }
 
@@ -235,6 +248,10 @@ export class OfflineCatalog {
         return this.favorites();
       case 'history':
         return this.filterItems('/api/v1/history');
+      case 'occasions':
+        return {
+          occasions: OCCASIONS.map((item) => this.occasion(item).occasion),
+        };
       case 'galaxy':
         return this.galaxy();
       case 'smart-playlists':
@@ -258,6 +275,10 @@ export class OfflineCatalog {
             genres: stored.genres,
           }
         : null;
+    }
+    if (resource === 'occasions') {
+      const occasion = OCCASIONS.find((item) => item.id === id);
+      return occasion ? this.occasion(occasion) : null;
     }
     if (resource === 'albums') {
       const stored = this.library.albums.get(id);
@@ -304,6 +325,24 @@ export class OfflineCatalog {
       return { trackId: id, features: stored.features };
     }
     return null;
+  }
+
+  /** Lieder für ein Fest, soweit sie im Koffer liegen. */
+  private occasion(occasion: Occasion) {
+    const tracks = this.all((item) =>
+      fitsOccasion(occasion, {
+        title: item.track.title,
+        albumTitle:
+          this.library.albums.get(item.track.albumId ?? '')?.album.title ?? '',
+        artistName: item.artists.map((credit) => credit.artistName).join(' '),
+        genres: item.genres.map((genre) => genre.name),
+      }),
+    );
+    const { id, name, description } = occasion;
+    return {
+      occasion: { id, name, description, trackCount: tracks.length },
+      tracks,
+    };
   }
 
   private all(keep: (item: StoredTrack) => boolean): Track[] {
