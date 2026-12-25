@@ -409,7 +409,10 @@ export function createDiscoveryRepositories(
      * Tracks without features, with changed files, or last measured by a version
      * older than `mixVersion` (measured once more in the background).
      */
-    listTracksNeedingAnalysis(limit = 500, mixVersion = 1): Track[] {
+    listTracksNeedingAnalysis(
+      limit = 500,
+      mixVersion = ANALYSIS_VERSION,
+    ): Track[] {
       const rows = stmtCache
         .prepare<[number, number], TrackRow>(
           `SELECT t.* ${NEEDS_ANALYSIS_SQL}
@@ -421,7 +424,7 @@ export function createDiscoveryRepositories(
     },
 
     /** How many tracks `listTracksNeedingAnalysis` still has to offer. */
-    countTracksNeedingAnalysis(mixVersion = 1): number {
+    countTracksNeedingAnalysis(mixVersion = ANALYSIS_VERSION): number {
       return (
         stmtCache
           .prepare<[number], { cnt: number }>(
@@ -431,6 +434,7 @@ export function createDiscoveryRepositories(
       );
     },
 
+    /** Tracks measured by an older version count as pending. */
     getCounts(): {
       totalTracks: number;
       analyzedTracks: number;
@@ -447,7 +451,7 @@ export function createDiscoveryRepositories(
         )
         .get();
       const analyzedRow = stmtCache
-        .prepare<[], { cnt: number }>(
+        .prepare<[number], { cnt: number }>(
           `SELECT COUNT(*) AS cnt
            FROM tracks t
            JOIN libraries l ON l.id = t.library_id
@@ -455,9 +459,10 @@ export function createDiscoveryRepositories(
            WHERE t.deleted_at IS NULL
              AND l.is_enabled = 1
              AND taf.status = 'completed'
+             AND taf.mix_version >= ?
              AND taf.file_hash_sha256 = t.file_hash_sha256`,
         )
-        .get();
+        .get(ANALYSIS_VERSION);
       const failedRow = stmtCache
         .prepare<[], { cnt: number }>(
           `SELECT COUNT(*) AS cnt

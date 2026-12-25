@@ -1499,17 +1499,14 @@ export class BackgroundAnalysisManager {
     this.progress = progress;
 
     while (!this.paused && !signal.aborted) {
-      const pendingBatch = this.repos.audioFeatures.listTracksNeedingAnalysis(
-        25,
-        ANALYSIS_VERSION,
-      );
+      const pendingBatch =
+        this.repos.audioFeatures.listTracksNeedingAnalysis(25);
       if (pendingBatch.length === 0) {
         break;
       }
       // Während der Analyse kann neue Musik dazukommen.
       progress.total =
-        progress.done +
-        this.repos.audioFeatures.countTracksNeedingAnalysis(ANALYSIS_VERSION);
+        progress.done + this.repos.audioFeatures.countTracksNeedingAnalysis();
 
       let cursor = 0;
       const workerCount = Math.min(this.concurrency, pendingBatch.length);
