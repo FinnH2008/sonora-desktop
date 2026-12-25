@@ -9,7 +9,10 @@ import {
   DEFAULT_AI_LLM_MODEL,
   type EnvConfig,
   FORMER_DEFAULT_AI_LLM_MODEL,
+  spreadOut,
+  takeTurns,
   type Track,
+  uniqueSongs,
   UpstreamError,
   ValidationError,
 } from '@sonora/core';
@@ -572,20 +575,52 @@ export const AI_RERANK_MAX_CANDIDATES = 80;
  */
 export const AI_RERANK_TIME_BUDGET_MS = 8000;
 
-/** First one track per artist, then the second and so on; best matches first. */
-export function varyArtists(tracks: readonly Track[], limit: number): Track[] {
-  const turns = new Map<string, number>();
-  return tracks
-    .map((track) => {
-      const artist = track.artistName ?? '';
-      const turn = turns.get(artist) ?? 0;
-      turns.set(artist, turn + 1);
-      return { track, turn };
-    })
-    .sort((a, b) => a.turn - b.turn)
-    .slice(0, limit)
-    .map(({ track }) => track);
+/** Genannte Künstler bekommen diesen Anteil, wenn auch andere passen. */
+const NAMED_SHARE = 0.6;
+/** „Nur Motionless in White“ lässt niemand anderen dazu. */
+const ONLY_HINT = /\b(?:nur|ausschließlich|only)\b/i;
+
+const byArtist = (track: Track) => track.primaryArtistId;
+const byAlbum = (track: Track) => track.albumId;
+
+/**
+ * Wählt aus den besten Treffern so, dass kein Album am Stück läuft: von jedem
+ * Künstler reihum einen Titel und dabei jedes Mal von einem anderen Album.
+ */
+export function chooseVaried(
+  tracks: readonly Track[],
+  limit: number,
+  wish: { text: string; artistNames: readonly string[] },
+): Track[] {
+  const wanted = wish.artistNames.map((name) => name.toLowerCase());
+  const isNamed = (track: Track) =>
+    wanted.some((name) => track.artistName?.toLowerCase().includes(name));
+  const songs = uniqueSongs(tracks, (track) => ({
+    title: track.title,
+    artistId: track.primaryArtistId,
+  }));
+  const named = songs.filter(isNamed);
+  const others =
+    named.length > 0 && ONLY_HINT.test(wish.text)
+      ? []
+      : songs.filter((track) => !isNamed(track));
+  const namedCount = Math.min(
+    named.length,
+    Math.max(Math.ceil(limit * NAMED_SHARE), limit - others.length),
+  );
+  return [
+    ...takeTurns(named, namedCount, byArtist, byAlbum),
+    ...takeTurns(others, limit - namedCount, byArtist, byAlbum),
+  ];
 }
+
+/** Verteilt Künstler und Alben über die ganze Playlist. */
+export function mixUp(tracks: readonly Track[]): Track[] {
+  return spreadOut(tracks, byArtist, byAlbum);
+}
+
+/** So viele Treffer holt die Datenbank, bevor daraus gewählt wird. */
+export const AI_POOL_SIZE = 200;
 
 export function aiCandidatePoolSize(limit: number): number {
   return Math.min(AI_RERANK_MAX_CANDIDATES, Math.max(limit * 2, 20));

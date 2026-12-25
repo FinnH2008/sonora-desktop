@@ -1,0 +1,88 @@
+/* Magisches Auge der KI */
+.eye {
+  position: relative;
+  width: min(54vw, 220px);
+  aspect-ratio: 1;
+  touch-action: pan-y;
+}
+
+@media (min-width: 1024px) {
+  .eye {
+    width: 280px;
+  }
+}
+
+.eye__halo {
+  position: absolute;
+  inset: -34%;
+  border-radius: 50%;
+  background: radial-gradient(circle, currentColor, transparent 66%);
+  opacity: 0;
+  transition: opacity 900ms ease;
+  pointer-events: none;
+}
+
+.eye:not([data-mood='off']) .eye__halo {
+  opacity: 0.26;
+}
+
+.eye[data-mood='ready'] .eye__halo {
+  animation: eye-breathe 4.6s ease-in-out infinite alternate;
+}
+
+.eye[data-mood='trouble'] .eye__light {
+  animation: eye-flicker 2.6s steps(1) infinite;
+}
+
+@keyframes eye-breathe {
+  from {
+    opacity: 0.2;
+    transform: scale(0.94);
+  }
+
+  to {
+    opacity: 0.34;
+    transform: scale(1.04);
+  }
+}
+
+@keyframes eye-flicker {
+  0%,
+  44%,
+  52%,
+  61% {
+    opacity: 1;
+  }
+
+  42%,
+  48%,
+  58% {
+    opacity: 0.45;
+  }
+}
+
+.eye__rim {
+  position: relative;
+  height: 100%;
+  padding: 5%;
+  border-radius: 50%;
+  background: linear-gradient(150deg, #e4e5e8, #6d6e74 46%, #b9babf);
+}
+
+.eye__glass {
+  height: 100%;
+  overflow: hidden;
+  border-radius: 50%;
+  background: #050806;
+}
+
+.eye__light path {
+  transition: stroke 500ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .eye[data-mood] .eye__halo,
+  .eye[data-mood='trouble'] .eye__light {
+    animation: none;
+  }
+}

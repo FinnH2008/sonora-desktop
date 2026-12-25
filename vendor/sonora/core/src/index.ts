@@ -21,6 +21,8 @@ export {
   UpdateAdminAiRequestSchema,
   type AiPlaylistsStatusResponse,
   AiPlaylistsStatusResponseSchema,
+  type AiWishProgress,
+  AiWishProgressSchema,
   type AlbumDetailResponse,
   AlbumDetailResponseSchema,
   type AlbumRadioResponse,
@@ -606,17 +608,36 @@ export {
   ToggleAlarmRequestSchema,
 } from './alarms.js';
 export {
+  hashFraction,
+  shuffleBySeed,
+  spreadOut,
+  takeTurns,
+  uniqueSongs,
+} from './track-mix.js';
+export {
+  countOccasion,
+  mixOccasion,
+  OCCASION_TRACKS,
+  type OccasionCandidate,
+} from './occasion-mix.js';
+export {
   fitsOccasion,
   getOccasion,
   type Occasion,
   type OccasionDetailResponse,
   OccasionDetailResponseSchema,
+  type OccasionFiller,
   type OccasionId,
   OccasionIdSchema,
   occasionOn,
+  OccasionQuerySchema,
   OCCASIONS,
   type OccasionsResponse,
   OccasionsResponseSchema,
   type OccasionSummary,
   OccasionSummarySchema,
+  rankOccasionFiller,
+  soundLimits,
+  type SoundRange,
+  SPOKEN_GENRES,
 } from './occasions.js';

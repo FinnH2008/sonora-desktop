@@ -133,7 +133,12 @@ export function PlaylistsView({
       );
     case 'describe':
       return (
-        <DescribePage albums={catalog.albums} ui={ui} onSaved={openSaved} />
+        <DescribePage
+          albums={catalog.albums}
+          artists={catalog.artists}
+          ui={ui}
+          onSaved={openSaved}
+        />
       );
   }
 }

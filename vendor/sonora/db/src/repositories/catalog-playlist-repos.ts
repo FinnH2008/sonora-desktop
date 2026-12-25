@@ -1507,6 +1507,22 @@ export function createCatalogAndPlaylistRepositories(db: SqliteDatabase) {
       return mapTrackRow(row);
     },
 
+    /** Erscheinungsjahre der Alben zu höchstens 200 Titeln. */
+    getReleaseYears(trackIds: readonly string[]): Record<string, number> {
+      const ids = [...new Set(trackIds)].slice(0, 200);
+      if (ids.length === 0) return {};
+      const rows = db
+        .prepare<string[], { id: string; year: number }>(
+          `SELECT t.id, a.release_year AS year
+           FROM tracks t
+           INNER JOIN albums a ON a.id = t.album_id
+           WHERE t.id IN (${ids.map(() => '?').join(', ')})
+             AND a.release_year > 0`,
+        )
+        .all(...ids);
+      return Object.fromEntries(rows.map(({ id, year }) => [id, year]));
+    },
+
     getActiveEnabledTracksByIds(
       trackIds: readonly string[],
     ): Map<string, Track> {

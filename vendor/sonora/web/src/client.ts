@@ -1469,10 +1469,14 @@ export function createSonoraApiClient(options: SonoraClientOptions = {}) {
 
     getOccasion(
       id: OccasionId,
-      libraryId?: string,
+      query: {
+        libraryId?: string | undefined;
+        mix?: number | undefined;
+        only?: 'matches' | undefined;
+      } = {},
     ): Promise<OccasionDetailResponse> {
       return requestJson<OccasionDetailResponse>(
-        `/api/v1/occasions/${id}${buildQuery({ libraryId })}`,
+        `/api/v1/occasions/${id}${buildQuery(query)}`,
       );
     },
 

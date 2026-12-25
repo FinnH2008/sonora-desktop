@@ -15,6 +15,7 @@ import {
   type DiscoveryMoodHub,
   type Genre,
   type GenreRadioResponse,
+  hashFraction,
   type MusicalKey,
   type MusicalScale,
   NotFoundError,
@@ -28,6 +29,7 @@ import {
   type SmartPlaylistRules,
   SmartPlaylistRulesSchema,
   type SonicJourneyResponse,
+  spreadOut,
   type Track,
   type TrackAudioFeatures,
   type TrackRadioResponse,
@@ -856,6 +858,8 @@ export function createDiscoveryRepositories(
 
   function resolveSortByClause(sortBy: SmartPlaylistRules['sortBy']): string {
     switch (sortBy) {
+      case 'mixed':
+        return '(t.rowid * ?) % 1000003';
       case 'recently_added':
         return 't.created_at DESC, t.title ASC';
       case 'play_count_desc':
@@ -982,7 +986,12 @@ export function createDiscoveryRepositories(
       }
     },
 
-    evaluateRules(userId: string, rawRules: SmartPlaylistRules): Track[] {
+    /** `mixed` bleibt mit demselben `seed` gleich, sonst einen Tag lang. */
+    evaluateRules(
+      userId: string,
+      rawRules: SmartPlaylistRules,
+      seed = nowIso().slice(0, 10),
+    ): Track[] {
       const rules = SmartPlaylistRulesSchema.parse(rawRules);
       const params: unknown[] = [userId, userId];
 
@@ -992,6 +1001,8 @@ export function createDiscoveryRepositories(
       const combinator = rules.match === 'any' ? ' OR ' : ' AND ';
       const whereConditionBlock = compiledPredicates.join(combinator);
       const orderByClause = resolveSortByClause(rules.sortBy);
+      const isMixed = rules.sortBy === 'mixed';
+      if (isMixed) params.push(1 + Math.floor(hashFraction(seed) * 1_000_000));
       params.push(rules.limit);
 
       const sql = `
@@ -1014,8 +1025,17 @@ export function createDiscoveryRepositories(
         LIMIT ?
       `;
 
-      const rows = db.prepare<unknown[], TrackRow>(sql).all(...params);
-      return rows.map(mapTrackRow);
+      const tracks = db
+        .prepare<unknown[], TrackRow>(sql)
+        .all(...params)
+        .map(mapTrackRow);
+      return isMixed
+        ? spreadOut(
+            tracks,
+            (track) => track.primaryArtistId,
+            (track) => track.albumId,
+          )
+        : tracks;
     },
   };
 
@@ -2721,6 +2741,7 @@ export function createDiscoveryRepositories(
     evaluateRankedQuery(
       userId: string,
       rawQuery: AiRankedLibraryQuery,
+      seed = nowIso().slice(0, 10),
     ): Track[] {
       const parsed = AiRankedLibraryQuerySchema.safeParse(rawQuery);
       if (!parsed.success) {
@@ -2878,9 +2899,13 @@ export function createDiscoveryRepositories(
         row: CandidateJoinedRow;
         textScore: number;
         acousticScore: number;
-        totalScore: number;
+        /** Gesamtnote, gerundet: Fast gleich Gutes gilt als gleich gut. */
+        rank: number;
+        /** Entscheidet bei `mixed` unter gleich Guten. */
+        luck: number;
       }
 
+      const isMixed = query.sortBy === 'mixed';
       const scored: ScoredCandidate[] = candidateRows.map((row) => {
         const trackGenres = genreByTrack.get(row.id) ?? [];
         const trackArtists = [...(artistsByTrack.get(row.id) ?? [])];
@@ -2986,7 +3011,10 @@ export function createDiscoveryRepositories(
           row,
           textScore,
           acousticScore: normalizedAcoustic,
-          totalScore: textScore + normalizedAcoustic * 2.0 + userAffinityBoost,
+          rank: Math.round(
+            (textScore + normalizedAcoustic * 2.0 + userAffinityBoost) * 50,
+          ),
+          luck: isMixed ? hashFraction(`${seed}:${row.id}`) : 0,
         };
       });
 
@@ -2996,10 +3024,10 @@ export function createDiscoveryRepositories(
       const finalPool = matchingTextPool.length > 0 ? matchingTextPool : scored;
 
       finalPool.sort((a, b) => {
-        if (Math.abs(b.totalScore - a.totalScore) > 0.01) {
-          return b.totalScore - a.totalScore;
-        }
+        if (a.rank !== b.rank) return b.rank - a.rank;
         switch (query.sortBy) {
+          case 'mixed':
+            return a.luck - b.luck;
           case 'bpm_desc':
             return (b.row.join_bpm ?? 0) - (a.row.join_bpm ?? 0);
           case 'bpm_asc':

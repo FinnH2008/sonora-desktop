@@ -1,5 +1,13 @@
 # Änderungen
 
+## 1.6.0
+
+- Playlists zeigen ihren Verlauf als Skyline bei Nacht: Jeder Titel ist ein Haus, so breit wie seine Dauer und so hoch wie sein Tempo. Ein Licht wandert mit der Musik und pulst im Takt. Umschalten geht auf Energie und Stimmung.
+- Unter der Skyline stehen Künstler, Jahrzehnte und Übergänge. Antippen filtert die Titel, und „Umsortieren“ macht die Übergänge weicher. Das lässt sich zurücknehmen.
+- KI-Playlist mit neuer Bühne: Das magische Auge hört beim Tippen zu, liest deinen Wunsch mit und schaut aus einem Ring kreisender Cover. Der Name der Playlist steht da, bevor die Liste fertig ist.
+- KI-Playlists mischen ihre Künstler jetzt richtig durch, statt ganze Alben am Stück zu bringen. Bis zu 120 Titel sind möglich.
+- Playlists für Feste reichen für einen ganzen Abend: bis zu 120 Titel, auf Knopfdruck neu gemischt. Das geht auch im Koffer ohne Verbindung.
+
 ## 1.5.0
 
 - Neuer Bereich „KI“ in der Verwaltung: Ein magisches Auge wie an alten Radios zeigt, wie es der KI geht. Es wärmt sich auf, schließt sich mit dem Download und wandert beim Nachdenken.

@@ -8,6 +8,7 @@ import {
   ForbiddenError,
   GalaxyQuerySchema,
   OccasionIdSchema,
+  OccasionQuerySchema,
   ImportM3uPlaylistRequestSchema,
   NotFoundError,
   type PlaylistDetailEntry,
@@ -247,11 +248,13 @@ export function registerPlaylistsAndDiscoveryRoutes(
 
   const occasionScope = (request: FastifyRequest) => {
     const authCtx = authenticateRequest(request);
-    const parsedQuery = GalaxyQuerySchema.safeParse(request.query ?? {});
+    const parsedQuery = OccasionQuerySchema.safeParse(request.query ?? {});
     if (!parsedQuery.success) {
-      throw new ValidationError('Diese Mediathek gibt es nicht.');
+      throw new ValidationError('Diese Mischung gibt es nicht.');
     }
-    const { libraryId } = parsedQuery.data;
+    const { libraryId, mix, only } = parsedQuery.data;
+    // Ohne Klanganalyse ließe sich nur nach Genres auffüllen.
+    ensureCatalogAnalyzedIfIdle();
     return {
       libraryId,
       allowedLibraryIds: resolveAllowedLibraries(
@@ -260,6 +263,8 @@ export function registerPlaylistsAndDiscoveryRoutes(
         libraryId,
       ),
       day: new Date().toISOString().slice(0, 10),
+      mix,
+      onlyMatches: only === 'matches',
     };
   };
 

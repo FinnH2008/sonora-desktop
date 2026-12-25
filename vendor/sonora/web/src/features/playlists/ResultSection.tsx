@@ -1,13 +1,51 @@
 import type { Track } from '@sonora/core';
 import { motion } from 'motion/react';
-import { type ReactNode, useEffect, useRef } from 'react';
+import { Fragment, type ReactNode, useEffect, useRef } from 'react';
 import { PlusIcon } from '../../components/StudioIcons.js';
 import { usePlayer } from '../../player/PlayerContext.js';
 import { HeroPlayButton } from '../../studio/CatalogParts.js';
 import { PlayIcon } from '../../studio/icons.js';
-import { SPRING } from '../../studio/motion.js';
-import { describeTracks, type PlaylistUi } from './playlist-helpers.js';
-import { PlaylistTrackList } from './PlaylistParts.js';
+import { SPRING, staggerDelay } from '../../studio/motion.js';
+import {
+  describeTracks,
+  type PlaylistUi,
+  trackCoverUrl,
+} from './playlist-helpers.js';
+import './wish.css';
+import { PlaylistExperience } from './course/PlaylistExperience.js';
+
+/** Die ersten Cover fallen herab und fächern sich auf. */
+function CoverFan({ tracks }: { tracks: readonly Track[] }) {
+  const albums = new Map(
+    tracks
+      .filter((track) => track.coverArtPath)
+      .map((track) => [track.albumId ?? track.id, track]),
+  );
+  const picked = [...albums.values()].slice(0, 5);
+  if (picked.length < 3) return null;
+  return (
+    <div aria-hidden="true" className="wi-fan">
+      {picked.map((track, index) => {
+        const place = index - (picked.length - 1) / 2;
+        return (
+          <motion.img
+            key={track.id}
+            src={trackCoverUrl(track, '256') ?? ''}
+            alt=""
+            initial={{ opacity: 0, y: -90, x: 0, rotate: -20 }}
+            animate={{
+              opacity: 1,
+              y: Math.abs(place) * 5,
+              x: index * 46,
+              rotate: place * 6,
+            }}
+            transition={{ ...SPRING.bouncy, delay: 0.12 + index * 0.08 }}
+          />
+        );
+      })}
+    </div>
+  );
+}
 
 /** Fertige Auswahl: steigt auf, rollt in Sicht, lässt sich spielen und sichern. */
 export function ResultSection({
@@ -46,8 +84,23 @@ export function ResultSection({
       transition={SPRING.soft}
       className="scroll-mt-20 border-t border-[var(--st-hairline)] pt-8"
     >
-      <h2 className="st-display text-balance text-[26px] font-bold leading-tight sm:text-[32px]">
-        {title}
+      <CoverFan key={tracks[0]?.id ?? 'leer'} tracks={tracks} />
+      <h2 className="st-display text-balance text-[30px] font-bold leading-[1.08] sm:text-[44px]">
+        {title.split(' ').map((word, index) => (
+          <Fragment key={`${title}-${String(index)}`}>
+            <motion.span
+              initial={{ opacity: 0, y: '0.5em' }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{
+                ...SPRING.soft,
+                delay: 0.35 + staggerDelay(index, 0.07),
+              }}
+              className="inline-block"
+            >
+              {word}
+            </motion.span>{' '}
+          </Fragment>
+        ))}
       </h2>
       <p className="st-tabular mt-1 text-[14px] text-[var(--st-text-2)]">
         {tracks.length > 0 ? describeTracks(tracks) : 'Nichts gefunden'}
@@ -71,7 +124,7 @@ export function ResultSection({
             />
           </div>
           <div className="mt-6">
-            <PlaylistTrackList
+            <PlaylistExperience
               label={title}
               tracks={tracks}
               badges={badges}

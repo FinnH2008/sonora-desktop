@@ -1,5 +1,5 @@
 import type { OccasionId } from '@sonora/core';
-import type { CSSProperties, ReactNode } from 'react';
+import { type CSSProperties, type ReactNode, useState } from 'react';
 import './occasions.css';
 
 const COLORS: Readonly<Record<OccasionId, { base: string; glow: string }>> = {
@@ -16,6 +16,10 @@ export function occasionColors(id: OccasionId): Record<string, string> {
   return { '--oc-base': base, '--oc-glow': glow };
 }
 
+export function occasionWash(id: OccasionId): readonly [string, string] {
+  return [COLORS[id].glow, COLORS[id].base];
+}
+
 /** Feste Streuung statt Zufall, damit nichts beim Zeichnen springt. */
 function scatter(index: number, spread: number): number {
   return ((index * 61.8) % 100) * (spread / 100);
@@ -27,6 +31,9 @@ function delay(seconds: number): CSSProperties {
 
 const HEART =
   'M60 96 C24 72 16 54 20 40 C24 26 46 22 60 42 C74 22 96 26 100 40 C104 54 96 72 60 96 Z';
+const BAT =
+  'M0 -3 L3 -7 L4 -2 C12 -12 22 -9 27 -2 C21 -3 18 0 17 4 C12 0 7 2 0 9 C-7 2 -12 0 -17 4 C-18 0 -21 -3 -27 -2 C-22 -9 -12 -12 -4 -2 L-3 -7 Z';
+
 const TREE_LIGHTS = [
   [60, 38],
   [50, 54],
@@ -193,7 +200,7 @@ const SCENES: Readonly<Record<OccasionId, () => ReactNode>> = {
             <path
               className="oc-wings"
               style={delay(-index * 0.13)}
-              d="M0 -3 L3 -7 L4 -2 C12 -12 22 -9 27 -2 C21 -3 18 0 17 4 C12 0 7 2 0 9 C-7 2 -12 0 -17 4 C-18 0 -21 -3 -27 -2 C-22 -9 -12 -12 -4 -2 L-3 -7 Z"
+              d={BAT}
               fill="#130f1c"
             />
           </g>
@@ -211,11 +218,88 @@ export function OccasionScene({ id }: { id: OccasionId }) {
   );
 }
 
-/** Die Szene als quadratisches Cover der Detailseite. */
-export function OccasionCover({ id }: { id: OccasionId }) {
+const pick = (colors: readonly string[], index: number) =>
+  colors[index % colors.length];
+const sparkle = (index: number) => (
+  <path
+    d="M0 -7 C0.8 -1.6 1.6 -0.8 7 0 C1.6 0.8 0.8 1.6 0 7 C-0.8 1.6 -1.6 0.8 -7 0 C-1.6 -0.8 -0.8 -1.6 0 -7 Z"
+    fill={pick(['#ffd27a', '#8fb4ff', '#ff9bb0', '#fff'], index)}
+  />
+);
+const paper = (index: number) => (
+  <rect
+    x="-4"
+    y="-2.5"
+    width="8"
+    height="5"
+    rx="1"
+    fill={pick(CONFETTI, index)}
+  />
+);
+
+/** Was beim Neumischen durch das Cover wirbelt. */
+const PIECES: Readonly<Record<OccasionId, (index: number) => ReactNode>> = {
+  weihnachten: (index) => <circle r={1.4 + (index % 4) * 0.8} fill="#f4f4f2" />,
+  silvester: sparkle,
+  geburtstag: paper,
+  karneval: paper,
+  valentinstag: (index) => (
+    <path
+      d={HEART}
+      transform={`scale(${String(0.1 + (index % 3) * 0.03)}) translate(-60 -58)`}
+      fill={pick(['#ff6f8e', '#ffc2cf', '#ff9bb0'], index)}
+    />
+  ),
+  halloween: (index) => (
+    <path
+      d={BAT}
+      transform={`scale(${String(0.28 + (index % 3) * 0.12)})`}
+      fill={index % 4 === 0 ? '#f2b45a' : '#050408'}
+    />
+  ),
+};
+const PIECE_COUNT = 34;
+
+/** Ein Wirbel wie in einer geschüttelten Schneekugel, einmal je Mischung. */
+function Whirl({ id }: { id: OccasionId }) {
   return (
-    <div className="oc-cover" style={occasionColors(id)}>
+    <svg viewBox="0 0 120 120" aria-hidden="true" className="oc-whirl">
+      {Array.from({ length: PIECE_COUNT }, (_, index) => (
+        <g
+          key={index}
+          className="oc-whirl__arm"
+          style={
+            {
+              '--oc-turn': `${String(300 + (index % 5) * 70)}deg`,
+              '--oc-start': `${String(index * 137.5)}deg`,
+              animationDelay: `${String((index % 7) * 45)}ms`,
+            } as CSSProperties
+          }
+        >
+          <g transform={`translate(${String(12 + scatter(index, 58))} 0)`}>
+            {PIECES[id](index)}
+          </g>
+        </g>
+      ))}
+    </svg>
+  );
+}
+
+/**
+ * Die Szene als quadratisches Cover der Detailseite. Jede neue Mischung
+ * schüttelt sie einmal durch.
+ */
+export function OccasionCover({ id, mix }: { id: OccasionId; mix: number }) {
+  const [firstMix] = useState(mix);
+  const isShaken = mix !== firstMix;
+  return (
+    <div
+      key={mix}
+      className={`oc-cover ${isShaken ? 'oc-cover--shaken' : ''}`}
+      style={occasionColors(id)}
+    >
       <OccasionScene id={id} />
+      {isShaken ? <Whirl id={id} /> : null}
     </div>
   );
 }

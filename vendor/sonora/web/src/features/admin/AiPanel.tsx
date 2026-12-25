@@ -28,7 +28,8 @@ import {
   listModelChoices,
   THOROUGHNESS_CHOICES,
 } from './ai-model.js';
-import { MagicEye, PowerKnob, Tube } from './MagicEye.js';
+import { MagicEye } from '../../studio/MagicEye.js';
+import { PowerKnob, Tube } from './AiControls.js';
 import { TapeKey } from './TapeMachine.js';
 import { useAdminAction } from './useAdminAction.js';
 

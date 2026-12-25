@@ -566,6 +566,8 @@ export interface TrackRowProps {
   subtitleSlot?: ReactNode | undefined;
   badgeSlot?: ReactNode | undefined;
   durationSeconds: number;
+  /** Tempo in Schlägen pro Minute, steht bei der Dauer. */
+  bpm?: number | null | undefined;
   isPlaying?: boolean | undefined;
   isFavorite?: boolean | undefined;
   onPlay?: (() => void) | undefined;
@@ -598,6 +600,7 @@ export const TrackRow = memo(function TrackRow({
   subtitleSlot,
   badgeSlot,
   durationSeconds,
+  bpm,
   isPlaying = false,
   isFavorite = false,
   onPlay,
@@ -954,8 +957,13 @@ export const TrackRow = memo(function TrackRow({
             </button>
           ) : null}
 
-          <span className="sn-tabular w-9 sm:w-11 text-right text-[11px] sm:text-xs text-studio-muted">
-            {formatDurationSeconds(durationSeconds)}
+          <span className="sn-tabular flex flex-col items-end text-right text-[11px] text-studio-muted sm:flex-row-reverse sm:items-baseline sm:text-xs">
+            <span className="w-9 sm:w-11">
+              {formatDurationSeconds(durationSeconds)}
+            </span>
+            {bpm ? (
+              <span className="whitespace-nowrap sm:w-14">{bpm} BPM</span>
+            ) : null}
           </span>
 
           {onAddToQueue ? (

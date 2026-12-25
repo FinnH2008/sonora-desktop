@@ -42,6 +42,7 @@ import { useDebouncedValue } from './TrackPicker.js';
 import { VisibilitySwitch } from './VisibilitySwitch.js';
 
 const SORT_OPTIONS: readonly SmartPlaylistSortBy[] = [
+  'mixed',
   'recently_added',
   'title_asc',
   'year_desc',
@@ -92,7 +93,7 @@ const STARTERS: readonly Starter[] = [
   {
     name: 'Elektronisch & Ambient',
     match: 'any',
-    sortBy: 'recently_added',
+    sortBy: 'mixed',
     conditions: [
       { field: 'genre', operator: 'contains', value: 'Electronic' },
       { field: 'genre', operator: 'contains', value: 'Ambient' },
@@ -171,7 +172,7 @@ function RulesEditor({
     existing?.rules.match ?? 'all',
   );
   const [sortBy, setSortBy] = useState<SmartPlaylistSortBy>(
-    existing?.rules.sortBy ?? 'recently_added',
+    existing?.rules.sortBy ?? 'mixed',
   );
   const [limit, setLimit] = useState(existing?.rules.limit ?? 50);
   const [rows, setRows] = useState(() =>

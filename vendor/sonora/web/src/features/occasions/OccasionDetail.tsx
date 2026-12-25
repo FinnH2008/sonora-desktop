@@ -1,9 +1,12 @@
 import type { OccasionId } from '@sonora/core';
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { sonoraApi } from '../../client.js';
 import { AirPlayAudioIcon, PlusIcon } from '../../components/StudioIcons.js';
-import { ErrorState } from '../../design-system/components.js';
+import {
+  ErrorState,
+  SegmentedControl,
+} from '../../design-system/components.js';
 import { usePlayer } from '../../player/PlayerContext.js';
 import {
   DetailHero,
@@ -14,18 +17,21 @@ import { PlayIcon, ShuffleIcon } from '../../studio/icons.js';
 import {
   describeTracks,
   type PlaylistUi,
-  shuffleTracks,
   trackCoverUrl,
 } from '../playlists/playlist-helpers.js';
 import { PlaylistDetailSkeleton } from '../playlists/PlaylistDetail.js';
-import {
-  PlaylistTrackList,
-  SaveTracksSheet,
-} from '../playlists/PlaylistParts.js';
+import { PlaylistExperience } from '../playlists/course/PlaylistExperience.js';
+import { SaveTracksSheet } from '../playlists/PlaylistParts.js';
 import { useUpnpCast } from '../remote/UpnpCastContext.js';
-import { OccasionCover } from './OccasionScene.js';
+import { useOccasionChoice } from './occasion-choice.js';
+import {
+  describeOccasionMix,
+  lastsUntil,
+  occasionSongs,
+} from './occasion-text.js';
+import { OccasionCover, occasionWash } from './OccasionScene.js';
 
-/** Musik für ein Fest, jeden Tag neu gemischt aus der eigenen Mediathek. */
+/** Musik für ein Fest aus der eigenen Mediathek, neu gemischt so oft man will. */
 export function OccasionDetail({
   occasionId,
   libraryId,
@@ -40,10 +46,26 @@ export function OccasionDetail({
   const player = usePlayer();
   const { openCastDrawer } = useUpnpCast();
   const [saveOpen, setSaveOpen] = useState(false);
+  const [choice, setChoice] = useOccasionChoice(occasionId);
+  const { mix, onlyMatches } = choice;
   const detailQuery = useQuery({
-    queryKey: ['catalog', 'occasion', occasionId, libraryId ?? 'all'],
-    queryFn: () => sonoraApi.getOccasion(occasionId, libraryId),
+    queryKey: [
+      'catalog',
+      'occasion',
+      occasionId,
+      libraryId ?? 'all',
+      mix,
+      onlyMatches,
+    ],
+    queryFn: () =>
+      sonoraApi.getOccasion(occasionId, {
+        libraryId,
+        mix,
+        only: onlyMatches ? 'matches' : undefined,
+      }),
     staleTime: 5 * 60_000,
+    // Die alte Mischung bleibt liegen, bis die neue da ist.
+    placeholderData: keepPreviousData,
   });
 
   if (detailQuery.isLoading) return <PlaylistDetailSkeleton />;
@@ -62,6 +84,12 @@ export function OccasionDetail({
   const meta = ui.buildMeta(tracks);
   const firstCover = tracks.find((track) => track.coverArtPath);
   const isEmpty = tracks.length === 0;
+  const isMixing = detailQuery.isPlaceholderData;
+  const durationMs = tracks.reduce((sum, track) => sum + track.durationMs, 0);
+  const canPickMatches =
+    occasion.matchCount !== undefined &&
+    occasion.matchCount > 0 &&
+    (onlyMatches || occasion.matchCount < occasion.trackCount);
 
   return (
     <div className="space-y-8">
@@ -69,7 +97,8 @@ export function OccasionDetail({
         title={occasion.name}
         coverSubtitle={occasion.description}
         coverSrc={firstCover ? trackCoverUrl(firstCover, '512') : null}
-        cover={<OccasionCover id={occasion.id} />}
+        wash={occasionWash(occasion.id)}
+        cover={<OccasionCover id={occasion.id} mix={mix} />}
         meta={isEmpty ? '' : describeTracks(tracks)}
         actions={
           <>
@@ -82,12 +111,17 @@ export function OccasionDetail({
               }}
             />
             <HeroPlayButton
-              label="Zufall"
+              label="Neu mischen"
               tone="soft"
-              icon={<ShuffleIcon size={19} />}
-              disabled={isEmpty}
+              icon={
+                // Auf dem Handy reicht der Platz nur für die Worte.
+                <span className="max-sm:hidden">
+                  <ShuffleIcon size={19} />
+                </span>
+              }
+              disabled={isEmpty || isMixing}
               onClick={() => {
-                player.playTrackList(shuffleTracks(tracks), 0, meta);
+                setChoice({ mix: (mix + 1) % 10_000 });
               }}
             />
             {isEmpty ? null : (
@@ -117,18 +151,39 @@ export function OccasionDetail({
         }
       >
         <p className="mx-auto mt-3 max-w-[56ch] text-[15px] leading-relaxed text-[var(--st-text-2)] sm:mx-0">
-          {`${occasion.description} Aus deiner Mediathek, jeden Tag neu gemischt.`}
+          {describeOccasionMix(occasion)}
+          {durationMs > 60 * 60_000
+            ? ` Startest du jetzt, läuft die Musik bis etwa ${lastsUntil(durationMs, new Date())}.`
+            : ''}
         </p>
       </DetailHero>
+      {canPickMatches ? (
+        <SegmentedControl
+          ariaLabel="Was hineinkommt"
+          value={onlyMatches ? 'matches' : 'evening'}
+          options={[
+            { value: 'evening', label: 'Ganzer Abend' },
+            {
+              value: 'matches',
+              label: `Nur ${occasionSongs(occasion.id)}`,
+            },
+          ]}
+          onChange={(value) => {
+            setChoice({ onlyMatches: value === 'matches' });
+          }}
+        />
+      ) : null}
       {isEmpty ? (
         <p className="text-center text-[15px] text-[var(--st-text-2)] sm:text-left">
           In deiner Mediathek passt noch kein Titel dazu.
         </p>
       ) : (
-        <PlaylistTrackList
+        <PlaylistExperience
           label={`Titel für ${occasion.name}`}
           tracks={tracks}
           ui={ui}
+          listKey={`${String(mix)}-${String(onlyMatches)}-${String(isMixing)}`}
+          isRefreshing={isMixing}
         />
       )}
       <SaveTracksSheet

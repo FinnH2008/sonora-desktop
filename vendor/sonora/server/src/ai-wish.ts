@@ -231,12 +231,16 @@ export function pickNamedArtists(
     .slice(0, 10);
 }
 
+const RECENTLY_ADDED_HINT =
+  /(?:zuletzt|neu|frisch|kürzlich) (?:hinzu|dazu)|neuzug|neuzugäng|recently added/i;
+
 function pickOrder(wish: string, energy: Level): SmartPlaylistSortBy {
   if (/meist\s?ge(?:hör|spiel)|am meisten|oft geh|most played/i.test(wish)) {
     return 'play_count_desc';
   }
+  if (RECENTLY_ADDED_HINT.test(wish)) return 'recently_added';
   if (energy === 'high') return 'energy_desc';
-  return 'recently_added';
+  return 'mixed';
 }
 
 /** Übersetzt die Antwort in Regeln oder eine gewichtete Suche. */

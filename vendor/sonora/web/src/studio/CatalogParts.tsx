@@ -288,6 +288,8 @@ export interface DetailHeroProps {
   coverSrc: string | null;
   cover?: ReactNode;
   coverSubtitle: string;
+  /** Eigene Farben für das Licht hinter dem Kopf statt der des Covers. */
+  wash?: readonly [string, string] | undefined;
   coverRef?: Ref<HTMLDivElement> | undefined;
   round?: boolean | undefined;
   quality?: AudioQuality | null | undefined;
@@ -309,6 +311,7 @@ export function DetailHero({
   cover,
   coverSubtitle,
   coverRef,
+  wash,
   round = false,
   quality,
   resolution,
@@ -318,6 +321,7 @@ export function DetailHero({
   actions,
 }: DetailHeroProps) {
   const palette = useCoverPalette(coverSrc, title);
+  const [washA, washB] = wash ?? [palette.mesh1Hex, palette.mesh2Hex];
   const reduceMotion = useReducedMotion() ?? false;
   const { scrollY } = useScroll();
   const coverScale = useTransform(scrollY, [0, 320], [1, 0.72]);
@@ -339,7 +343,7 @@ export function DetailHero({
         className="st-hero-wash"
         style={{
           opacity: washOpacity,
-          background: `radial-gradient(90% 70% at 22% 0%, ${palette.mesh1Hex}, transparent 72%), radial-gradient(80% 70% at 88% 8%, ${palette.mesh2Hex}, transparent 70%)`,
+          background: `radial-gradient(90% 70% at 22% 0%, ${washA}, transparent 72%), radial-gradient(80% 70% at 88% 8%, ${washB}, transparent 70%)`,
         }}
       />
       <div className="relative flex flex-col items-center gap-6 sm:flex-row sm:items-end sm:gap-9">

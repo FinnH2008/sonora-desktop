@@ -239,16 +239,52 @@ describe('Mitnehmen', () => {
     await take('track', 't4');
     await goOffline();
     const list = await read<{
-      occasions: { id: string; trackCount: number }[];
+      occasions: { id: string; trackCount: number; matchCount: number }[];
     }>('/api/v1/occasions');
     expect(list.occasions[0]).toMatchObject({
       id: 'weihnachten',
       trackCount: 1,
+      matchCount: 1,
     });
     const detail = await read<{ tracks: { id: string }[] }>(
       '/api/v1/occasions/weihnachten',
     );
     expect(detail.tracks.map((track) => track.id)).toEqual(['t4']);
+  });
+
+  it('füllt offline die Party auf und mischt sie auf Wunsch neu', async () => {
+    server.genre = 'Dance';
+    for (const id of ['t1', 't2', 't3', 't4']) await take('track', id);
+    await goOffline();
+    const party = (query = '') =>
+      read<{
+        occasion: { trackCount: number; matchCount: number };
+        tracks: { id: string }[];
+      }>(`/api/v1/occasions/silvester${query}`);
+    const first = await party();
+    // „Stille Nacht“ hat auf der Silvesterparty nichts verloren.
+    expect(first.tracks.map(({ id }) => id).sort()).toEqual(['t1', 't2', 't3']);
+    expect(first.occasion).toMatchObject({ trackCount: 3, matchCount: 0 });
+    expect(await party()).toEqual(first);
+    const orders = new Set<string>();
+    for (let mix = 0; mix < 8; mix += 1) {
+      const { tracks } = await party(`?mix=${String(mix)}`);
+      orders.add(tracks.map(({ id }) => id).join());
+    }
+    expect(orders.size).toBeGreaterThan(1);
+    expect((await party('?only=matches')).tracks).toEqual([]);
+  });
+
+  it('kennt offline die Erscheinungsjahre für die Playlist-Ansicht', async () => {
+    await take('track', 't1');
+    await take('track', 't3');
+    await goOffline();
+    const answer = await post('/api/v1/tracks/features/batch', {
+      trackIds: ['t1', 't3', 'fehlt'],
+    });
+    expect(await answer.json()).toMatchObject({
+      years: { t1: 1999, t3: 2021 },
+    });
   });
 
   it('zeigt offline keinen Download der KI, der stehen geblieben ist', async () => {

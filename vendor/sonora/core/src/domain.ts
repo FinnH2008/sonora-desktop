@@ -565,6 +565,7 @@ export type SmartPlaylistCondition = z.infer<
 export type SmartPlaylistConditionField = SmartPlaylistCondition['field'];
 
 export const SmartPlaylistSortBySchema = z.enum([
+  'mixed',
   'recently_added',
   'play_count_desc',
   'rating_desc',

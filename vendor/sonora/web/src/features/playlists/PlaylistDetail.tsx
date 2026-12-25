@@ -1,4 +1,4 @@
-import type { Track, TrackAudioFeatures } from '@sonora/core';
+import type { Track } from '@sonora/core';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { sonoraApi } from '../../client.js';
@@ -16,7 +16,6 @@ import {
   MusicNoteIcon,
   PlusIcon,
   TrashIcon,
-  WaveIcon,
 } from '../../components/StudioIcons.js';
 import {
   ConfirmDialog,
@@ -37,13 +36,7 @@ import {
 } from '../../studio/CatalogParts.js';
 import { PlayIcon, ShuffleIcon } from '../../studio/icons.js';
 import { useUpnpCast } from '../remote/UpnpCastContext.js';
-import {
-  buildPlaylistFlowProfile,
-  hasVisibleFlow,
-  sortPlaylistEntriesHarmonically,
-} from './harmonic-sort.js';
 import { LiveCollage } from './LiveCollage.js';
-import { MoodCurve } from './MoodCurve.js';
 import {
   describeTracks,
   pickCollageTracks,
@@ -57,27 +50,9 @@ import {
   usePlaylistEntryActions,
 } from './PlaylistEditor.js';
 import { SheetAction } from '../../design-system/Sheet.js';
-import { PlaylistTrackList } from './PlaylistParts.js';
+import { PlaylistExperience } from './course/PlaylistExperience.js';
 import { TrackPickerSheet } from './TrackPicker.js';
 import { isStandalone } from '../../utils/app-features.js';
-
-/** Der Server nimmt höchstens so viele Titel je Anfrage an. */
-const FEATURE_BATCH_SIZE = 200;
-
-async function loadFeatures(
-  trackIds: readonly string[],
-): Promise<Record<string, TrackAudioFeatures | undefined>> {
-  const record: Record<string, TrackAudioFeatures | undefined> = {};
-  for (let i = 0; i < trackIds.length; i += FEATURE_BATCH_SIZE) {
-    const res = await sonoraApi.batchGetTrackFeatures(
-      trackIds.slice(i, i + FEATURE_BATCH_SIZE),
-    );
-    for (const [trackId, features] of Object.entries(res.items)) {
-      if (features) record[trackId] = features;
-    }
-  }
-  return record;
-}
 
 export function PlaylistDetailSkeleton() {
   return (
@@ -133,13 +108,6 @@ export function PlaylistDetail({
     [detail],
   );
   const trackIds = tracks.map((track) => track.id);
-  const uniqueIds = [...new Set(trackIds)].sort();
-  const featuresQuery = useQuery({
-    queryKey: ['catalog', 'track-features', uniqueIds],
-    enabled: uniqueIds.length >= 2,
-    staleTime: 60_000,
-    queryFn: () => loadFeatures(uniqueIds),
-  });
 
   if (detailQuery.isLoading) return <PlaylistDetailSkeleton />;
   if (!detail) {
@@ -157,10 +125,6 @@ export function PlaylistDetail({
   const { playlist, entries } = detail;
   const isOwner = playlist.ownerUserId === currentUserId;
   const meta = ui.buildMeta(tracks);
-  const features = featuresQuery.data ?? {};
-  const profile = buildPlaylistFlowProfile(trackIds, features);
-  const canSmooth = entries.length >= 3 && profile.analyzedCount >= 2;
-  const playingIndex = trackIds.indexOf(player.currentItem?.track.id ?? '');
   const firstCover = pickCollageTracks(tracks)[0];
 
   async function addTrack(track: Track) {
@@ -215,17 +179,10 @@ export function PlaylistDetail({
     }
   }
 
-  async function smoothTransitions() {
-    setMoreOpen(false);
-    const sorted = sortPlaylistEntriesHarmonically(
-      entries.map((row) => ({
-        entryId: row.entry.id,
-        trackId: row.track.id,
-        row,
-      })),
-      features,
+  async function smoothTransitions(order: readonly number[]) {
+    await reorder(
+      order.map((index) => entries[index]).filter((row) => row !== undefined),
     );
-    await reorder(sorted.map((item) => item.row));
   }
 
   async function deletePlaylist() {
@@ -323,39 +280,19 @@ export function PlaylistDetail({
       <TabPanelTransition activeKey={editing ? 'edit' : 'listen'}>
         {editing ? (
           <PlaylistEditor detail={detail} meta={meta} />
+        ) : tracks.length > 0 ? (
+          <PlaylistExperience
+            label={`Titel in ${playlist.name}`}
+            tracks={tracks}
+            ui={ui}
+            onReorder={isOwner ? smoothTransitions : undefined}
+          />
         ) : (
-          <div className="space-y-8">
-            {hasVisibleFlow(profile.points) ? (
-              <MoodCurve
-                points={profile.points}
-                titles={tracks.map((track) => track.title)}
-                playingIndex={playingIndex}
-                caption={
-                  profile.minBpm !== null && profile.maxBpm !== null
-                    ? profile.minBpm === profile.maxBpm
-                      ? `${String(profile.minBpm)} BPM`
-                      : `${String(profile.minBpm)} bis ${String(profile.maxBpm)} BPM`
-                    : 'Ruhig unten, lebhaft oben'
-                }
-                onPlay={(index) => {
-                  player.playTrackList(tracks, index, meta);
-                }}
-              />
-            ) : null}
-            {tracks.length > 0 ? (
-              <PlaylistTrackList
-                label={`Titel in ${playlist.name}`}
-                tracks={tracks}
-                ui={ui}
-              />
-            ) : (
-              <p className="text-center text-[15px] text-[var(--st-text-2)] sm:text-left">
-                {isOwner
-                  ? 'Such dir die ersten Titel aus.'
-                  : 'Hier sind noch keine Titel.'}
-              </p>
-            )}
-          </div>
+          <p className="text-center text-[15px] text-[var(--st-text-2)] sm:text-left">
+            {isOwner
+              ? 'Such dir die ersten Titel aus.'
+              : 'Hier sind noch keine Titel.'}
+          </p>
         )}
       </TabPanelTransition>
 
@@ -409,19 +346,6 @@ export function PlaylistDetail({
         />
         {isOwner ? (
           <>
-            <SheetAction
-              icon={<WaveIcon className="h-5 w-5" />}
-              label="Übergänge glätten"
-              hint={
-                canSmooth
-                  ? 'Sortiert nach Tonart, Tempo und Energie'
-                  : 'Braucht drei Titel, von denen zwei schon analysiert sind'
-              }
-              disabled={!canSmooth}
-              onClick={() => {
-                void smoothTransitions();
-              }}
-            />
             {isStandalone() ? null : (
               <SheetAction
                 icon={

@@ -1,7 +1,5 @@
 import type { AdminAiResponse } from '@sonora/core';
-
-/** Was das magische Auge zeigt. */
-export type EyeMood = 'off' | 'loading' | 'ready' | 'thinking' | 'trouble';
+import type { EyeMood } from '../../studio/MagicEye.js';
 
 export interface AiFace {
   mood: EyeMood;

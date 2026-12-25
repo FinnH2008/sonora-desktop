@@ -572,7 +572,8 @@ export function registerCatalogAndCoverRoutes(ctx: ApiV1RouteContext): void {
         const items = repos.audioFeatures.getFeaturesByTrackIds(
           parsed.data.trackIds,
         );
-        return reply.status(200).send({ items });
+        const years = repos.catalog.getReleaseYears(parsed.data.trackIds);
+        return reply.status(200).send({ items, years });
       }
 
       const tracksById = repos.catalog.getActiveEnabledTracksByIds(
@@ -592,7 +593,8 @@ export function registerCatalogAndCoverRoutes(ctx: ApiV1RouteContext): void {
       for (const trackId of parsed.data.trackIds) {
         items[trackId] = rawItems[trackId] ?? null;
       }
-      return reply.status(200).send({ items });
+      const years = repos.catalog.getReleaseYears(allowedTrackIds);
+      return reply.status(200).send({ items, years });
     },
   );
 

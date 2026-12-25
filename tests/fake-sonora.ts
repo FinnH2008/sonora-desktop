@@ -8,6 +8,7 @@ export class FakeSonora {
     [];
   failing = new Set<string>();
   playlistTrackIds = ['t1', 't3'];
+  genre = 'Test';
   user = { id: 'u1', username: 'mia', roleName: 'user' };
 
   track(id: string) {
@@ -103,7 +104,7 @@ export class FakeSonora {
             position: 0,
           },
         ],
-        genres: [{ id: 'g1', name: 'Test' }],
+        genres: [{ id: 'g1', name: this.genre }],
       });
     }
     if (sub === 'lyrics') {

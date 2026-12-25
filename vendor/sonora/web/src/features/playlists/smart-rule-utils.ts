@@ -335,6 +335,8 @@ export function summarizeSmartConditionDe(
 
 export function translateSmartSortLabel(sortBy: SmartPlaylistSortBy): string {
   switch (sortBy) {
+    case 'mixed':
+      return 'Bunt gemischt, jeden Tag neu';
     case 'recently_added':
       return 'Zuletzt hinzugefügt';
     case 'title_asc':

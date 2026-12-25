@@ -1,8 +1,14 @@
 import {
+  countOccasion,
   fitsOccasion,
+  getOccasion,
   lowestAudioQuality,
+  mixOccasion,
   type Occasion,
+  type OccasionCandidate,
+  OccasionQuerySchema,
   OCCASIONS,
+  rankOccasionFiller,
   resolveAudioQuality,
 } from '@sonora/core';
 import type {
@@ -12,6 +18,8 @@ import type {
   Favorite,
   FavoritesResponse,
   GalaxyResponse,
+  OccasionDetailResponse,
+  OccasionSummary,
   PlayHistoryResponse,
   PlaylistDetailResponse,
   Track,
@@ -35,6 +43,9 @@ const CODEC_LABELS: Record<AudioCodec, string> = {
   opus: 'Opus',
   wav: 'WAV',
 };
+
+/** Zwischenspiele und ganze DJ-Sets halten einen Abend nur auf. */
+const FILLER_MS = { min: 75_000, max: 12 * 60_000 };
 
 const collator = new Intl.Collator('de', {
   sensitivity: 'base',
@@ -105,7 +116,7 @@ export class OfflineCatalog {
     if (id === undefined) return null;
     const detail =
       sub === undefined
-        ? this.detail(resource, id)
+        ? this.detail(resource, id, query)
         : resource === 'tracks'
           ? this.trackPart(id, sub)
           : null;
@@ -120,17 +131,22 @@ export class OfflineCatalog {
       const status = this.library.recallResponse(path);
       return status === undefined
         ? null
-        : json({ ...(status as object), download: null });
+        : json({ ...(status as object), download: null, wish: null });
     }
     return null;
   }
 
-  /** Klangwerte für mehrere Titel; der Server nimmt das als POST an. */
+  /** Klangwerte und Jahre für mehrere Titel; der Server nimmt das als POST an. */
   features(trackIds: readonly string[]): Response {
+    const stored = trackIds.flatMap((id) => this.library.tracks.get(id) ?? []);
+    const years = stored.flatMap(({ track }) => {
+      const year = this.library.albums.get(track.albumId ?? '')?.album
+        .releaseYear;
+      return year ? [[track.id, year] as const] : [];
+    });
     return json({
-      items: trackIds
-        .map((id) => this.library.tracks.get(id)?.features)
-        .filter((features) => features != null),
+      items: stored.flatMap(({ features }) => features ?? []),
+      years: Object.fromEntries(years),
     });
   }
 
@@ -250,7 +266,7 @@ export class OfflineCatalog {
         return this.filterItems('/api/v1/history');
       case 'occasions':
         return {
-          occasions: OCCASIONS.map((item) => this.occasion(item).occasion),
+          occasions: OCCASIONS.map((item) => this.occasionSummary(item)),
         };
       case 'galaxy':
         return this.galaxy();
@@ -265,7 +281,11 @@ export class OfflineCatalog {
     }
   }
 
-  private detail(resource: string, id: string): unknown {
+  private detail(
+    resource: string,
+    id: string,
+    query: URLSearchParams,
+  ): unknown {
     if (resource === 'tracks') {
       const stored = this.library.tracks.get(id);
       return stored
@@ -276,10 +296,7 @@ export class OfflineCatalog {
           }
         : null;
     }
-    if (resource === 'occasions') {
-      const occasion = OCCASIONS.find((item) => item.id === id);
-      return occasion ? this.occasion(occasion) : null;
-    }
+    if (resource === 'occasions') return this.occasion(id, query);
     if (resource === 'albums') {
       const stored = this.library.albums.get(id);
       return stored
@@ -292,11 +309,11 @@ export class OfflineCatalog {
     if (resource === 'artists') {
       const artist = this.library.artists.get(id);
       if (!artist) return null;
-      const query = new URLSearchParams({ artistId: id });
+      const ofArtist = new URLSearchParams({ artistId: id });
       return {
         artist,
-        albums: this.listAlbums(query),
-        tracks: this.listTracks(query),
+        albums: this.listAlbums(ofArtist),
+        tracks: this.listTracks(ofArtist),
       };
     }
     if (resource === 'playlists') {
@@ -327,20 +344,85 @@ export class OfflineCatalog {
     return null;
   }
 
-  /** Lieder für ein Fest, soweit sie im Koffer liegen. */
-  private occasion(occasion: Occasion) {
-    const tracks = this.all((item) =>
-      fitsOccasion(occasion, {
-        title: item.track.title,
+  /** Lieder für ein Fest aus dem Koffer; dieselbe Auswahl wie auf dem Server. */
+  private occasionSongs(occasion: Occasion) {
+    const christmas = getOccasion('weihnachten');
+    const matches: OccasionCandidate[] = [];
+    const fillers: OccasionCandidate[] = [];
+    for (const {
+      track,
+      artists,
+      genres,
+      features,
+    } of this.library.tracks.values()) {
+      const about = {
+        title: track.title,
         albumTitle:
-          this.library.albums.get(item.track.albumId ?? '')?.album.title ?? '',
-        artistName: item.artists.map((credit) => credit.artistName).join(' '),
-        genres: item.genres.map((genre) => genre.name),
-      }),
-    );
+          this.library.albums.get(track.albumId ?? '')?.album.title ?? '',
+        artistName: artists.map((credit) => credit.artistName).join(' '),
+        genres: genres.map((genre) => genre.name),
+      };
+      const candidate = {
+        id: track.id,
+        title: track.title,
+        artistId: track.primaryArtistId,
+      };
+      if (fitsOccasion(occasion, about)) {
+        matches.push(candidate);
+        continue;
+      }
+      const isEveningLength =
+        track.durationMs <= 1000 ||
+        (track.durationMs >= FILLER_MS.min &&
+          track.durationMs <= FILLER_MS.max);
+      if (!isEveningLength) continue;
+      if (christmas && fitsOccasion(christmas, about)) continue;
+      const fit = rankOccasionFiller(occasion, {
+        genres: about.genres,
+        sound: features,
+      });
+      if (fit > 0) fillers.push({ ...candidate, fit });
+    }
+    return { matches, fillers };
+  }
+
+  private occasionSummary(occasion: Occasion): OccasionSummary {
     const { id, name, description } = occasion;
+    const { matches, fillers } = this.occasionSongs(occasion);
     return {
-      occasion: { id, name, description, trackCount: tracks.length },
+      id,
+      name,
+      description,
+      ...countOccasion(occasion, matches, fillers),
+    };
+  }
+
+  private occasion(
+    id: string,
+    query: URLSearchParams,
+  ): OccasionDetailResponse | null {
+    const occasion = OCCASIONS.find((item) => item.id === id);
+    const wanted = OccasionQuerySchema.safeParse(Object.fromEntries(query));
+    if (!occasion || !wanted.success) return null;
+    const { matches, fillers } = this.occasionSongs(occasion);
+    const mixed = mixOccasion(
+      occasion,
+      matches,
+      wanted.data.only ? [] : fillers,
+      { day: new Date().toISOString().slice(0, 10), mix: wanted.data.mix },
+    );
+    const tracks = mixed.tracks.flatMap(
+      (item) => this.library.tracks.get(item.id)?.track ?? [],
+    );
+    const { name, description } = occasion;
+    return {
+      occasion: {
+        id: occasion.id,
+        name,
+        description,
+        trackCount: tracks.length,
+        matchCount: mixed.matchCount,
+      },
       tracks,
     };
   }

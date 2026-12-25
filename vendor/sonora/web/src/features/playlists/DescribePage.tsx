@@ -1,8 +1,8 @@
 import { SheetAction } from '../../design-system/Sheet.js';
-import type { Album, GenerateAiPlaylistResponse } from '@sonora/core';
+import type { Album, Artist, GenerateAiPlaylistResponse } from '@sonora/core';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { motion } from 'motion/react';
-import { type FormEvent, useEffect, useState } from 'react';
+import { type FormEvent, useEffect, useMemo, useState } from 'react';
 import { sonoraApi } from '../../client.js';
 import { QueueListIcon, RefreshIcon } from '../../components/StudioIcons.js';
 import {
@@ -12,7 +12,6 @@ import {
   useToast,
 } from '../../design-system/components.js';
 import { SPRING } from '../../studio/motion.js';
-import { MoodStage } from './MoodStage.js';
 import type { PlaylistUi } from './playlist-helpers.js';
 import type { PlaylistRoute } from './playlist-routes.js';
 import {
@@ -22,6 +21,7 @@ import {
 } from './PlaylistParts.js';
 import { ResultSection } from './ResultSection.js';
 import { summarizeAiStrategyDe } from './smart-rule-utils.js';
+import { WishStage } from './WishStage.js';
 import { isStandalone } from '../../utils/app-features.js';
 
 const EXAMPLES = [
@@ -65,20 +65,31 @@ function ModelDownload({ percent }: { percent: number | null }) {
 
 export function DescribePage({
   albums,
+  artists,
   ui,
   onSaved,
 }: {
   albums: readonly Album[];
+  artists: readonly Artist[];
   ui: PlaylistUi;
   onSaved: (route: PlaylistRoute) => void;
 }) {
   const { pushToast } = useToast();
   const queryClient = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const [winks, setWinks] = useState(0);
   const statusQuery = useQuery({
     queryKey: ['ai-playlists', 'status'],
     queryFn: () => sonoraApi.getAiPlaylistsStatus(),
-    refetchInterval: (query) => (query.state.data?.download ? 2000 : false),
+    // Beim Aussuchen erzählt der Server, wie weit der Wunsch ist.
+    refetchInterval: (query) =>
+      busy ? 900 : query.state.data?.download ? 2000 : false,
   });
+  const libraryCovers = useMemo(
+    () => albums.filter((album) => album.coverArtPath).map(({ id }) => id),
+    [albums],
+  );
+  const artistNames = useMemo(() => artists.map(({ name }) => name), [artists]);
   const download = statusQuery.data?.download ?? null;
   const isEnabled = statusQuery.data?.enabled === true;
   useEffect(() => {
@@ -90,7 +101,6 @@ export function DescribePage({
   const [prompt, setPrompt] = useState('');
   const [limit, setLimit] = useState(25);
   const [result, setResult] = useState<GenerateAiPlaylistResponse | null>(null);
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [chooseOpen, setChooseOpen] = useState(false);
   const [saveOpen, setSaveOpen] = useState(false);
@@ -104,6 +114,10 @@ export function DescribePage({
     }
     setBusy(true);
     setError(null);
+    // Gleich nachsehen, was die KI macht, statt auf die nächste Runde zu warten.
+    window.setTimeout(() => {
+      void statusQuery.refetch();
+    }, 250);
     try {
       setResult(
         await sonoraApi.generateAiPlaylist({
@@ -113,6 +127,7 @@ export function DescribePage({
           isPublic: false,
         }),
       );
+      setWinks((prev) => prev + 1);
     } catch (err) {
       setError(
         err instanceof Error
@@ -164,10 +179,17 @@ export function DescribePage({
           onSubmit={(event) => {
             void handleSubmit(event);
           }}
-          className="max-w-[980px] space-y-5"
+          className="space-y-5 [&>:not(.wi)]:max-w-[980px]"
           noValidate
         >
-          <MoodStage text={prompt} busy={busy} albums={albums}>
+          <WishStage
+            text={prompt}
+            isBusy={busy}
+            progress={statusQuery.data?.wish}
+            libraryCovers={libraryCovers}
+            artistNames={artistNames}
+            winks={winks}
+          >
             <textarea
               aria-label="Was möchtest du hören?"
               rows={3}
@@ -178,7 +200,7 @@ export function DescribePage({
                 setError(null);
               }}
               placeholder="Was möchtest du hören?"
-              className="ps-mood__text"
+              className="wi-text"
             />
             <div
               role="group"
@@ -201,12 +223,12 @@ export function DescribePage({
                 </motion.button>
               ))}
             </div>
-          </MoodStage>
+          </WishStage>
           <LabeledSlider
             label="Länge"
             valueText={`${String(limit)} Titel`}
             min={1}
-            max={100}
+            max={120}
             step={1}
             value={limit}
             onChange={setLimit}
@@ -226,8 +248,8 @@ export function DescribePage({
             {busy ? 'Wird ausgesucht …' : 'Aussuchen lassen'}
           </Button>
           {busy ? (
-            <p role="status" className="text-[14px] text-[var(--st-text-2)]">
-              Ohne Grafikkarte dauert das oft 10 bis 30 Sekunden.
+            <p className="text-[14px] text-[var(--st-text-2)]">
+              Ohne Grafikkarte dauert das oft bis zu einer Minute.
             </p>
           ) : null}
         </form>

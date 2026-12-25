@@ -162,6 +162,57 @@
   transform: scale(calc(1 + var(--st-beat, 0) * 0.08));
 }
 
+/* Neu mischen: Das Cover ruckelt wie eine Schneekugel, alles wirbelt herum. */
+.oc-cover--shaken {
+  animation: oc-shake 620ms cubic-bezier(0.3, 0, 0.3, 1);
+}
+@keyframes oc-shake {
+  0%,
+  100% {
+    transform: none;
+  }
+  18% {
+    transform: translate(-5%, 2%) rotate(-7deg) scale(1.12);
+  }
+  42% {
+    transform: translate(5%, -3%) rotate(6deg) scale(1.12);
+  }
+  66% {
+    transform: translate(-2%, 1%) rotate(-3deg) scale(1.06);
+  }
+}
+.oc-whirl {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.oc-whirl__arm {
+  transform-origin: 0 0;
+  transform: translate(60px, 60px) rotate(var(--oc-start));
+  opacity: 0;
+  animation: oc-whirl 2.1s cubic-bezier(0.15, 0.6, 0.35, 1) both;
+}
+@keyframes oc-whirl {
+  0% {
+    opacity: 0;
+    transform: translate(60px, 60px) rotate(var(--oc-start)) scale(0.15);
+  }
+  14% {
+    opacity: 1;
+  }
+  55% {
+    opacity: 1;
+    transform: translate(60px, 60px)
+      rotate(calc(var(--oc-start) + var(--oc-turn) * 0.8)) scale(1.05);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(60px, 92px)
+      rotate(calc(var(--oc-start) + var(--oc-turn))) scale(1.1);
+  }
+}
+
 @media (min-width: 640px) {
   .oc-card--wide {
     min-height: 196px;
@@ -175,8 +226,12 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .oc-scene * {
+  .oc-scene *,
+  .oc-cover--shaken {
     animation: none !important;
+  }
+  .oc-whirl {
+    display: none;
   }
   .oc-burst {
     opacity: 0.85;

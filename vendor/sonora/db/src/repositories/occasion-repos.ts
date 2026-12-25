@@ -1,40 +1,47 @@
 import {
+  countOccasion,
   getOccasion,
+  hashFraction,
+  mixOccasion,
   type Occasion,
+  OCCASION_TRACKS,
+  type OccasionCandidate,
   type OccasionDetailResponse,
+  type OccasionFiller,
   type OccasionId,
   OCCASIONS,
   type OccasionSummary,
+  soundLimits,
+  type SoundRange,
+  SPOKEN_GENRES,
   type Track,
 } from '@sonora/core';
 import type { SqliteDatabase } from '../index.js';
 import { buildAllowedLibrariesFragment } from './shared.js';
 
-const MAX_TRACKS = 100;
-/** So voll wird eine Partyliste mit Tanzmusik aufgefüllt. */
-const PARTY_TRACKS = 60;
-const MAX_CANDIDATES = 2000;
-const PARTY_GENRES = [
-  'dance',
-  'disco',
-  'party',
-  'house',
-  'eurodance',
-  'electro',
-  'funk',
-  'edm',
-];
+const MAX_MATCHES = 2000;
+/** Aus so vielen passenden Titeln wird aufgefüllt; genug für mehrere Abende. */
+const MAX_FILLERS = 5 * OCCASION_TRACKS;
+/** Zum Zählen reichen doppelt so viele: Doppelte Lieder fallen noch weg. */
+const COUNTED_FILLERS = 2 * OCCASION_TRACKS;
+/**
+ * Kurze Zwischenspiele und ganze DJ-Sets halten einen Abend nur auf. Bis zu
+ * einer Sekunde heißt: Die Länge ist noch nicht eingelesen.
+ */
+const FILLER_MS = { min: 75_000, max: 12 * 60_000 };
+const SPOKEN = toFtsGroup('genre_names', SPOKEN_GENRES);
 
 export interface OccasionScope {
   libraryId?: string | undefined;
   allowedLibraryIds?: readonly string[] | null | undefined;
-  /** Tag als `2026-12-24`; jeden Tag kommt eine neue Reihenfolge. */
-  day: string;
 }
 
-interface CandidateRow {
-  id: string;
-  artist_id: string | null;
+export interface OccasionMixScope extends OccasionScope {
+  /** Tag als `2026-12-24`; jeden Tag kommt eine neue Mischung. */
+  day: string;
+  mix?: number | undefined;
+  /** Nur Titel, die vom Fest handeln, ohne Auffüllen. */
+  onlyMatches?: boolean | undefined;
 }
 
 function toFtsGroup(columns: string, phrases: readonly string[]): string {
@@ -50,44 +57,21 @@ function toFtsQuery(occasion: Occasion): string {
       occasion.words,
     ),
   ];
+  if (occasion.genres.length > 0) {
+    groups.push(toFtsGroup('genre_names', occasion.genres));
+  }
   if (occasion.artists.length > 0) {
     groups.push(toFtsGroup('artist_names', occasion.artists));
   }
   return groups.join(' OR ');
 }
 
-/** FNV-1a: gleicher Tag, gleiche Reihenfolge. */
-function hashText(text: string): number {
-  let hash = 0x811c9dc5;
-  for (let index = 0; index < text.length; index += 1) {
-    hash = Math.imul(hash ^ text.charCodeAt(index), 0x01000193);
-  }
-  return hash >>> 0;
-}
-
-function shuffleForDay<T extends CandidateRow>(
-  rows: readonly T[],
-  day: string,
-): T[] {
-  return rows
-    .map((row) => ({ row, rank: hashText(`${day}:${row.id}`) }))
-    .sort((a, b) => a.rank - b.rank)
-    .map(({ row }) => row);
-}
-
-/** Erst von jedem Künstler ein Titel, dann der zweite und so weiter. */
-function pickVaried(rows: readonly CandidateRow[], limit: number) {
-  const turns = new Map<string, number>();
-  return rows
-    .map((row) => {
-      const artist = row.artist_id ?? '';
-      const turn = turns.get(artist) ?? 0;
-      turns.set(artist, turn + 1);
-      return { row, turn };
-    })
-    .sort((a, b) => a.turn - b.turn)
-    .slice(0, limit)
-    .map(({ row }) => row);
+function toSoundSql(sound: SoundRange): { sql: string; params: number[] } {
+  const limits = soundLimits(sound);
+  return {
+    sql: limits.map(({ key }) => `taf.${key} BETWEEN ? AND ?`).join(' AND '),
+    params: limits.flatMap(({ min, max }) => [min, max]),
+  };
 }
 
 export function createOccasionRepository(
@@ -115,91 +99,139 @@ export function createOccasionRepository(
   function findMatches(
     occasion: Occasion,
     scope: OccasionScope,
-  ): CandidateRow[] {
+  ): OccasionCandidate[] {
     const { sql, params } = scopeSql(scope);
     return db
-      .prepare<string[], CandidateRow>(
-        `SELECT t.id, t.primary_artist_id AS artist_id
+      .prepare<string[], OccasionCandidate>(
+        `SELECT t.id, t.title, t.primary_artist_id AS artistId
          FROM tracks_fts fts
          JOIN tracks t ON t.id = fts.track_id
          JOIN libraries l ON l.id = t.library_id
          WHERE tracks_fts MATCH ? AND ${sql}
-         LIMIT ${String(MAX_CANDIDATES)}`,
+         LIMIT ${String(MAX_MATCHES)}`,
       )
-      .all(toFtsQuery(occasion), ...params);
+      .all(`(${toFtsQuery(occasion)}) NOT ${SPOKEN}`, ...params);
   }
 
-  /** Tanzbare Musik aus der Klanganalyse und den passenden Genres. */
-  function findPartyMusic(scope: OccasionScope): CandidateRow[] {
+  /**
+   * Musik, die so klingt, wie es zum Fest passt (siehe `rankOccasionFiller`).
+   * Weihnachtslieder füllen nie ein anderes Fest auf.
+   */
+  function findFillers(
+    occasion: Occasion,
+    scope: OccasionScope,
+    /** Ohne Tag geht es nur ums Zählen; dann muss nichts sortiert werden. */
+    day: string | null,
+  ): OccasionCandidate[] {
     const { sql, params } = scopeSql(scope);
+    const { genres, sound, looseSound } = occasion.filler;
+    const exact = toSoundSql(sound);
+    const loose = toSoundSql(looseSound);
     const christmas = getOccasion('weihnachten');
+    const unwanted = christmas
+      ? `${toFtsQuery(christmas)} OR ${SPOKEN}`
+      : SPOKEN;
     return db
-      .prepare<string[], CandidateRow>(
-        `SELECT t.id, t.primary_artist_id AS artist_id
-         FROM tracks t
-         JOIN libraries l ON l.id = t.library_id
-         LEFT JOIN track_audio_features taf
-           ON taf.track_id = t.id AND taf.status = 'completed'
-         WHERE ${sql}
-           AND (
-             (taf.energy >= 0.6 AND taf.danceability >= 0.58)
-             OR t.id IN (SELECT track_id FROM tracks_fts WHERE tracks_fts MATCH ?)
-           )
-           AND t.id NOT IN (SELECT track_id FROM tracks_fts WHERE tracks_fts MATCH ?)
-         ORDER BY COALESCE(taf.energy + taf.danceability, 1) DESC, t.id
-         LIMIT 400`,
+      .prepare<(string | number)[], OccasionCandidate>(
+        `WITH genre_hits AS MATERIALIZED (
+           SELECT track_id FROM tracks_fts WHERE tracks_fts MATCH ?
+         )
+         SELECT id, title, artistId, fit FROM (
+           SELECT t.id, t.title, t.primary_artist_id AS artistId, t.rowid AS place,
+             CASE
+               WHEN taf.track_id IS NULL THEN 2 * (g.track_id IS NOT NULL)
+               WHEN ${exact.sql} THEN 2 + (g.track_id IS NOT NULL)
+               WHEN ${loose.sql} THEN 1 + (g.track_id IS NOT NULL)
+               ELSE 0
+             END AS fit
+           FROM tracks t
+           JOIN libraries l ON l.id = t.library_id
+           LEFT JOIN track_audio_features taf
+             ON taf.track_id = t.id AND taf.status = 'completed'
+           LEFT JOIN genre_hits g ON g.track_id = t.id
+           WHERE ${sql}
+             AND (t.duration_ms BETWEEN ? AND ? OR t.duration_ms <= 1000)
+             AND t.id NOT IN (SELECT track_id FROM tracks_fts WHERE tracks_fts MATCH ?)
+         )
+         WHERE fit > 0
+         ${day === null ? '' : 'ORDER BY fit DESC, (place * ?) % 1000003'}
+         LIMIT ?`,
       )
       .all(
+        toFtsGroup('genre_names', genres),
+        ...exact.params,
+        ...loose.params,
         ...params,
-        toFtsGroup('genre_names', PARTY_GENRES),
-        christmas ? toFtsQuery(christmas) : '"weihnacht"*',
+        FILLER_MS.min,
+        FILLER_MS.max,
+        unwanted,
+        ...(day === null
+          ? [COUNTED_FILLERS]
+          : [1 + Math.floor(hashFraction(day) * 1_000_000), MAX_FILLERS]),
       );
   }
 
-  function pickTracks(
+  /** Bei genug eigenen Liedern muss nichts aufgefüllt werden. */
+  function needsFillers(
     occasion: Occasion,
-    scope: OccasionScope,
-    partyMusic: () => CandidateRow[],
-  ): CandidateRow[] {
-    const matches = pickVaried(
-      shuffleForDay(findMatches(occasion, scope), scope.day),
-      MAX_TRACKS,
+    matches: readonly OccasionCandidate[],
+  ): boolean {
+    return (
+      (occasion.isParty || matches.length > 0) &&
+      countOccasion(occasion, matches, []).matchCount < OCCASION_TRACKS
     );
-    if (!occasion.isParty || matches.length >= PARTY_TRACKS) return matches;
-    const known = new Set(matches.map((row) => row.id));
-    const extra = pickVaried(
-      shuffleForDay(
-        partyMusic().filter((row) => !known.has(row.id)),
-        scope.day,
-      ),
-      PARTY_TRACKS - matches.length,
-    );
-    return shuffleForDay([...matches, ...extra], scope.day);
-  }
-
-  function summarize(occasion: Occasion, trackCount: number): OccasionSummary {
-    const { id, name, description } = occasion;
-    return { id, name, description, trackCount };
   }
 
   return {
     list(scope: OccasionScope): OccasionSummary[] {
-      let party: CandidateRow[] | null = null;
-      const partyMusic = () => (party ??= findPartyMusic(scope));
-      return OCCASIONS.map((occasion) =>
-        summarize(occasion, pickTracks(occasion, scope, partyMusic).length),
-      );
+      const counted = new Map<OccasionFiller, OccasionCandidate[]>();
+      return OCCASIONS.map((occasion) => {
+        const { id, name, description, filler } = occasion;
+        const matches = findMatches(occasion, scope);
+        let fillers: OccasionCandidate[] = [];
+        if (needsFillers(occasion, matches)) {
+          fillers = counted.get(filler) ?? findFillers(occasion, scope, null);
+          counted.set(filler, fillers);
+        }
+        return {
+          id,
+          name,
+          description,
+          ...countOccasion(occasion, matches, fillers),
+        };
+      });
     },
 
-    get(id: OccasionId, scope: OccasionScope): OccasionDetailResponse | null {
+    get(
+      id: OccasionId,
+      scope: OccasionMixScope,
+    ): OccasionDetailResponse | null {
       const occasion = getOccasion(id);
       if (!occasion) return null;
-      const ids = pickTracks(occasion, scope, () => findPartyMusic(scope)).map(
-        (row) => row.id,
+      const { name, description } = occasion;
+      const matches = findMatches(occasion, scope);
+      const fillers =
+        !scope.onlyMatches && needsFillers(occasion, matches)
+          ? findFillers(occasion, scope, scope.day)
+          : [];
+      const mixed = mixOccasion(occasion, matches, fillers, {
+        day: scope.day,
+        mix: scope.mix ?? 0,
+      });
+      const byId = catalog.getActiveEnabledTracksByIds(
+        mixed.tracks.map((track) => track.id),
       );
-      const byId = catalog.getActiveEnabledTracksByIds(ids);
-      const tracks = ids.flatMap((trackId) => byId.get(trackId) ?? []);
-      return { occasion: summarize(occasion, tracks.length), tracks };
+      const tracks = mixed.tracks.flatMap((track) => byId.get(track.id) ?? []);
+      return {
+        occasion: {
+          id,
+          name,
+          description,
+          trackCount: tracks.length,
+          matchCount: mixed.matchCount,
+        },
+        tracks,
+      };
     },
   };
 }

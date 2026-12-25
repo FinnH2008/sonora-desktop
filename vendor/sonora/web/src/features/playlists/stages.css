@@ -281,70 +281,12 @@
   }
 }
 
-/* Beschreiben: Stimmungslicht hinter dem Textfeld */
-.ps-mood {
-  position: relative;
-  overflow: hidden;
-  border-radius: 28px;
-  background: #100b12;
-  color: #f4f4f2;
-}
-
-.ps-mood__text {
-  display: block;
-  width: 100%;
-  resize: none;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: 650 24px/1.3 var(--st-font-display);
-  letter-spacing: -0.02em;
-}
-
-.ps-mood__text:focus {
-  outline: none;
-}
-
-.ps-mood__text::placeholder {
-  color: rgba(255, 255, 255, 0.66);
-}
-
-.ps-mood:focus-within {
-  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.55);
-}
-
-.ps-mood__blob {
-  position: absolute;
-  width: 78%;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, var(--ps-color), transparent);
-  transition: --ps-color 1200ms ease;
-  animation: ps-float var(--ps-speed, 12s) ease-in-out infinite alternate;
-}
-
-@property --ps-color {
-  syntax: '<color>';
-  inherits: false;
-  initial-value: #333;
-}
-
-@keyframes ps-float {
-  from {
-    transform: translate(-12%, 8%) scale(0.9);
-  }
-  to {
-    transform: translate(18%, -14%) scale(1.25);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .ps-orbit__spin,
   .ps-journey__light,
   .ps-journey__trail,
   .ps-journey__comet,
-  .ps-wall__scan,
-  .ps-mood__blob {
+  .ps-wall__scan {
     animation: none;
   }
   .ps-wall__scan,

@@ -68,12 +68,15 @@ export function PlaylistTrackList({
   tracks,
   ui,
   badges,
+  tempos,
 }: {
   label: string;
   tracks: readonly Track[];
   ui: PlaylistUi;
   /** Kleiner Hinweis je Position, z. B. „Entdeckung“. */
   badges?: readonly (string | null)[] | undefined;
+  /** Tempo je Position in BPM. */
+  tempos?: readonly (number | null)[] | undefined;
 }) {
   const player = usePlayer();
   const [actionTrack, setActionTrack] = useState<Track | null>(null);
@@ -101,6 +104,7 @@ export function PlaylistTrackList({
                   </span>
                 ) : undefined
               }
+              bpm={tempos?.[index]}
               isPlaying={player.currentItem?.track.id === track.id}
               isFavorite={ui.favoriteTrackIds.has(track.id)}
               onPlay={() => {

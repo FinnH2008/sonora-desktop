@@ -34,7 +34,7 @@ import {
 } from './playlist-helpers.js';
 import { PlaylistDetailSkeleton } from './PlaylistDetail.js';
 import { SheetAction } from '../../design-system/Sheet.js';
-import { PlaylistTrackList } from './PlaylistParts.js';
+import { PlaylistExperience } from './course/PlaylistExperience.js';
 import { summarizeSmartConditionDe } from './smart-rule-utils.js';
 
 /** Automatische Playlist: Die Titel kommen bei jedem Öffnen frisch aus den Regeln. */
@@ -192,7 +192,7 @@ export function AutoPlaylistDetail({
       </DetailHero>
 
       {tracks.length > 0 ? (
-        <PlaylistTrackList
+        <PlaylistExperience
           label={`Titel in ${smartPlaylist.name}`}
           tracks={tracks}
           ui={ui}
