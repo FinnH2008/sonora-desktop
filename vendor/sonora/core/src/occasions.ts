@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { containsPhrase } from './phrases.js';
+import type { SoundValues } from './sound-fit.js';
 import { TrackSchema } from './domain.js';
 
 export const OccasionIdSchema = z.enum([
@@ -435,31 +437,6 @@ export function occasionOn(date: Date): OccasionId | null {
   return daysToEaster >= 47 && daysToEaster <= 52 ? 'karneval' : null;
 }
 
-function toWords(text: string): string[] {
-  return text
-    .normalize('NFD')
-    .replace(/\p{M}/gu, '')
-    .toLowerCase()
-    .split(/[^\p{L}\p{N}]+/u)
-    .filter(Boolean);
-}
-
-function containsPhrase(text: string, phrases: readonly string[]): boolean {
-  const words = toWords(text);
-  return phrases.some((phrase) => {
-    const wanted = toWords(phrase);
-    return words.some((_, start) =>
-      wanted.every((part, index) => {
-        const word = words[start + index];
-        if (word === undefined) return false;
-        return index === wanted.length - 1
-          ? word.startsWith(part)
-          : word === part;
-      }),
-    );
-  });
-}
-
 function containsAny(
   texts: readonly string[],
   phrases: readonly string[],
@@ -481,10 +458,6 @@ export function soundLimits(sound: SoundRange) {
     return range ? [{ key, min: range[0], max: range[1] }] : [];
   });
 }
-
-type SoundValues = Readonly<
-  Partial<Record<(typeof SOUND_KEYS)[number], number | null>>
->;
 
 function soundsLike(sound: SoundRange, values: SoundValues): boolean {
   return soundLimits(sound).every(({ key, min, max }) => {

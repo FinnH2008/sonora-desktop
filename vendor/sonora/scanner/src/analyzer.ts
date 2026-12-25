@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  ANALYSIS_VERSION,
   type AdminAnalysisStatus,
   ForbiddenError,
   type MusicalKey,
@@ -17,10 +18,10 @@ import {
 import type { SonoraRepositories } from '@sonora/db';
 import {
   computeMixPoints,
-  MIX_POINTS_VERSION,
   MIX_TAIL_SECONDS,
   NEUTRAL_MIX_POINTS,
 } from './mix-points.js';
+import { rateSound } from './sound-model.js';
 
 export interface AudioFeatureTagHints {
   bpm?: number | string | null | undefined;
@@ -516,25 +517,35 @@ export function extractAudioFeaturesFromPcm(
   const normBands = l2Normalize(bandEnergies);
 
   // 5. Mood & Danceability Descriptors in [0, 1]
+  // Rated by a model fitted to real music. Clips too short for it fall back to
+  // rough guesses from loudness, tempo and scale.
+  const rated = rateSound(samples, sampleRateHz);
   const pulseClarity = clamp01(bestCorr * 1.6);
   const tempoSweetSpot = clamp01(1 - Math.abs(resolvedBpm - 122) / 95);
-  const danceability = clamp01(0.65 * pulseClarity + 0.35 * tempoSweetSpot);
+  const danceability = clamp01(
+    rated?.danceability ?? 0.65 * pulseClarity + 0.35 * tempoSweetSpot,
+  );
 
   const loudnessNorm = clamp01((loudnessLufs + 45) / 42);
   const highBandRatio = clamp01(
     ((normBands[3] ?? 0) + (normBands[4] ?? 0) + (normBands[5] ?? 0)) / 1.75,
   );
-  const energy = clamp01(0.7 * loudnessNorm + 0.3 * highBandRatio);
+  const energy = clamp01(
+    rated?.energy ?? 0.7 * loudnessNorm + 0.3 * highBandRatio,
+  );
 
   const scaleValence = resolvedScale === 'major' ? 0.72 : 0.32;
   const tempoValence = clamp01((resolvedBpm - 60) / 130);
   const valence = clamp01(
-    0.55 * scaleValence + 0.3 * tempoValence + 0.15 * highBandRatio,
+    rated?.valence ??
+      0.55 * scaleValence + 0.3 * tempoValence + 0.15 * highBandRatio,
   );
 
   const crestNorm = clamp01(dynamicRangeDb / 18);
   const lowZcrSmoothness = clamp01(1 - zcr * 2.5);
-  const acousticness = clamp01(0.5 * crestNorm + 0.5 * lowZcrSmoothness);
+  const acousticness = clamp01(
+    rated?.acousticness ?? 0.5 * crestNorm + 0.5 * lowZcrSmoothness,
+  );
 
   // 6. 24-Dimensional Unit-Normalized Embedding Vector
   // [0..11]: 12 pitch-class chroma profile
@@ -899,22 +910,22 @@ function runBoundedSubprocess(
   });
 }
 
-/**
- * Decodes an audio file on disk to 16 kHz mono 16-bit PCM using ffmpeg (shell: false)
- * and extracts audio features.
- */
-const MIX_SAMPLE_RATE = 16000;
+const PCM_SAMPLE_RATE = 16000;
+/** Longer files (DJ sets, audiobooks) are measured by their beginning and end. */
+const MAX_DECODE_SECONDS = 600;
+/** Tempo, key and sound come from this much music around the middle. */
+const BODY_SECONDS = 45;
 const MIX_HEAD_SECONDS = 30;
 
+interface DecodeOptions {
+  signal?: AbortSignal | undefined;
+  onChildSpawn?: ((child: ChildProcess) => void) | undefined;
+}
+
+/** Decodes the start (or end) of a file to 16 kHz mono PCM via ffmpeg. */
 async function decodeMonoPcm(
   filePath: string,
-  options: {
-    seconds: number;
-    fromEnd: boolean;
-    sampleRate: number;
-    signal?: AbortSignal | undefined;
-    onChildSpawn?: ((child: ChildProcess) => void) | undefined;
-  },
+  options: DecodeOptions & { seconds: number; fromEnd: boolean },
 ): Promise<Float32Array> {
   const pcm = await runBoundedSubprocess({
     command: 'ffmpeg',
@@ -930,15 +941,13 @@ async function decodeMonoPcm(
       '-ac',
       '1',
       '-ar',
-      String(options.sampleRate),
+      String(PCM_SAMPLE_RATE),
       '-f',
       's16le',
       'pipe:1',
     ],
-    label: options.fromEnd
-      ? 'ffmpeg mix tail decode'
-      : 'ffmpeg mix head decode',
-    maxStdoutBytes: options.seconds * options.sampleRate * 2 + 65536,
+    label: options.fromEnd ? 'ffmpeg tail decode' : 'ffmpeg audio decode',
+    maxStdoutBytes: options.seconds * PCM_SAMPLE_RATE * 2 + 65536,
     ...(options.signal ? { signal: options.signal } : {}),
     ...(options.onChildSpawn ? { onChildSpawn: options.onChildSpawn } : {}),
   });
@@ -950,38 +959,35 @@ async function decodeMonoPcm(
   return samples;
 }
 
+/** Skips the intro: many loud songs start with a quiet one. */
+function pickBody(samples: Float32Array): Float32Array {
+  const length = BODY_SECONDS * PCM_SAMPLE_RATE;
+  if (samples.length <= length) return samples;
+  const start = Math.floor((samples.length - length) * 0.4);
+  return samples.subarray(start, start + length);
+}
+
 /**
- * Measures Automix transition points. Best-effort: a file ffmpeg cannot seek
- * from the end still gets neutral points, so it is not re-measured forever.
+ * Measures Automix transition points. Best-effort: a long file ffmpeg cannot
+ * seek from the end still gets neutral points, so it is not re-measured forever.
  */
 async function measureMixPoints(
   filePath: string,
+  samples: Float32Array,
   bpm: number | null,
-  options: {
-    signal?: AbortSignal | undefined;
-    onChildSpawn?: ((child: ChildProcess) => void) | undefined;
-  },
-  head?: { samples: Float32Array; sampleRate: number },
+  options: DecodeOptions,
 ): Promise<TrackMixPoints> {
   try {
-    const sampleRate = head?.sampleRate ?? MIX_SAMPLE_RATE;
-    const headSamples =
-      head?.samples ??
-      (await decodeMonoPcm(filePath, {
-        seconds: MIX_HEAD_SECONDS,
-        fromEnd: false,
-        sampleRate,
-        signal: options.signal,
-        onChildSpawn: options.onChildSpawn,
-      }));
-    const tailSamples = await decodeMonoPcm(filePath, {
-      seconds: MIX_TAIL_SECONDS,
-      fromEnd: true,
-      sampleRate,
-      signal: options.signal,
-      onChildSpawn: options.onChildSpawn,
-    });
-    return computeMixPoints(headSamples, tailSamples, sampleRate, bpm);
+    const isWhole = samples.length < MAX_DECODE_SECONDS * PCM_SAMPLE_RATE;
+    const tail = isWhole
+      ? samples.subarray(-MIX_TAIL_SECONDS * PCM_SAMPLE_RATE)
+      : await decodeMonoPcm(filePath, {
+          ...options,
+          seconds: MIX_TAIL_SECONDS,
+          fromEnd: true,
+        });
+    const head = samples.subarray(0, MIX_HEAD_SECONDS * PCM_SAMPLE_RATE);
+    return computeMixPoints(head, tail, PCM_SAMPLE_RATE, bpm);
   } catch (err) {
     if (options.signal?.aborted) throw err;
     return NEUTRAL_MIX_POINTS;
@@ -992,7 +998,6 @@ export async function decodeAndExtractAudioFeatures(
   filePath: string,
   options: {
     essentiaBinaryPath?: string;
-    maxDurationSeconds?: number;
     hints?: AudioFeatureTagHints;
     signal?: AbortSignal;
     onChildSpawn?: (child: ChildProcess) => void;
@@ -1001,6 +1006,18 @@ export async function decodeAndExtractAudioFeatures(
   if (filePath.includes('\0')) {
     throw new ValidationError('Audio file path must not contain null bytes');
   }
+
+  const samples = await decodeMonoPcm(filePath, {
+    signal: options.signal,
+    onChildSpawn: options.onChildSpawn,
+    seconds: MAX_DECODE_SECONDS,
+    fromEnd: false,
+  });
+  if (samples.length === 0) {
+    throw new ValidationError('Decoded audio file produced 0 PCM samples');
+  }
+  const body = pickBody(samples);
+  const waveformPeaks = computeWaveformPeaks(samples);
 
   // Optional native AGPL-3.0 Essentia binary integration when configured and executable
   if (
@@ -1061,10 +1078,18 @@ export async function decodeAndExtractAudioFeatures(
         const dynamicRangeDb = Number(
           (rawJson.lowlevel?.loudness_ebu128?.loudness_range ?? 8).toFixed(2),
         );
-        const danceability = clamp01((rawJson.rhythm?.danceability ?? 1) / 3);
-        const energy = clamp01((loudnessLufs + 45) / 42);
-        const valence = clamp01(musicalScale === 'major' ? 0.7 : 0.35);
-        const acousticness = clamp01(dynamicRangeDb / 20);
+        // Essentia's own extractor knows no such ratings, so the model rates here too.
+        const rated = rateSound(body, PCM_SAMPLE_RATE);
+        const danceability = clamp01(
+          rated?.danceability ?? (rawJson.rhythm?.danceability ?? 1) / 3,
+        );
+        const energy = clamp01(rated?.energy ?? (loudnessLufs + 45) / 42);
+        const valence = clamp01(
+          rated?.valence ?? (musicalScale === 'major' ? 0.7 : 0.35),
+        );
+        const acousticness = clamp01(
+          rated?.acousticness ?? dynamicRangeDb / 20,
+        );
         const spectralCentroidHz = Number(
           (rawJson.lowlevel?.spectral_centroid?.mean ?? 1200).toFixed(1),
         );
@@ -1086,7 +1111,7 @@ export async function decodeAndExtractAudioFeatures(
           0.5,
         ]);
 
-        const mix = await measureMixPoints(filePath, bpm, options);
+        const mix = await measureMixPoints(filePath, samples, bpm, options);
         return {
           analyzerBackend: 'essentia-cli',
           mix,
@@ -1102,9 +1127,7 @@ export async function decodeAndExtractAudioFeatures(
           acousticness,
           spectralCentroidHz,
           embedding,
-          waveformPeaks: new Array<number>(WAVEFORM_BIN_COUNT).fill(
-            Number(clamp01(energy).toFixed(3)),
-          ),
+          waveformPeaks,
         };
       } finally {
         if (fs.existsSync(tmpJsonPath)) {
@@ -1114,62 +1137,24 @@ export async function decodeAndExtractAudioFeatures(
     }
   }
 
-  const targetSampleRate = 16000;
-  const maxDurationSec = options.maxDurationSeconds ?? 45;
-  const maxPcmBytes = Math.max(
-    4 * 1024 * 1024,
-    maxDurationSec * targetSampleRate * 2 + 65536,
-  );
-
-  const pcmBuffer = await runBoundedSubprocess({
-    command: 'ffmpeg',
-    args: [
-      '-v',
-      'error',
-      '-t',
-      String(maxDurationSec),
-      '-i',
-      filePath,
-      '-vn',
-      '-ac',
-      '1',
-      '-ar',
-      String(targetSampleRate),
-      '-f',
-      's16le',
-      'pipe:1',
-    ],
-    label: 'ffmpeg audio decode',
-    maxStdoutBytes: maxPcmBytes,
-    ...(options.signal ? { signal: options.signal } : {}),
-    ...(options.onChildSpawn ? { onChildSpawn: options.onChildSpawn } : {}),
-  });
-
-  const sampleCount = Math.floor(pcmBuffer.length / 2);
-  if (sampleCount === 0) {
-    throw new ValidationError('Decoded audio file produced 0 PCM samples');
-  }
-
-  const floatSamples = new Float32Array(sampleCount);
-  for (let i = 0; i < sampleCount; i++) {
-    floatSamples[i] = pcmBuffer.readInt16LE(i * 2) / 32768;
-  }
-
   const features = extractAudioFeaturesFromPcm(
-    floatSamples,
-    targetSampleRate,
+    body,
+    PCM_SAMPLE_RATE,
     options.hints,
   );
-  features.mix = await measureMixPoints(filePath, features.bpm, options, {
-    samples: floatSamples,
-    sampleRate: targetSampleRate,
-  });
+  features.waveformPeaks = waveformPeaks;
+  features.mix = await measureMixPoints(
+    filePath,
+    samples,
+    features.bpm,
+    options,
+  );
 
   const ext = path.extname(filePath).toLowerCase();
   if (LOSSLESS_SPECTRAL_EXTENSIONS.has(ext) && !options.signal?.aborted) {
     try {
       const spectralSampleRate = 44100;
-      const spectralSeconds = Math.min(8, maxDurationSec);
+      const spectralSeconds = 8;
       const spectralPcm = await runBoundedSubprocess({
         command: 'ffmpeg',
         args: [
@@ -1462,7 +1447,7 @@ export class BackgroundAnalysisManager {
         isUpsampledSuspect: extracted.isUpsampledSuspect ?? false,
         embedding: extracted.embedding,
         mix: extracted.mix ?? NEUTRAL_MIX_POINTS,
-        mixVersion: MIX_POINTS_VERSION,
+        mixVersion: ANALYSIS_VERSION,
         errorMessage: null,
       });
     } catch (err) {
@@ -1516,7 +1501,7 @@ export class BackgroundAnalysisManager {
     while (!this.paused && !signal.aborted) {
       const pendingBatch = this.repos.audioFeatures.listTracksNeedingAnalysis(
         25,
-        MIX_POINTS_VERSION,
+        ANALYSIS_VERSION,
       );
       if (pendingBatch.length === 0) {
         break;
@@ -1524,7 +1509,7 @@ export class BackgroundAnalysisManager {
       // Während der Analyse kann neue Musik dazukommen.
       progress.total =
         progress.done +
-        this.repos.audioFeatures.countTracksNeedingAnalysis(MIX_POINTS_VERSION);
+        this.repos.audioFeatures.countTracksNeedingAnalysis(ANALYSIS_VERSION);
 
       let cursor = 0;
       const workerCount = Math.min(this.concurrency, pendingBatch.length);

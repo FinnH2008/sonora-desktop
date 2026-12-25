@@ -1,12 +1,12 @@
 export {
-  AI_RERANK_MAX_CANDIDATES,
+  AI_REVIEW_MAX_CANDIDATES,
   aiCandidatePoolSize,
   getAiPlaylistsStatus,
   type ResolvedAiLlmConfig,
   resolveAiLlmConfig,
   sanitizeUntrustedCatalogText,
   relaxedRankedQueries,
-  rerankCandidatesWithLocalLlm,
+  reviewCandidatesWithLocalLlm,
   sanitizeUserPrompt,
   translatePromptWithLocalLlm,
 } from './ai-playlists.js';

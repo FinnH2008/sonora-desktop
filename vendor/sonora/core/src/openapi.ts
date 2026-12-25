@@ -1743,7 +1743,7 @@ export function buildOpenApiV1Spec(
         post: {
           operationId: 'generateAiPlaylist',
           summary:
-            'Translate a natural-language prompt via local OpenAI-compatible LLM into a validated smart-playlist rule or ranked library query, then let the LLM pick from a database shortlist (`reranked`)',
+            'Translate a natural-language prompt via local OpenAI-compatible LLM into a validated smart-playlist rule or ranked library query, then let the LLM strike out what does not suit the prompt (`reranked`)',
           security: [{ sessionCookie: [] }, { bearerApiKey: [] }],
           responses: {
             '200': {

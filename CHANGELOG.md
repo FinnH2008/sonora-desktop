@@ -1,5 +1,10 @@
 # Änderungen
 
+## 1.6.1
+
+- KI-Playlists passen jetzt wirklich zum Wunsch: Wer etwas Warmes und Akustisches möchte, bekommt keinen Metal mehr. Was weit neben dem Wunsch klingt, bleibt draußen, und die KI streicht, was sie für unpassend hält.
+- Sonora misst neu, wie akustisch, kräftig, tanzbar und fröhlich ein Titel ist. Ohne Server hört die App deine Musik dafür nach dem Update einmal im Hintergrund durch.
+
 ## 1.6.0
 
 - Playlists zeigen ihren Verlauf als Skyline bei Nacht: Jeder Titel ist ein Haus, so breit wie seine Dauer und so hoch wie sein Tempo. Ein Licht wandert mit der Musik und pulst im Takt. Umschalten geht auf Energie und Stimmung.

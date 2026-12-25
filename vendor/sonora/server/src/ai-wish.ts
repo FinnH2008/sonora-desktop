@@ -55,7 +55,7 @@ const FIELDS: ReadonlyArray<{
   { key: 'explanation', help: 'one short sentence in German' },
   {
     key: 'genres',
-    help: 'every genre from the list that fits, spelled exactly like there. For a mood or an occasion pick the genres that usually sound like it. For "like <artist>" pick the genres of that artist',
+    help: 'the genres from the list that clearly fit, spelled exactly like there; leave out doubtful ones. For a mood or an occasion pick the genres that usually sound like it. For "like <artist>" pick the genres of that artist',
   },
   { key: 'energy', help: 'calm (low) to powerful (high)' },
   { key: 'mood', help: 'sad (low) to happy (high)' },

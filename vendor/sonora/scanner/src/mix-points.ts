@@ -2,8 +2,6 @@ import type { TrackMixPoints } from '@sonora/core';
 
 /** Seconds of audio decoded from the end of a file for outro detection. */
 export const MIX_TAIL_SECONDS = 40;
-/** Bump when the mix point algorithm changes so tracks get re-measured. */
-export const MIX_POINTS_VERSION = 1;
 
 const LEVEL_FRAME_SEC = 0.05;
 const ONSET_FRAME_SEC = 0.01;

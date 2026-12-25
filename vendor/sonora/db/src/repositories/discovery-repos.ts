@@ -2,6 +2,7 @@ import {
   type AiRankedLibraryQuery,
   AiRankedLibraryQuerySchema,
   type AlbumRadioResponse,
+  ANALYSIS_VERSION,
   type ArtistRadioResponse,
   type BuildMixItem,
   type BuildMixRequest,
@@ -13,9 +14,11 @@ import {
   type DiscoveryDecadeHub,
   type DiscoveryHubsResponse,
   type DiscoveryMoodHub,
+  fitSound,
   type Genre,
   type GenreRadioResponse,
   hashFraction,
+  isLoudGenre,
   type MusicalKey,
   type MusicalScale,
   NotFoundError,
@@ -29,6 +32,7 @@ import {
   type SmartPlaylistRules,
   SmartPlaylistRulesSchema,
   type SonicJourneyResponse,
+  type SoundTargets,
   spreadOut,
   type Track,
   type TrackAudioFeatures,
@@ -36,6 +40,7 @@ import {
   type UserTrackRating,
   ValidationError,
   normalizeCatalogKey,
+  wantsCalm,
 } from '@sonora/core';
 import { createStatementCache, type SqliteDatabase } from '../index.js';
 import type { createCatalogAndPlaylistRepositories } from './catalog-playlist-repos.js';
@@ -93,6 +98,37 @@ function libraryScope(libraryIds: readonly string[] | null): {
   return {
     sql: ` AND t.library_id IN (${libraryIds.map(() => '?').join(', ')})`,
     params: [...libraryIds],
+  };
+}
+
+/**
+ * Erkennt laute Musik an den Genres, auch wenn ein einzelner Titel falsch
+ * eingeordnet ist: Dann zählt, was der Künstler sonst macht.
+ */
+function createLoudCheck(
+  rows: readonly { id: string; join_artist_id: string | null }[],
+  genresByTrack: ReadonlyMap<string, readonly string[]>,
+): (row: { id: string; join_artist_id: string | null }) => boolean {
+  const known = new Map<string, boolean>();
+  const isLoudTrack = (id: string) =>
+    (genresByTrack.get(id) ?? []).some((genre) => {
+      const isLoud = known.get(genre) ?? isLoudGenre(genre);
+      known.set(genre, isLoud);
+      return isLoud;
+    });
+  const byArtist = new Map<string, { loud: number; all: number }>();
+  for (const { id, join_artist_id: artistId } of rows) {
+    if (artistId === null || !genresByTrack.has(id)) continue;
+    const count = byArtist.get(artistId) ?? { loud: 0, all: 0 };
+    count.all += 1;
+    if (isLoudTrack(id)) count.loud += 1;
+    byArtist.set(artistId, count);
+  }
+  return ({ id, join_artist_id: artistId }) => {
+    const artist = byArtist.get(artistId ?? '');
+    return (
+      isLoudTrack(id) || (artist !== undefined && artist.loud * 2 > artist.all)
+    );
   };
 }
 
@@ -370,8 +406,8 @@ export function createDiscoveryRepositories(
     },
 
     /**
-     * Tracks without features, with changed files, or whose transition points
-     * predate `mixVersion` (measured once more in the background).
+     * Tracks without features, with changed files, or last measured by a version
+     * older than `mixVersion` (measured once more in the background).
      */
     listTracksNeedingAnalysis(limit = 500, mixVersion = 1): Track[] {
       const rows = stmtCache
@@ -2518,7 +2554,7 @@ export function createDiscoveryRepositories(
           id: 'melancholic',
           label: 'Tiefgründig & Melancholisch',
           description: 'Ruhige, nachdenkliche Klangfarben',
-          whereSql: 'taf.valence <= 0.35',
+          whereSql: 'taf.valence <= 0.35 AND taf.energy <= 0.5',
           rankSql: '-taf.valence',
         },
       ];
@@ -2677,65 +2713,37 @@ export function createDiscoveryRepositories(
     },
 
     /**
-     * Compact, path-free hints (first genre, year, BPM, energy) for a shortlist of
-     * candidate tracks, used when the local LLM re-ranks the candidates.
+     * Compact, path-free hints (genres, year) for a shortlist of candidate
+     * tracks, shown to the local LLM that checks it.
      */
-    getCandidateHints(trackIds: readonly string[]): Map<
-      string,
-      {
-        genre: string | null;
-        year: number | null;
-        bpm: number | null;
-        energy: number | null;
-      }
-    > {
-      const hints = new Map<
-        string,
-        {
-          genre: string | null;
-          year: number | null;
-          bpm: number | null;
-          energy: number | null;
-        }
-      >();
+    getCandidateHints(
+      trackIds: readonly string[],
+    ): Map<string, { genres: string | null; year: number | null }> {
       const ids = trackIds.slice(0, 200);
-      if (ids.length === 0) {
-        return hints;
-      }
+      if (ids.length === 0) return new Map();
       const rows = db
-        .prepare(
+        .prepare<
+          string[],
+          { id: string; genres: string | null; year: number | null }
+        >(
           `SELECT
-             t.id AS track_id,
-             (SELECT g.name
-                FROM track_genres tg
-                INNER JOIN genres g ON g.id = tg.genre_id
-               WHERE tg.track_id = t.id
-               ORDER BY g.name ASC
-               LIMIT 1) AS genre,
-             al.release_year AS year,
-             CASE WHEN taf.status = 'completed' THEN taf.bpm END AS bpm,
-             CASE WHEN taf.status = 'completed' THEN taf.energy END AS energy
+             t.id,
+             (SELECT GROUP_CONCAT(name, ', ') FROM (
+                SELECT g.name
+                  FROM track_genres tg
+                  INNER JOIN genres g ON g.id = tg.genre_id
+                 WHERE tg.track_id = t.id
+                 ORDER BY g.name ASC
+                 LIMIT 3)) AS genres,
+             al.release_year AS year
            FROM tracks t
            LEFT JOIN albums al ON al.id = t.album_id
-           LEFT JOIN track_audio_features taf ON taf.track_id = t.id
            WHERE t.id IN (${ids.map(() => '?').join(', ')})`,
         )
-        .all(...ids) as Array<{
-        track_id: string;
-        genre: string | null;
-        year: number | null;
-        bpm: number | null;
-        energy: number | null;
-      }>;
-      for (const row of rows) {
-        hints.set(row.track_id, {
-          genre: row.genre,
-          year: row.year,
-          bpm: row.bpm,
-          energy: row.energy,
-        });
-      }
-      return hints;
+        .all(...ids);
+      return new Map(
+        rows.map(({ id, genres, year }) => [id, { genres, year }]),
+      );
     },
 
     evaluateRankedQuery(
@@ -2801,6 +2809,7 @@ export function createDiscoveryRepositories(
           t.created_at,
           al.title AS join_album_title,
           al.release_year AS join_release_year,
+          t.primary_artist_id AS join_artist_id,
           ar.name AS join_artist_name,
           COALESCE(utr.rating, 0) AS join_user_rating,
           CASE WHEN fav.id IS NOT NULL THEN 1 ELSE 0 END AS join_is_favorite,
@@ -2809,7 +2818,8 @@ export function createDiscoveryRepositories(
           taf.energy AS join_energy,
           taf.danceability AS join_danceability,
           taf.valence AS join_valence,
-          taf.acousticness AS join_acousticness
+          taf.acousticness AS join_acousticness,
+          taf.mix_version AS join_version
         FROM tracks t
         INNER JOIN libraries l ON l.id = t.library_id
         LEFT JOIN albums al ON al.id = t.album_id
@@ -2835,6 +2845,7 @@ export function createDiscoveryRepositories(
         created_at: string;
         join_album_title: string | null;
         join_release_year: number | null;
+        join_artist_id: string | null;
         join_artist_name: string | null;
         join_user_rating: number;
         join_is_favorite: number;
@@ -2844,6 +2855,7 @@ export function createDiscoveryRepositories(
         join_danceability: number | null;
         join_valence: number | null;
         join_acousticness: number | null;
+        join_version: number | null;
       }
 
       const candidateRows = db
@@ -2898,7 +2910,10 @@ export function createDiscoveryRepositories(
       interface ScoredCandidate {
         row: CandidateJoinedRow;
         textScore: number;
-        acousticScore: number;
+        /** Beim Namen genannt; das zählt mehr als der Klang. */
+        isNamed: boolean;
+        /** Klingt ganz anders als gewünscht. */
+        clashes: boolean;
         /** Gesamtnote, gerundet: Fast gleich Gutes gilt als gleich gut. */
         rank: number;
         /** Entscheidet bei `mixed` unter gleich Guten. */
@@ -2906,6 +2921,17 @@ export function createDiscoveryRepositories(
       }
 
       const isMixed = query.sortBy === 'mixed';
+      const targets: SoundTargets = {
+        energy: query.targetEnergy,
+        danceability: query.targetDanceability,
+        valence: query.targetValence,
+        acousticness: query.targetAcousticness,
+      };
+      // Wer ruhigen Metal will, bekommt ihn; sonst haben laute Genres hier nichts verloren.
+      const isLoud =
+        wantsCalm(targets) && !normGenres.some(isLoudGenre)
+          ? createLoudCheck(candidateRows, genreByTrack)
+          : () => false;
       const scored: ScoredCandidate[] = candidateRows.map((row) => {
         const trackGenres = genreByTrack.get(row.id) ?? [];
         const trackArtists = [...(artistsByTrack.get(row.id) ?? [])];
@@ -2913,25 +2939,16 @@ export function createDiscoveryRepositories(
           trackArtists.push(row.join_artist_name.toLowerCase());
         }
 
-        let textScore = 0;
-        for (const wantedGenre of normGenres) {
-          if (
-            trackGenres.some(
-              (tg) => tg === wantedGenre || tg.includes(wantedGenre),
-            )
-          ) {
-            textScore += 2.0;
-          }
-        }
-        for (const wantedArtist of normArtists) {
-          if (
-            trackArtists.some(
-              (ta) => ta === wantedArtist || ta.includes(wantedArtist),
-            )
-          ) {
-            textScore += 2.5;
-          }
-        }
+        // Ein passendes Genre genügt; weitere entscheiden nur unter Gleichen.
+        const genreHits = normGenres.filter((wanted) =>
+          trackGenres.some((genre) => genre.includes(wanted)),
+        ).length;
+        let textScore =
+          genreHits > 0 ? 2 + Math.min(0.5, (genreHits - 1) * 0.25) : 0;
+        const isNamed = normArtists.some((wanted) =>
+          trackArtists.some((artist) => artist.includes(wanted)),
+        );
+        if (isNamed) textScore += 2.5;
         const searchableBlob = [
           row.title.toLowerCase(),
           (row.join_album_title ?? '').toLowerCase(),
@@ -2945,74 +2962,38 @@ export function createDiscoveryRepositories(
           }
         }
 
-        let acousticScore = 0;
-        let acousticWeights = 0;
+        // Werte einer älteren Messung zählen wie keine, bis neu gemessen ist.
+        const sound =
+          (row.join_version ?? 0) < ANALYSIS_VERSION
+            ? null
+            : fitSound(targets, {
+                energy: row.join_energy,
+                danceability: row.join_danceability,
+                valence: row.join_valence,
+                acousticness: row.join_acousticness,
+              });
+        // Nicht gemessen heißt nicht schlecht, aber Gemessenes geht vor.
+        let fit = sound?.fit ?? 0.5;
+        if (query.targetBpm && row.join_bpm !== null) {
+          const pace = Math.max(
+            0,
+            1 - Math.abs(row.join_bpm - query.targetBpm) / 40,
+          );
+          fit = sound ? (fit + pace) / 2 : pace;
+        }
+        const soundsCalm = sound !== null && !sound.clashes && sound.fit > 0.75;
+        const clashes = sound?.clashes === true || (!soundsCalm && isLoud(row));
 
-        if (
-          query.targetBpm !== null &&
-          query.targetBpm !== undefined &&
-          row.join_bpm !== null
-        ) {
-          const diff = Math.abs(row.join_bpm - query.targetBpm);
-          acousticScore += Math.max(0, 1 - diff / 60) * 2.0;
-          acousticWeights += 2.0;
-        }
-        if (
-          query.targetEnergy !== null &&
-          query.targetEnergy !== undefined &&
-          row.join_energy !== null
-        ) {
-          acousticScore +=
-            Math.max(0, 1 - Math.abs(row.join_energy - query.targetEnergy)) *
-            1.5;
-          acousticWeights += 1.5;
-        }
-        if (
-          query.targetDanceability !== null &&
-          query.targetDanceability !== undefined &&
-          row.join_danceability !== null
-        ) {
-          acousticScore +=
-            Math.max(
-              0,
-              1 - Math.abs(row.join_danceability - query.targetDanceability),
-            ) * 1.5;
-          acousticWeights += 1.5;
-        }
-        if (
-          query.targetValence !== null &&
-          query.targetValence !== undefined &&
-          row.join_valence !== null
-        ) {
-          acousticScore +=
-            Math.max(0, 1 - Math.abs(row.join_valence - query.targetValence)) *
-            1.2;
-          acousticWeights += 1.2;
-        }
-        if (
-          query.targetAcousticness !== null &&
-          query.targetAcousticness !== undefined &&
-          row.join_acousticness !== null
-        ) {
-          acousticScore +=
-            Math.max(
-              0,
-              1 - Math.abs(row.join_acousticness - query.targetAcousticness),
-            ) * 1.2;
-          acousticWeights += 1.2;
-        }
-
-        const normalizedAcoustic =
-          acousticWeights > 0 ? acousticScore / acousticWeights : 0.5;
         const userAffinityBoost =
           row.join_user_rating * 0.1 + (row.join_is_favorite ? 0.25 : 0);
 
         return {
           row,
           textScore,
-          acousticScore: normalizedAcoustic,
+          isNamed,
+          clashes,
           rank: Math.round(
-            (textScore + normalizedAcoustic * 2.0 + userAffinityBoost) * 50,
+            (textScore + fit * 4 + userAffinityBoost) * (isMixed ? 4 : 50),
           ),
           luck: isMixed ? hashFraction(`${seed}:${row.id}`) : 0,
         };
@@ -3021,7 +3002,12 @@ export function createDiscoveryRepositories(
       const matchingTextPool = hasTextCriteria
         ? scored.filter((item) => item.textScore > 0)
         : scored;
-      const finalPool = matchingTextPool.length > 0 ? matchingTextPool : scored;
+      // Lieber kürzer als mit Titeln, die ganz anders klingen.
+      const suits = (item: ScoredCandidate) => item.isNamed || !item.clashes;
+      const finalPool =
+        [matchingTextPool.filter(suits), scored.filter(suits)].find(
+          (pool) => pool.length > 0,
+        ) ?? [];
 
       finalPool.sort((a, b) => {
         if (a.rank !== b.rank) return b.rank - a.rank;

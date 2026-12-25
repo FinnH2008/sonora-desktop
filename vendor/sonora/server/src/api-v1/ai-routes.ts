@@ -15,14 +15,14 @@ import crypto from 'node:crypto';
 import { createAiModelLoader } from '../ai-model-loader.js';
 import {
   AI_POOL_SIZE,
-  AI_RERANK_TIME_BUDGET_MS,
+  AI_REVIEW_TIME_BUDGET_MS,
   aiCandidatePoolSize,
   chooseVaried,
   getAiPlaylistsStatus,
   mixUp,
   prepareAiModel,
   relaxedRankedQueries,
-  rerankCandidatesWithLocalLlm,
+  reviewCandidatesWithLocalLlm,
   resolveAiLlmConfig,
   resolveEndpointUrl,
   translatePromptWithLocalLlm,
@@ -196,10 +196,10 @@ export function registerAiRoutes(ctx: ApiV1RouteContext): void {
           loader,
         });
       const { thoroughness } = resolveAiLlmConfig(config, repos);
-      const mayRerank =
+      const mayReview =
         thoroughness === 'thorough' ||
         (thoroughness === 'auto' &&
-          Date.now() - startedAt < AI_RERANK_TIME_BUDGET_MS);
+          Date.now() - startedAt < AI_REVIEW_TIME_BUDGET_MS);
 
       // Step 1: the database builds a larger shortlist from the translated filters.
       const { limit, prompt } = parsed.data;
@@ -255,7 +255,7 @@ export function registerAiRoutes(ctx: ApiV1RouteContext): void {
         }
       }
 
-      // Step 2: the LLM picks and orders the best matches from that shortlist.
+      // Step 2: the LLM strikes out what does not suit the wish.
       const { strategy } = translation;
       const wish = {
         text: prompt,
@@ -265,12 +265,11 @@ export function registerAiRoutes(ctx: ApiV1RouteContext): void {
       const isMostPlayed =
         strategy.kind === 'ranked_query' &&
         strategy.query.sortBy === 'play_count_desc';
-      const choose = (count: number) =>
+      const choose = (from: readonly Track[], count: number) =>
         keepRuleOrder || isMostPlayed
-          ? candidates.slice(0, count)
-          : chooseVaried(candidates, count, wish);
-      const shortlistSize = aiCandidatePoolSize(limit);
-      const shortlist = choose(shortlistSize);
+          ? from.slice(0, count)
+          : chooseVaried(from, count, wish);
+      const shortlist = choose(candidates, aiCandidatePoolSize(limit));
       report({
         phase: 'choosing',
         name: translation.name,
@@ -283,11 +282,11 @@ export function registerAiRoutes(ctx: ApiV1RouteContext): void {
           ),
         ].slice(0, 24),
       });
-      const reranked =
-        !keepRuleOrder && mayRerank && shortlist.length > limit
-          ? await rerankCandidatesWithLocalLlm({
+      const reviewed =
+        !keepRuleOrder && mayReview
+          ? await reviewCandidatesWithLocalLlm({
               prompt,
-              candidates: mixUp(shortlist),
+              candidates: shortlist,
               limit,
               config,
               repos,
@@ -295,13 +294,19 @@ export function registerAiRoutes(ctx: ApiV1RouteContext): void {
               onFailure: (reason) => {
                 request.log.warn(
                   { reason },
-                  'AI playlist re-ranking skipped; keeping database order',
+                  'AI playlist review skipped; keeping the database selection',
                 );
               },
             })
           : null;
       void applyKeepAwake();
-      const chosen = reranked ?? choose(limit);
+      const chosen = choose(reviewed ?? candidates, limit);
+      if (reviewed && chosen.length < limit) {
+        // The rest of the pool fits by genre and sound, it was just not on the list.
+        const listed = new Set(shortlist.map((track) => track.id));
+        const others = candidates.filter((track) => !listed.has(track.id));
+        chosen.push(...choose(others, limit - chosen.length));
+      }
       const tracks = keepRuleOrder ? chosen : mixUp(chosen);
 
       let savedPlaylist: Playlist | null = null;
@@ -352,7 +357,7 @@ export function registerAiRoutes(ctx: ApiV1RouteContext): void {
         savedPlaylist,
         savedSmartPlaylist,
         promptInjectionFiltered,
-        reranked: reranked !== null,
+        reranked: reviewed !== null,
       });
     },
   );

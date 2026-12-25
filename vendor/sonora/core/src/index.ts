@@ -615,6 +615,14 @@ export {
   uniqueSongs,
 } from './track-mix.js';
 export {
+  ANALYSIS_VERSION,
+  fitSound,
+  isLoudGenre,
+  type SoundTargets,
+  type SoundValues,
+  wantsCalm,
+} from './sound-fit.js';
+export {
   countOccasion,
   mixOccasion,
   OCCASION_TRACKS,

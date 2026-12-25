@@ -697,7 +697,7 @@ export interface UpsertTrackAudioFeaturesInput {
   embedding?: number[];
   /** Measured transition points; omitted or null keeps the track due for measuring. */
   mix?: TrackMixPoints | null;
-  /** Algorithm version that produced `mix` (see MIX_POINTS_VERSION in the scanner). */
+  /** Version of the whole measurement (see ANALYSIS_VERSION in core). */
   mixVersion?: number;
   errorMessage?: string | null;
 }

@@ -270,7 +270,7 @@ export function DescribePage({
           </p>
           <p className="mt-2 max-w-[70ch] text-[13px] leading-relaxed text-[var(--st-text-2)]">
             {summarizeAiStrategyDe(strategy).join(', ')}
-            {result.reranked ? '. Die Reihenfolge stammt von der KI' : ''}.
+            {result.reranked ? '. Von der KI gegengeprüft' : ''}.
           </p>
           {result.promptInjectionFiltered ? (
             <p className="mt-2 text-[13px] text-[var(--st-text-2)]">
