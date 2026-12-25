@@ -84,7 +84,7 @@ import {
 import { LibrarySegments } from './studio/LibrarySegments.js';
 import { MoreSheet } from './studio/MoreSheet.js';
 import { useLiveTab } from './studio/live-tab.js';
-import { NeedlePull } from './studio/NeedlePull.js';
+import { PullStrings } from './studio/pull-strings/PullStrings.js';
 import {
   hasSeenTour,
   markTourSeen,
@@ -1775,7 +1775,7 @@ function StudioShellFrame({
         }}
       />
 
-      <NeedlePull />
+      <PullStrings isDisabled={activeNav === 'galaxy'} />
 
       <Suspense fallback={null}>
         <AnimatePresence>

@@ -5,6 +5,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App.js';
 import { SonoraApiClientError } from './client.js';
+import { openStartCurtain } from './studio/start/start-curtain.js';
 import './index.css';
 import './studio/studio.css';
 import './studio/worlds.css';
@@ -44,6 +45,7 @@ createRoot(rootElement).render(
     </QueryClientProvider>
   </StrictMode>,
 );
+void openStartCurtain(queryClient);
 
 if (
   import.meta.env.PROD &&

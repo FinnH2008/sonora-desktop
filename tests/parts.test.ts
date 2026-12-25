@@ -1,4 +1,6 @@
 import type { Track } from '@sonora/core';
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { neighbours } from '../src/main/discovery.js';
 import { streamQuery } from '../src/main/downloads.js';
@@ -82,5 +84,16 @@ describe('Suche im Heimnetz', () => {
     });
     expect(hosts).toHaveLength(254);
     expect(hosts[0]).toBe('192.168.7.1');
+  });
+});
+
+describe('Auftakt', () => {
+  it('zeigt dieselbe Platte wie die Weboberfläche', () => {
+    const curtain = (file: string) =>
+      /<div id="start"[\s\S]*?<\/p>\s*<\/div>/.exec(
+        fs.readFileSync(path.join(import.meta.dirname, '..', file), 'utf8'),
+      )?.[0];
+    expect(curtain('ui.html')).toBeDefined();
+    expect(curtain('ui.html')).toBe(curtain('vendor/sonora/web/index.html'));
   });
 });

@@ -1221,23 +1221,6 @@ input[type='radio'] {
   z-index: 5;
 }
 
-.needle-pull {
-  position: fixed;
-  top: calc(env(safe-area-inset-top, 0px) - 64px);
-  left: 50%;
-  z-index: var(--sn-z-tabbar);
-  width: 60px;
-  height: 60px;
-  pointer-events: none;
-  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.4));
-}
-.needle-pull svg {
-  overflow: visible;
-}
-.needle-pull__spin {
-  animation: st-spin 1.8s linear infinite;
-}
-
 @keyframes sn-heart-burst {
   0% {
     opacity: 0;

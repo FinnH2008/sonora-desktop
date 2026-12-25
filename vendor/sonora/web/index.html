@@ -45,11 +45,24 @@
     <link rel="icon" type="image/x-icon" href="/favicon.ico" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
+    <script src="/start.js"></script>
   </head>
   <body
     class="text-studio-light antialiased selection:bg-brand/20 selection:text-brand"
   >
     <div id="root"></div>
+    <div id="start" class="start" role="status">
+      <div class="start__disc" aria-hidden="true">
+        <span class="start__shine"></span>
+        <i class="start__groove"></i>
+        <i class="start__groove"></i>
+        <i class="start__groove"></i>
+        <i class="start__groove"></i>
+        <i class="start__groove"></i>
+        <span class="start__label"></span>
+      </div>
+      <p class="start__hint">Gleich geht’s los</p>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

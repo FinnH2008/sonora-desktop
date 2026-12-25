@@ -10,6 +10,7 @@ import { createRoot } from 'react-dom/client';
 import App from '../../vendor/sonora/web/src/App.js';
 import { SonoraApiClientError } from '../../vendor/sonora/web/src/client.js';
 import { restPulse } from '../../vendor/sonora/web/src/studio/audio-pulse.js';
+import { openStartCurtain } from '../../vendor/sonora/web/src/studio/start/start-curtain.js';
 import { listenToDesktop } from '../shared/desktop-client.js';
 import type { Connection } from '../shared/state.js';
 import { bridgeMediaSession } from './media-bridge.js';
@@ -93,4 +94,5 @@ if (root) {
       </QueryClientProvider>
     </StrictMode>,
   );
+  void openStartCurtain(queryClient);
 }

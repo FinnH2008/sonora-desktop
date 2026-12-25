@@ -65,11 +65,11 @@ export function PlayfulExtras({
         </div>
       </div>
       <Switch
-        checked={prefs.needlePull}
-        label="Nadel ziehen"
-        description="Auf dem Handy die Seite nach unten ziehen, um die Nadel aufzulegen und neu zu laden"
-        onChange={(needlePull) => {
-          onChange({ needlePull });
+        checked={prefs.pullToRefresh}
+        label="Saiten ziehen"
+        description="Auf dem Handy die Seite nach unten ziehen, die Saiten spannen und beim Loslassen neu laden"
+        onChange={(pullToRefresh) => {
+          onChange({ pullToRefresh });
         }}
       />
     </div>

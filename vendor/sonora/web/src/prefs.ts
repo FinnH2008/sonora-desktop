@@ -39,8 +39,8 @@ export interface UiPrefs {
   coverMotion: boolean;
   /** Schnee zu Weihnachten, Feuerwerk zu Silvester. */
   seasonalEffects: boolean;
-  /** Neu laden, indem man die Nadel auflegt. */
-  needlePull: boolean;
+  /** Seite herunterziehen, um neu zu laden. */
+  pullToRefresh: boolean;
 }
 
 export const DEFAULT_PLAYER_PREFS: PlayerPrefs = {
@@ -61,7 +61,7 @@ export const DEFAULT_UI_PREFS: UiPrefs = {
   coverDepth: true,
   coverMotion: false,
   seasonalEffects: true,
-  needlePull: false,
+  pullToRefresh: true,
 };
 
 function isTrackSwipeAction(value: unknown): value is TrackSwipeAction {
@@ -187,7 +187,7 @@ export function parseUiPrefs(record: Record<string, unknown>): UiPrefs {
     coverDepth,
     coverMotion,
     seasonalEffects,
-    needlePull,
+    pullToRefresh,
   } = record;
   return {
     theme:
@@ -221,10 +221,10 @@ export function parseUiPrefs(record: Record<string, unknown>): UiPrefs {
       typeof seasonalEffects === 'boolean'
         ? seasonalEffects
         : DEFAULT_UI_PREFS.seasonalEffects,
-    needlePull:
-      typeof needlePull === 'boolean'
-        ? needlePull
-        : DEFAULT_UI_PREFS.needlePull,
+    pullToRefresh:
+      typeof pullToRefresh === 'boolean'
+        ? pullToRefresh
+        : DEFAULT_UI_PREFS.pullToRefresh,
   };
 }
 

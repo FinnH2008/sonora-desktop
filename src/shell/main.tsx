@@ -18,7 +18,6 @@ import type { CollectionView, Connection } from '../shared/state.js';
 import { CaseStage } from './CaseStage.js';
 import { ConnectStage } from './ConnectStage.js';
 import { collectionHash } from './format.js';
-import { Curtain } from './Curtain.js';
 import { SettingsStage } from './SettingsStage.js';
 import { SignInBar } from './SignInBar.js';
 import { SpeakerStage } from './SpeakerStage.js';
@@ -110,7 +109,6 @@ function Shell() {
   const isSignInWaiting = useSignInWaiting(
     Boolean(state?.server) && state?.userName === null,
   );
-  const [readyHome, setReadyHome] = useState<string | null>(null);
   const player = state?.player;
   const glow = useCoverPalette(
     player?.cover,
@@ -236,20 +234,9 @@ function Shell() {
             src={home === 'lokal' ? '/ui.html?lokal' : '/ui.html'}
             title="Sonora"
             allow="fullscreen; autoplay; clipboard-write; screen-wake-lock"
-            onLoad={(event) => {
-              setReadyHome(home);
-              focusFrame(event);
-            }}
+            onLoad={focusFrame}
           />
         </motion.main>
-      ) : null}
-
-      {home && !state?.local?.broken ? (
-        <Curtain
-          key={`${home}-vorhang`}
-          isReady={readyHome === home}
-          logo={prefs.logoVariant}
-        />
       ) : null}
 
       <AnimatePresence>

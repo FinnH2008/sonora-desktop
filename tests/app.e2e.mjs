@@ -98,6 +98,8 @@ function askSonora(route) {
 
 /** Beim ersten Start führt der Rundgang los und liegt über allem. */
 async function endTour() {
+  // Die Platte vom Auftakt gibt den Blick frei, sobald die Musik da ist.
+  await run.ui().locator('#start').waitFor({ state: 'detached' });
   await run.ui().getByText('Schön, dass du da bist').waitFor();
   await run.ui().getByRole('button', { name: 'Beenden' }).click();
   await run
