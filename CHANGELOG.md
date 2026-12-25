@@ -1,5 +1,12 @@
 # Änderungen
 
+## 1.8.0
+
+- Sicherung ohne Server: Die App sichert Playlists, Favoriten, Verlauf und Einstellungen jeden Tag und vor jedem Update von selbst. Unter „Verwaltung“ stehen alle Stände als Kassetten im Regal, und ein Tipp spult dorthin zurück.
+- Mit Server verwaltest du dort dessen Sicherungen: jetzt sichern, herunterladen, hochladen und zurückspielen.
+- Dein Passwort änderst du unter „Konto“. Fünf Stifte zeigen beim Tippen, wie sicher es ist.
+- Hat jemand sein Passwort vergessen, gibst du unter „Personen“ ein neues. Beides braucht einen Server mit Sonora 1.8.0.
+
 ## 1.7.2
 
 - Hörverlauf zählt richtig: Ganz gehörte Titel standen doppelt im Verlauf, und jedes Öffnen der App trug einen weiteren ein. Jetzt zählt nur, was wirklich lief. Auf deinem Server räumt Sonora 1.7.2 die alten Doppel auf, auch im Rückblick.

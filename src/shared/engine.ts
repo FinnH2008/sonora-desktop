@@ -42,5 +42,7 @@ export type EngineRequest =
 export type EngineMessage =
   | { type: 'ready'; origin: string; token: string }
   | { type: 'status'; status: EngineStatus }
+  /** Der Kern beendet sich mit Absicht und will gleich wieder starten. */
+  | { type: 'restarting' }
   | { type: 'answer'; id: number; value: unknown }
   | { type: 'problem'; id: number; message: string };

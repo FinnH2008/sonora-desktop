@@ -7,6 +7,7 @@ import {
 import { registerAdminRoutes } from './api-v1/admin-routes.js';
 import { registerAiRoutes } from './api-v1/ai-routes.js';
 import { registerLanHttpsRoutes } from './api-v1/lan-https-routes.js';
+import { registerBackupRoutes } from './api-v1/backup-routes.js';
 import { registerCatalogAndCoverRoutes } from './api-v1/catalog-routes.js';
 import { registerCollectionsRoutes } from './api-v1/collections-routes.js';
 import { registerJamAndPartyRoutes } from './api-v1/jam-routes.js';
@@ -184,6 +185,7 @@ export function registerApiV1Routes(
   registerJamAndPartyRoutes(ctx);
   registerRadioRoutes(ctx);
   registerUpnpRemoteRoutes(ctx);
+  if (options.backups) registerBackupRoutes(ctx, options.backups);
 
   const alarmClock = createAlarmClock({
     repos,

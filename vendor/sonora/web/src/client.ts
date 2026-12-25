@@ -16,6 +16,8 @@ import type {
   AudioPresetsListResponse,
   AudioQualityFilter,
   AuditLogEntry,
+  Backup,
+  BackupsResponse,
   BatchTrackFeaturesResponse,
   BuildMixRequest,
   BuildMixResponse,
@@ -498,6 +500,16 @@ export function createSonoraApiClient(options: SonoraClientOptions = {}) {
           method: 'DELETE',
         },
       );
+    },
+
+    changePassword(body: {
+      currentPassword: string;
+      newPassword: string;
+    }): Promise<{ signedOutDevices: number }> {
+      return requestJson<{ signedOutDevices: number }>('/api/auth/password', {
+        method: 'POST',
+        body: JSON.stringify(body),
+      });
     },
 
     getSubsonicAppPasswordStatus(): Promise<{
@@ -1870,6 +1882,77 @@ export function createSonoraApiClient(options: SonoraClientOptions = {}) {
           body: JSON.stringify(body),
         },
       );
+    },
+
+    adminResetPassword(userId: string, password: string): Promise<unknown> {
+      return requestJson<unknown>(
+        `/api/admin/users/${encodeURIComponent(userId)}/password`,
+        { method: 'POST', body: JSON.stringify({ password }) },
+      );
+    },
+
+    adminListBackups(): Promise<BackupsResponse> {
+      return requestJson<BackupsResponse>('/api/v1/admin/backups');
+    },
+
+    /**
+     * Blick auf den Server, während er neu startet. Kein Fehler und keine
+     * Abmeldung stört dabei; `null` heißt: gerade nicht erreichbar.
+     */
+    async adminPeekBackups(): Promise<BackupsResponse | 'signed-out' | null> {
+      try {
+        const token = getActiveSessionToken();
+        const response = await fetchFn(`${baseUrl}/api/v1/admin/backups`, {
+          credentials: 'include',
+          cache: 'no-store',
+          headers: token ? { 'x-sonora-session': token } : {},
+        });
+        if (response.status === 401) return 'signed-out';
+        return response.ok
+          ? ((await response.json()) as BackupsResponse)
+          : null;
+      } catch {
+        return null;
+      }
+    },
+
+    adminCreateBackup(): Promise<BackupsResponse> {
+      return requestJson<BackupsResponse>('/api/v1/admin/backups', {
+        method: 'POST',
+      });
+    },
+
+    adminUploadBackup(file: File): Promise<{ backup: Backup }> {
+      return requestJson<{ backup: Backup }>(
+        `/api/v1/admin/backups/upload${buildQuery({ name: file.name })}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/octet-stream' },
+          body: file,
+        },
+      );
+    },
+
+    adminDeleteBackup(id: string): Promise<unknown> {
+      return requestJson<unknown>(
+        `/api/v1/admin/backups/${encodeURIComponent(id)}`,
+        { method: 'DELETE' },
+      );
+    },
+
+    adminRestoreBackup(id: string): Promise<unknown> {
+      return requestJson<unknown>(
+        `/api/v1/admin/backups/${encodeURIComponent(id)}/restore`,
+        { method: 'POST' },
+      );
+    },
+
+    getBackupDownloadUrl(id: string): string {
+      const qs = buildQuery({
+        apiKey: options.apiKey,
+        sessionToken: getActiveSessionToken(),
+      });
+      return `${baseUrl}/api/v1/admin/backups/${encodeURIComponent(id)}/download${qs}`;
     },
 
     adminGetUserLibraries(userId: string): Promise<UserLibraryAccessResponse> {

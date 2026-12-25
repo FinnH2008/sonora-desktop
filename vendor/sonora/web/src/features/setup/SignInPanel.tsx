@@ -38,6 +38,49 @@ export interface SignInPanelProps {
   onRejected: () => void;
 }
 
+/** Ohne E-Mail-Versand hilft nur, wer den Server verwaltet. */
+function ForgotPassword() {
+  const [isOpen, setIsOpen] = useState(false);
+  return (
+    <div>
+      <button
+        type="button"
+        aria-expanded={isOpen}
+        onClick={() => {
+          setIsOpen((previous) => !previous);
+        }}
+        className="st-focus min-h-11 cursor-pointer rounded-xl text-[15px] font-medium text-[var(--st-text-2)] underline decoration-[var(--st-hairline-strong)] underline-offset-4"
+      >
+        Passwort vergessen?
+      </button>
+      <AnimatePresence initial={false}>
+        {isOpen ? (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={SPRING.soft}
+            className="overflow-hidden text-[15px] text-[var(--st-text-2)]"
+          >
+            <p className="pt-1">
+              Wer Sonora verwaltet, gibt dir unter „Verwaltung“ und „Personen“
+              ein neues.
+            </p>
+            <p className="pt-2">
+              Du verwaltest es selbst? Trag in Portainer die Variable{' '}
+              <code className="font-semibold text-[var(--st-text)]">
+                RESET_PASSWORD_FOR
+              </code>{' '}
+              mit deinem Namen ein und starte Sonora neu. Dein neues Passwort
+              steht dann im Log.
+            </p>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
+    </div>
+  );
+}
+
 export function SignInPanel({
   mode,
   onModeChange,
@@ -197,6 +240,7 @@ export function SignInPanel({
               <Button type="submit" fullWidth disabled={isSubmitting}>
                 {isSubmitting ? 'Einen Moment…' : 'Anmelden'}
               </Button>
+              <ForgotPassword />
             </form>
           ) : mode === 'party' ? (
             <form onSubmit={handleParty} className="space-y-4" noValidate>

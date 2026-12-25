@@ -176,6 +176,19 @@ export function generateInvitationToken(): {
   };
 }
 
+/** Without characters that look alike on paper or in a log (0/O, 1/l/I). */
+const READABLE_ALPHABET =
+  'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
+
+/** A password someone can copy by hand: four groups of four characters. */
+export function generateReadablePassword(): string {
+  return Array.from({ length: 4 }, () =>
+    Array.from({ length: 4 }, () =>
+      READABLE_ALPHABET.charAt(crypto.randomInt(READABLE_ALPHABET.length)),
+    ).join(''),
+  ).join('-');
+}
+
 export function generateSetupToken(): string {
   return `snr_setup_${crypto.randomBytes(16).toString('hex')}`;
 }

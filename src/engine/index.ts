@@ -17,11 +17,26 @@ function describe(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+async function stop(): Promise<void> {
+  try {
+    await (await engine)?.close();
+  } finally {
+    process.exit(0);
+  }
+}
+
 async function handle(request: EngineRequest): Promise<void> {
   if (request.type === 'start') {
-    engine = startEngine(request.options, (status) => {
-      send({ type: 'status', status });
-    });
+    engine = startEngine(
+      request.options,
+      (status) => {
+        send({ type: 'status', status });
+      },
+      () => {
+        send({ type: 'restarting' });
+        void stop();
+      },
+    );
     try {
       const { origin, token } = await engine;
       send({ type: 'ready', origin, token });
@@ -33,8 +48,8 @@ async function handle(request: EngineRequest): Promise<void> {
     return;
   }
   if (request.type === 'close') {
-    await (await engine)?.close();
-    process.exit(0);
+    await stop();
+    return;
   }
   const { id, name, argument = '' } = request;
   try {

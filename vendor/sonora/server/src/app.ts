@@ -27,6 +27,7 @@ import {
   type OnlineMetadataClient,
 } from '@sonora/scanner';
 import { registerApiV1Routes } from './api-v1.js';
+import type { BackupService } from './backup.js';
 import { registerAuthAndSetupRoutes } from './auth.js';
 import { type Argon2idParams, generateSetupToken } from './crypto.js';
 import {
@@ -78,6 +79,7 @@ export interface BuildServerOptions {
   radioRelayManager?: RadioRelayManager;
   upnpControlPoint?: UpnpControlPoint;
   onlineMetadataClient?: OnlineMetadataClient;
+  backups?: BackupService;
 }
 
 const currentDir = path.dirname(fileURLToPath(import.meta.url));
@@ -580,6 +582,7 @@ export async function buildServer(
     upnpControlPoint,
     lanHttps,
     onlineMetadataClient: options.onlineMetadataClient,
+    backups: options.backups,
   };
   if (options.librarySync !== undefined) {
     apiV1Options.librarySync = options.librarySync;

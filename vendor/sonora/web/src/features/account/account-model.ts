@@ -122,3 +122,11 @@ export function describeWhen(iso: string, nowMs: number): string {
     year: 'numeric',
   })}`;
 }
+
+/** Was nach einem neuen Passwort mit den anderen Geräten passiert ist. */
+export function describeSignedOut(devices: number): string {
+  if (devices === 0) return 'Ab jetzt gilt dein neues Passwort.';
+  return devices === 1
+    ? 'Ab jetzt gilt dein neues Passwort. Ein anderes Gerät ist abgemeldet.'
+    : `Ab jetzt gilt dein neues Passwort. ${String(devices)} andere Geräte sind abgemeldet.`;
+}

@@ -26,6 +26,7 @@ Ohne Server gilt:
 - **Wecker und Party** laufen nur, solange der Rechner an ist und Sonora läuft, zur Not im Infobereich.
 - **KI-Playlists** brauchen [Ollama](https://ollama.com) auf diesem Rechner. Eintragen lässt es sich in der Verwaltung unter Einstellungen.
 - **Radio, Songtexte und fehlende Cover** kommen aus dem Internet.
+- **Sicherung:** Einmal am Tag und vor jedem Update sichert die App Playlists, Favoriten, Verlauf und Einstellungen. In der Verwaltung unter „Sicherung“ holst du einen früheren Stand zurück.
 - Weitere Konten, Zugänge für andere Musik-Apps und Downloads gibt es nicht. Die Dateien liegen ja schon hier.
 - ALAC, WMA, AIFF und APE wandelt die App beim Abspielen in MP3 mit 320 kbit/s um. Alles andere spielt sie im Original.
 

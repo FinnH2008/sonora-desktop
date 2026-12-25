@@ -6,6 +6,7 @@ export const SLEEVE_COLORS: Record<
   SleeveMotif,
   { paper: string; ink: string; label: string }
 > = {
+  cassette: { paper: '#f6c750', ink: '#1f1700', label: '#d9472f' },
   strings: { paper: '#1b0f0a', ink: '#f7ede6', label: '#ff6a3d' },
   skyline: { paper: '#141a3c', ink: '#eef0ff', label: '#ffc46b' },
   eye: { paper: '#06160e', ink: '#dcffe9', label: '#4fe08c' },
@@ -64,6 +65,28 @@ function star(radius: number): string {
 }
 
 const MOTIFS: Record<SleeveMotif, ReactNode> = {
+  cassette: (
+    <g transform="translate(100 88) rotate(-8)">
+      <rect x="-84" y="-54" width="168" height="108" rx="11" fill="#1f1700" />
+      <path
+        d="M-70 -44h140v72h-140Z"
+        fill="#fff3cf"
+        stroke="#1f1700"
+        strokeLinejoin="round"
+      />
+      <path d="M-70 -28h140" stroke="#d9472f" strokeWidth="7" />
+      <rect x="-50" y="-16" width="100" height="36" rx="18" fill="#1f1700" />
+      {[-28, 28].map((x) => (
+        <g key={x} transform={`translate(${String(x)} 2)`}>
+          <g className="nw-reel">
+            <circle r="12" fill="#fff3cf" />
+            <path d={rays(6, 4, 9)} stroke="#1f1700" strokeWidth="3" />
+          </g>
+        </g>
+      ))}
+      <path d="M-44 54l7 -18h74l7 18Z" fill="#3a2d08" />
+    </g>
+  ),
   strings: (
     <g fill="none" strokeWidth="2.6" strokeLinecap="round">
       {['#cdbfd6', '#e9a08a', '#ff6a3d', '#e08a62', '#d8c7b2'].map(

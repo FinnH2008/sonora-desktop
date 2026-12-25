@@ -65,6 +65,7 @@ export class LocalEngine {
   private readonly waiting = new Map<number, Waiting>();
   private nextId = 1;
   private restarts = 0;
+  private isRestartWanted = false;
   private isRunning = false;
   private restartTimer: NodeJS.Timeout | null = null;
   private onClosed: (() => void) | null = null;
@@ -186,6 +187,10 @@ export class LocalEngine {
         this.options.onReady();
         this.options.onChange();
         return;
+      case 'restarting':
+        this.isRestartWanted = true;
+        this.expectAddress();
+        return;
       case 'status':
         this.status = message.status;
         this.options.onChange();
@@ -209,6 +214,11 @@ export class LocalEngine {
     this.waiting.clear();
     if (this.onClosed) {
       this.onClosed();
+      return;
+    }
+    if (this.isRestartWanted) {
+      this.isRestartWanted = false;
+      this.process = this.start();
       return;
     }
     if (this.isRunning) this.expectAddress();

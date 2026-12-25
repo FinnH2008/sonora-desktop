@@ -142,6 +142,18 @@ const CreateAdminUserBodySchema = z.object({
   roleName: RoleNameSchema.default('user'),
 });
 
+const NewPasswordSchema = z
+  .string()
+  .min(8, 'Das neue Passwort braucht mindestens 8 Zeichen.')
+  .max(256, 'Das neue Passwort darf höchstens 256 Zeichen haben.');
+
+const ChangePasswordBodySchema = z.object({
+  currentPassword: z.string().min(1, 'Dein jetziges Passwort fehlt.'),
+  newPassword: NewPasswordSchema,
+});
+
+const ResetPasswordBodySchema = z.object({ password: NewPasswordSchema });
+
 const CreateInvitationBodySchema = z.object({
   roleName: RoleNameSchema.default('user'),
   expiresInHours: z.number().int().min(1).max(720).default(72),
@@ -766,6 +778,54 @@ export function registerAuthAndSetupRoutes(
     });
   });
 
+  /** Needs the old password, so an unlocked phone is not enough to take over. */
+  app.post(
+    '/api/auth/password',
+    { preHandler: requireAuth },
+    async (request, reply) => {
+      const ctx = authenticateRequest(request);
+      assertAuthRateLimitAllowed(request.ip);
+      const parsed = ChangePasswordBodySchema.safeParse(request.body);
+      if (!parsed.success) {
+        throw new ValidationError(
+          parsed.error.issues.map((i) => i.message).join(' '),
+        );
+      }
+      const { currentPassword, newPassword } = parsed.data;
+      try {
+        verifyPasswordWithLockout(ctx.user, currentPassword, request.ip);
+      } catch (err) {
+        if (!(err instanceof AuthError)) throw err;
+        recordAuthRateLimitFailure(request.ip);
+        // Not 401: the session itself is fine, the app must not sign out.
+        throw new ValidationError('Dein jetziges Passwort stimmt nicht.');
+      }
+      if (newPassword === currentPassword) {
+        throw new ValidationError('Das ist schon dein Passwort.');
+      }
+      const passwordHash = hashPasswordArgon2id(newPassword, argon2Params);
+      const signedOut = db.transaction(() => {
+        repos.users.setPassword(ctx.user.id, passwordHash);
+        const count = repos.sessions.revokeSessionsForUser(
+          ctx.user.id,
+          ctx.session?.id,
+        );
+        repos.auditLog.append({
+          actorUserId: ctx.user.id,
+          action: 'user.password_changed',
+          targetType: 'user',
+          targetId: ctx.user.id,
+          ipAddress: request.ip,
+          metadata: { signedOutDevices: count },
+        });
+        return count;
+      })();
+      return reply
+        .status(200)
+        .send({ status: 'ok', signedOutDevices: signedOut });
+    },
+  );
+
   // Per-user API Keys (shown once on creation, stored hashed, revocable)
   app.get(
     '/api/auth/api-keys',
@@ -1032,6 +1092,43 @@ export function registerAuthAndSetupRoutes(
       return reply.status(200).send({
         user: toPublicUser(updated),
       });
+    },
+  );
+
+  app.post<{ Params: { id: string } }>(
+    '/api/admin/users/:id/password',
+    { preHandler: requireAdmin },
+    async (request, reply) => {
+      const ctx = authenticateRequest(request);
+      const target = repos.users.getUserById(request.params.id);
+      if (target.id === ctx.user.id) {
+        throw new ValidationError(
+          'Dein eigenes Passwort änderst du unter „Konto“.',
+        );
+      }
+      const parsed = ResetPasswordBodySchema.safeParse(request.body);
+      if (!parsed.success) {
+        throw new ValidationError(
+          parsed.error.issues.map((i) => i.message).join(' '),
+        );
+      }
+      const passwordHash = hashPasswordArgon2id(
+        parsed.data.password,
+        argon2Params,
+      );
+      db.transaction(() => {
+        repos.users.setPassword(target.id, passwordHash);
+        repos.sessions.revokeSessionsForUser(target.id);
+        repos.auditLog.append({
+          actorUserId: ctx.user.id,
+          action: 'admin.user_password_reset',
+          targetType: 'user',
+          targetId: target.id,
+          ipAddress: request.ip,
+          metadata: { username: target.username },
+        });
+      })();
+      return reply.status(200).send({ status: 'ok' });
     },
   );
 

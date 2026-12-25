@@ -20,7 +20,10 @@ import {
 import { FilterChips } from '../../studio/CatalogToolbar.js';
 import { SPRING, staggerDelay } from '../../studio/motion.js';
 import { translateInviteStatus, translateUserRole } from '../../utils/i18n.js';
-import { evaluatePasswordStrength } from '../../utils/passwordStrength.js';
+import {
+  evaluatePasswordStrength,
+  suggestPassword,
+} from '../../utils/passwordStrength.js';
 import { CopyButton, SecretCode } from '../account/SecretParts.js';
 import { personColor } from '../party/party-model.js';
 import { AdminBlock } from './AdminBlock.js';
@@ -63,6 +66,8 @@ function PersonSheet({
     person.allowedLibraryIds ?? [],
   );
   const [isAsking, setIsAsking] = useState(false);
+  const [isAskingReset, setIsAskingReset] = useState(false);
+  const [newPassword, setNewPassword] = useState<string | null>(null);
   const setActive = (isActive: boolean) =>
     run('active', () => sonoraApi.adminUpdateUser(person.id, { isActive }), [
       ['admin', 'users'],
@@ -145,6 +150,45 @@ function PersonSheet({
             </Button>
           </div>
         )}
+        {isSelf ? null : (
+          <AnimatePresence mode="popLayout" initial={false}>
+            {newPassword ? (
+              <motion.div
+                key={newPassword}
+                initial={{ y: -46, rotate: -5, opacity: 0 }}
+                animate={{ y: 0, rotate: -1, opacity: 1 }}
+                transition={SPRING.bouncy}
+                className="ticket"
+              >
+                <p className="st-display text-[22px] font-extrabold leading-none">
+                  {`Neues Passwort für ${person.username}`}
+                </p>
+                <SecretCode text={newPassword} />
+                <div className="flex flex-wrap items-center gap-3">
+                  <CopyButton
+                    text={newPassword}
+                    ariaLabel="Neues Passwort kopieren"
+                  />
+                  <span className="text-[14px]">
+                    Nur jetzt sichtbar. Unter „Konto“ lässt es sich ändern.
+                  </span>
+                </div>
+              </motion.div>
+            ) : (
+              <motion.div key="reset" exit={{ opacity: 0 }}>
+                <Button
+                  variant="secondary"
+                  fullWidth
+                  onClick={() => {
+                    setIsAskingReset(true);
+                  }}
+                >
+                  Neues Passwort geben
+                </Button>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        )}
         {isSelf ? null : person.isActive ? (
           <Button
             variant="danger"
@@ -170,6 +214,27 @@ function PersonSheet({
           </Button>
         )}
       </div>
+      <ConfirmDialog
+        open={isAskingReset}
+        title={`Neues Passwort für ${person.username}?`}
+        description="Das alte gilt dann nicht mehr und die Person wird überall abgemeldet. Das neue siehst du gleich hier und gibst es ihr weiter."
+        confirmLabel="Erzeugen"
+        busy={busy === 'password'}
+        onCancel={() => {
+          setIsAskingReset(false);
+        }}
+        onConfirm={() => {
+          const password = suggestPassword();
+          void run(
+            'password',
+            () => sonoraApi.adminResetPassword(person.id, password),
+            [['admin', 'users']],
+          ).then((ok) => {
+            setIsAskingReset(false);
+            if (ok) setNewPassword(password);
+          });
+        }}
+      />
       <ConfirmDialog
         open={isAsking}
         title={`${person.username} sperren?`}

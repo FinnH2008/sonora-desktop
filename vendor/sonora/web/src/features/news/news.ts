@@ -2,6 +2,7 @@ import type { StudioNavSection } from '../../App.js';
 
 /** Worum es auf einer Platte geht; danach richtet sich ihre Hülle. */
 export type SleeveMotif =
+  | 'cassette'
   | 'strings'
   | 'skyline'
   | 'eye'
@@ -20,6 +21,8 @@ export interface NewsTrack {
   only?: 'web' | 'desktop';
   /** Nur für alle, die Sonora verwalten. */
   isForAdmins?: boolean;
+  /** Ergibt keinen Sinn, wenn die Musik nur auf diesem Rechner liegt. */
+  needsServer?: boolean;
   /** Lässt sich gleich hier erleben. */
   demo?: 'start' | 'strings';
   /** Hier ist es in der App zu finden. */
@@ -43,6 +46,52 @@ export interface NewsRecord {
  * fehl.
  */
 export const NEWS: readonly NewsRecord[] = [
+  {
+    version: '1.8',
+    title: 'Sicher ist sicher',
+    date: '2026-12-25',
+    motif: 'cassette',
+    sideA: [
+      {
+        since: '1.8.0',
+        title: 'Dein Passwort ändern',
+        text: 'Unter „Konto“ hängt jetzt ein Schloss. Fünf Stifte zeigen beim Tippen, wie sicher das neue Passwort ist, dann schnappt es zu. Alle anderen Geräte werden abgemeldet.',
+        place: { section: 'account' },
+        needsServer: true,
+      },
+      {
+        since: '1.8.0',
+        title: 'Jede Nacht eine Kassette',
+        text: 'Sonora sichert Playlists, Favoriten, Verlauf und Einstellungen einmal am Tag von selbst, am liebsten nachts, dazu vor jedem Update. Im Regal stehen alle Stände, ein Tipp spult dorthin zurück.',
+        isForAdmins: true,
+        place: { section: 'admin', subRoute: 'backup' },
+      },
+      {
+        since: '1.8.0',
+        title: 'Passwort vergessen',
+        text: 'Weiß jemand sein Passwort nicht mehr, gibst du unter „Personen“ ein neues. Es steht auf einer Abreißkarte und ist nur einmal zu sehen.',
+        isForAdmins: true,
+        needsServer: true,
+        place: { section: 'admin', subRoute: 'people' },
+      },
+    ],
+    sideB: [
+      {
+        since: '1.8.0',
+        title: 'Notausgang',
+        text: 'Kommst du selbst nicht mehr hinein, trag in Portainer RESET_PASSWORD_FOR mit deinem Namen ein und starte neu. Dein neues Passwort steht dann im Log.',
+        isForAdmins: true,
+        needsServer: true,
+      },
+      {
+        since: '1.8.0',
+        title: 'Zurück nach einem Update',
+        text: 'Jede Version des Servers bleibt jetzt unter ihrer Nummer verfügbar. Mit SONORA_VERSION hältst du sie fest.',
+        isForAdmins: true,
+        needsServer: true,
+      },
+    ],
+  },
   {
     version: '1.7',
     title: 'Saitenwechsel',

@@ -3485,6 +3485,179 @@ export function buildOpenApiV1Spec(
           },
         },
       },
+      '/api/auth/password': {
+        post: {
+          operationId: 'changeOwnPassword',
+          summary:
+            'Change your own password; signs out every other device of this account',
+          security: [{ sessionCookie: [] }],
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['currentPassword', 'newPassword'],
+                  properties: {
+                    currentPassword: { type: 'string' },
+                    newPassword: {
+                      type: 'string',
+                      minLength: 8,
+                      maxLength: 256,
+                    },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            '200': { description: 'Number of other devices signed out' },
+            '400': { description: 'Wrong current or unusable new password' },
+            '429': { description: 'Too many wrong attempts' },
+          },
+        },
+      },
+      '/api/admin/users/{id}/password': {
+        post: {
+          operationId: 'adminResetUserPassword',
+          summary:
+            'Give another account a new password and sign it out everywhere (admin only)',
+          security: [{ sessionCookie: [] }],
+          parameters: [
+            {
+              name: 'id',
+              in: 'path',
+              required: true,
+              schema: { type: 'string' },
+            },
+          ],
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['password'],
+                  properties: {
+                    password: { type: 'string', minLength: 8, maxLength: 256 },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            '200': { description: 'New password is active' },
+            '400': { description: 'Own account or unusable password' },
+            '404': { description: 'No such account' },
+          },
+        },
+      },
+      '/api/v1/admin/backups': {
+        get: {
+          operationId: 'adminListBackups',
+          summary:
+            'List database backups with folder, free space, running job, and last error (admin only)',
+          security: [{ sessionCookie: [] }],
+          responses: { '200': { description: 'Backups, newest first' } },
+        },
+        post: {
+          operationId: 'adminCreateBackup',
+          summary: 'Start a backup of the database (admin only)',
+          security: [{ sessionCookie: [] }],
+          responses: {
+            '202': { description: 'Backup started; same body as the list' },
+            '409': { description: 'Another backup is running' },
+          },
+        },
+      },
+      '/api/v1/admin/backups/upload': {
+        post: {
+          operationId: 'adminUploadBackup',
+          summary:
+            'Check an uploaded backup and add it to the list (admin only)',
+          security: [{ sessionCookie: [] }],
+          parameters: [
+            {
+              name: 'name',
+              in: 'query',
+              description: 'Original file name; keeps its time and version',
+              schema: { type: 'string' },
+            },
+          ],
+          requestBody: {
+            required: true,
+            content: {
+              'application/octet-stream': {
+                schema: { type: 'string', format: 'binary' },
+              },
+            },
+          },
+          responses: {
+            '201': { description: 'The added backup' },
+            '400': { description: 'Not a readable Sonora backup' },
+            '507': { description: 'Not enough space' },
+          },
+        },
+      },
+      '/api/v1/admin/backups/{id}': {
+        delete: {
+          operationId: 'adminDeleteBackup',
+          summary: 'Delete a backup (admin only)',
+          security: [{ sessionCookie: [] }],
+          parameters: [
+            {
+              name: 'id',
+              in: 'path',
+              required: true,
+              schema: { type: 'string' },
+            },
+          ],
+          responses: {
+            '200': { description: 'Deleted' },
+            '404': { description: 'No such backup' },
+          },
+        },
+      },
+      '/api/v1/admin/backups/{id}/download': {
+        get: {
+          operationId: 'adminDownloadBackup',
+          summary: 'Download a backup (admin only)',
+          security: [{ sessionCookie: [] }],
+          parameters: [
+            {
+              name: 'id',
+              in: 'path',
+              required: true,
+              schema: { type: 'string' },
+            },
+          ],
+          responses: {
+            '200': { description: 'The backup file' },
+            '404': { description: 'No such backup' },
+          },
+        },
+      },
+      '/api/v1/admin/backups/{id}/restore': {
+        post: {
+          operationId: 'adminRestoreBackup',
+          summary:
+            'Save the present state, bring back an older one, and restart Sonora (admin only)',
+          security: [{ sessionCookie: [] }],
+          parameters: [
+            {
+              name: 'id',
+              in: 'path',
+              required: true,
+              schema: { type: 'string' },
+            },
+          ],
+          responses: {
+            '202': { description: 'Sonora restarts now' },
+            '400': { description: 'Damaged, foreign, or too new' },
+            '404': { description: 'No such backup' },
+          },
+        },
+      },
       '/api/admin/users/{id}/libraries': {
         get: {
           operationId: 'adminGetUserLibraries',

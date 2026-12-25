@@ -1,4 +1,9 @@
-import type { Playlist, PlaylistDetailResponse, Track } from '@sonora/core';
+import type {
+  BackupsResponse,
+  Playlist,
+  PlaylistDetailResponse,
+  Track,
+} from '@sonora/core';
 import { execFileSync } from 'node:child_process';
 import Fastify from 'fastify';
 import fs from 'node:fs';
@@ -32,6 +37,10 @@ const launchEngine: LaunchEngine = (options, onMessage, onExit) => {
     },
     (status) => {
       onMessage({ type: 'status', status });
+    },
+    () => {
+      onMessage({ type: 'restarting' });
+      void stop();
     },
   );
   engine.then(
@@ -296,6 +305,43 @@ describe('ohne Server', () => {
     await vi.waitFor(async () => {
       expect(await tracks()).toHaveLength(2);
     }, 10_000);
+  });
+});
+
+describe('Sicherung', () => {
+  it('holt ohne Server einen früheren Stand zurück', async () => {
+    await send('/__desktop/folders/add', {});
+    await untilTracks(2);
+    await send('/api/v1/playlists', { name: 'Von früher' });
+    await send('/api/v1/admin/backups', {});
+    const saved = await vi.waitFor(async () => {
+      const list = await read<BackupsResponse>('/api/v1/admin/backups');
+      expect(list.job).toBeNull();
+      expect(list.lastError).toBeNull();
+      expect(list.canRestore).toBe(true);
+      const manual = list.backups.find(({ reason }) => reason === 'manual');
+      expect(manual?.sizeBytes).toBeGreaterThan(1000);
+      return { id: manual?.id ?? '', bootId: list.bootId };
+    }, 10_000);
+    const names = async () =>
+      (
+        await read<{ playlists: Playlist[] }>('/api/v1/playlists')
+      ).playlists.map(({ name }) => name);
+    await send('/api/v1/playlists', { name: 'Danach' });
+    expect(await names()).toContain('Danach');
+
+    await send(
+      `/api/v1/admin/backups/${encodeURIComponent(saved.id)}/restore`,
+      {},
+    );
+    await vi.waitFor(async () => {
+      const list = await read<BackupsResponse>('/api/v1/admin/backups');
+      expect(list.bootId).not.toBe(saved.bootId);
+      expect(list.backups.map(({ reason }) => reason)).toContain('restore');
+    }, 10_000);
+    expect(await names()).toContain('Von früher');
+    expect(await names()).not.toContain('Danach');
+    expect(await tracks()).toHaveLength(2);
   });
 });
 

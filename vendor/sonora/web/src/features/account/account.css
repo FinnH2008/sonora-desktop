@@ -202,6 +202,20 @@
   line-height: 1.4;
 }
 
+/* Passwort: Stiftschloss neben dem Formular */
+.lock-stage {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 20px 36px;
+}
+
+.pin-lock {
+  flex: none;
+  width: 116px;
+  overflow: visible;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .pass-bars span {
     animation: none;

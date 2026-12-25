@@ -17,6 +17,7 @@ import { SpeakerBody } from '../remote/SpeakerBody.js';
 import { shownPlayerStyle } from './account-model.js';
 import { AppGuide, KeyRing } from './AppAccess.js';
 import { BackstagePass } from './BackstagePass.js';
+import { PasswordLock } from './PasswordLock.js';
 import { PlayfulExtras } from './PlayfulExtras.js';
 import { SwipeTry } from './SwipeTry.js';
 import { isStandalone } from '../../utils/app-features.js';
@@ -297,6 +298,14 @@ export function AccountView({ user }: { user: PublicUserDto }) {
 
       {isStandalone() ? null : (
         <>
+          <Block
+            id="acc-password"
+            title="Dein Passwort"
+            hint="Je mehr Stifte auf der Linie stehen, desto sicherer ist es."
+          >
+            <PasswordLock user={user} />
+          </Block>
+
           <Block
             id="acc-apps"
             title="Andere Musik-Apps"

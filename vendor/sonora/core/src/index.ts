@@ -650,3 +650,13 @@ export {
   type SoundRange,
   SPOKEN_GENRES,
 } from './occasions.js';
+export {
+  type Backup,
+  type BackupJob,
+  BackupJobSchema,
+  type BackupReason,
+  BackupReasonSchema,
+  BackupSchema,
+  type BackupsResponse,
+  BackupsResponseSchema,
+} from './backup.js';

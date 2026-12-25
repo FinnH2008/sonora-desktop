@@ -353,6 +353,44 @@ try {
     assert.equal(type, 'audio/mpeg true');
   });
 
+  await step('sichert, lädt herunter und spult zurück', async () => {
+    await open('admin/backup');
+    await run.ui().getByRole('button', { name: 'Jetzt sichern' }).click();
+    const { bootId } = await untilReady(async () => {
+      const list = await askSonora('/api/v1/admin/backups');
+      return list.backups.length > 0 && !list.job ? list : null;
+    });
+    await run.ui().getByText('Von dir').last().click();
+    await run.shot('9-sicherung');
+
+    const saved = path.join(work, 'sicherung.db.gz');
+    await run.app.evaluate(({ session }, file) => {
+      session.defaultSession.once('will-download', (_event, item) => {
+        item.setSavePath(file);
+      });
+    }, saved);
+    await run.ui().getByRole('button', { name: 'Herunterladen' }).click();
+    await untilReady(
+      () => fs.existsSync(saved) && fs.statSync(saved).size > 1000,
+    );
+
+    await run
+      .ui()
+      .getByRole('button', { name: 'Zurück zu diesem Stand' })
+      .click();
+    await run.ui().getByRole('button', { name: 'Zurückspulen' }).click();
+    await untilReady(async () => {
+      const list = await askSonora('/api/v1/admin/backups').catch(() => null);
+      return list?.bootId && list.bootId !== bootId;
+    });
+    // Die Kassette deckt alles zu, bis sich die Oberfläche neu geöffnet hat.
+    await run.ui().getByRole('alertdialog').waitFor({ state: 'detached' });
+    await run.ui().locator('#start').waitFor({ state: 'detached' });
+    await run.ui().getByText('Vor dem Zurückspielen').first().waitFor();
+    await run.shot('10-zurueckgespult');
+    assert.equal((await run.call('state')).local.broken, false);
+  });
+
   await step('findet nach dem Neustart alles wieder', async () => {
     assert.deepEqual(run.errors, []);
     await run.app.close();

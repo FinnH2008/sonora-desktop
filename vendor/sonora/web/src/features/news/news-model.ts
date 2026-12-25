@@ -29,16 +29,19 @@ export function compareVersions(a: string, b: string): number {
 export interface NewsReader {
   isDesktop: boolean;
   isAdmin: boolean;
+  /** Sonora läuft in der App selbst, ohne Server. */
+  isStandalone?: boolean;
 }
 
 /** Nur, was es hier gibt und was diese Person etwas angeht. */
 export function recordsFor(
   records: readonly NewsRecord[],
-  { isDesktop, isAdmin }: NewsReader,
+  { isDesktop, isAdmin, isStandalone = false }: NewsReader,
 ): NewsRecord[] {
-  const fits = ({ only, isForAdmins }: NewsTrack) =>
+  const fits = ({ only, isForAdmins, needsServer }: NewsTrack) =>
     (only === undefined || (only === 'desktop') === isDesktop) &&
-    (isAdmin || !isForAdmins);
+    (isAdmin || !isForAdmins) &&
+    !(isStandalone && needsServer);
   return records
     .map((record) => ({
       ...record,

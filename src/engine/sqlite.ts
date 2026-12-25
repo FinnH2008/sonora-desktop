@@ -1,4 +1,5 @@
 import {
+  backup,
   DatabaseSync,
   type SQLInputValue,
   type StatementSync,
@@ -68,6 +69,33 @@ export default class Database {
   pragma(command: string, options?: { simple?: boolean }): unknown {
     const rows = this.inner.prepare(`PRAGMA ${command}`).all();
     return options?.simple ? Object.values(rows[0] ?? {})[0] : rows;
+  }
+
+  /**
+   * Kopiert die Datenbank im laufenden Betrieb. `progress` sagt, wie viele
+   * Seiten als Nächstes dran sind; wirft es, bricht die Kopie ab.
+   */
+  async backup(
+    target: string,
+    options?: {
+      progress?: (info: {
+        totalPages: number;
+        remainingPages: number;
+      }) => number;
+    },
+  ): Promise<{ totalPages: number; remainingPages: number }> {
+    const { progress } = options ?? {};
+    let totalPages = 0;
+    // Hier steht die Schrittweite fest, bevor es losgeht.
+    const rate = progress?.({ totalPages: 0, remainingPages: 0 }) ?? 100;
+    await backup(this.inner, target, {
+      rate,
+      progress: (info) => {
+        totalPages = info.totalPages;
+        progress?.(info);
+      },
+    });
+    return { totalPages, remainingPages: 0 };
   }
 
   /** Innen verschachtelt wird daraus ein Sicherungspunkt. */

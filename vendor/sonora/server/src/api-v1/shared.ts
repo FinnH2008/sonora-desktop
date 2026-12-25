@@ -17,6 +17,7 @@ import type {
   OnlineMetadataClient,
 } from '@sonora/scanner';
 import type { AuthContext } from '../auth.js';
+import type { BackupService } from '../backup.js';
 import { resolveCoverVariantPath } from '../cover-http.js';
 import type { DlnaServerController } from '../dlna.js';
 import type { JamSessionManager } from '../jam.js';
@@ -46,6 +47,7 @@ export interface RegisterApiV1RoutesOptions {
   upnpControlPoint?: UpnpControlPoint;
   lanHttps: LanHttpsController;
   onlineMetadataClient?: OnlineMetadataClient | undefined;
+  backups?: BackupService | undefined;
 }
 
 export interface ApiV1RouteContext {

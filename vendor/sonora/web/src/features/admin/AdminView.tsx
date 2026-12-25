@@ -7,6 +7,7 @@ import {
 import { LibrarySegments } from '../../studio/LibrarySegments.js';
 import { isStandalone } from '../../utils/app-features.js';
 import { AiPanel } from './AiPanel.js';
+import { BackupPanel } from './BackupPanel.js';
 import { DevicesPanel } from './DevicesPanel.js';
 import { LogPanel } from './LogPanel.js';
 import { MusicPanel } from './MusicPanel.js';
@@ -19,6 +20,7 @@ const SECTIONS = [
   { id: 'devices', label: 'Geräte & Apps' },
   { id: 'ai', label: 'KI' },
   { id: 'settings', label: 'Einstellungen' },
+  { id: 'backup', label: 'Sicherung' },
   { id: 'log', label: 'Protokoll' },
 ] as const;
 
@@ -67,6 +69,8 @@ export function AdminView({
           <AiPanel />
         ) : section === 'settings' ? (
           <SettingsPanel />
+        ) : section === 'backup' ? (
+          <BackupPanel />
         ) : (
           <LogPanel />
         )}

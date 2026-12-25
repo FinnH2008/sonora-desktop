@@ -89,6 +89,8 @@ export interface Engine {
 export async function startEngine(
   options: EngineOptions,
   onStatus: (status: EngineStatus) => void,
+  /** Ein älterer Stand liegt bereit und gilt ab dem nächsten Start. */
+  onRestart: () => void,
 ): Promise<Engine> {
   const { directory } = options;
   fs.mkdirSync(directory, { recursive: true });
@@ -109,7 +111,11 @@ export async function startEngine(
       }),
       PORT: await findPort(),
     },
-    { staticDir: options.guestPage, migrationsDir: options.migrations },
+    {
+      staticDir: options.guestPage,
+      migrationsDir: options.migrations,
+      restart: onRestart,
+    },
   );
   const { app, db, repos } = runtime;
   const { port } = app.server.address() as AddressInfo;

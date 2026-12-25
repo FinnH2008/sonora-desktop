@@ -3,6 +3,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Database from 'better-sqlite3';
 import { DatabaseError, ValidationError } from '@sonora/core';
+import { listMigrationFiles } from './backup.js';
+
+export * from './backup.js';
 
 export type SqliteDatabase = Database.Database;
 
@@ -102,10 +105,7 @@ export function runMigrations(
       );
     }
 
-    const files = fs
-      .readdirSync(migrationsDir)
-      .filter((file) => file.endsWith('.sql'))
-      .sort((a, b) => a.localeCompare(b));
+    const files = listMigrationFiles(migrationsDir);
 
     const selectAppliedStmt = db.prepare<[], { name: string }>(
       'SELECT name FROM _migrations ORDER BY id ASC',

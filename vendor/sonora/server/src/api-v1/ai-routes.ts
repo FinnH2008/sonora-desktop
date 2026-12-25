@@ -132,6 +132,7 @@ export function registerAiRoutes(ctx: ApiV1RouteContext): void {
 
   app.addHook('onListen', async () => {
     void prepareAiModel({ config, repos, loader }).then(async () => {
+      if (closing.signal.aborted) return;
       const { keepAwake } = resolveAiLlmConfig(config, repos);
       if (keepAwake === 'always' && !loader.getDownload()) {
         await applyKeepAwake();

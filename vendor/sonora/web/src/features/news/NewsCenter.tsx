@@ -15,7 +15,7 @@ import {
   replayStart,
   whenStartIsOver,
 } from '../../studio/start/start-curtain.js';
-import { isDesktopApp } from '../../utils/app-features.js';
+import { isDesktopApp, isStandalone } from '../../utils/app-features.js';
 import { NEWS, type NewsRecord, type NewsTrack } from './news.js';
 import {
   decideNews,
@@ -61,7 +61,12 @@ export function NewsCenter({
   onOpenPlace: (place: Place) => void;
 }) {
   const records = useMemo(
-    () => recordsFor(NEWS, { isDesktop: isDesktopApp(), isAdmin }),
+    () =>
+      recordsFor(NEWS, {
+        isDesktop: isDesktopApp(),
+        isAdmin,
+        isStandalone: isStandalone(),
+      }),
     [isAdmin],
   );
   const newest = newestVersion(records);

@@ -149,6 +149,21 @@ export function createAuthAndAdminRepositories(db: SqliteDatabase) {
       return this.getUserById(userId);
     },
 
+    /** Also lifts a lockout: whoever sets the password may sign in with it. */
+    setPassword(userId: string, passwordHash: string): User {
+      stmtCache
+        .prepare<[string, string, string]>(
+          `UPDATE users
+           SET password_hash = ?,
+               failed_login_count = 0,
+               locked_until = NULL,
+               updated_at = ?
+           WHERE id = ?`,
+        )
+        .run(passwordHash, nowIso(), userId);
+      return this.getUserById(userId);
+    },
+
     deleteUser(userId: string): void {
       stmtCache.prepare<[string]>('DELETE FROM users WHERE id = ?').run(userId);
     },
@@ -348,6 +363,16 @@ export function createAuthAndAdminRepositories(db: SqliteDatabase) {
           'UPDATE sessions SET revoked_at = ? WHERE id = ?',
         )
         .run(nowIso(), sessionId);
+    },
+
+    /** Signs a user out everywhere, except on the device that asked for it. */
+    revokeSessionsForUser(userId: string, exceptSessionId?: string): number {
+      return stmtCache
+        .prepare<[string, string, string]>(
+          `UPDATE sessions SET revoked_at = ?
+           WHERE user_id = ? AND revoked_at IS NULL AND id <> ?`,
+        )
+        .run(nowIso(), userId, exceptSessionId ?? '').changes;
     },
   };
 
@@ -870,6 +895,10 @@ export function createAuthAndAdminRepositories(db: SqliteDatabase) {
         throw new NotFoundError(`Die Einstellung „${key}“ gibt es nicht.`);
       }
       return mapSettingRow(row);
+    },
+
+    deleteSetting(key: string): void {
+      db.prepare<[string]>('DELETE FROM settings WHERE key = ?').run(key);
     },
 
     listSettings(): Setting[] {

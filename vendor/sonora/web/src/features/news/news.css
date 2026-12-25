@@ -235,6 +235,14 @@
   transform-origin: 18px 0;
   animation: nw-sing 3.2s ease-in-out infinite;
 }
+.nw-sleeve .nw-reel {
+  animation: nw-reel 5s linear infinite;
+}
+@keyframes nw-reel {
+  to {
+    transform: rotate(-360deg);
+  }
+}
 .nw-sleeve .nw-eye {
   animation: nw-look 4.4s ease-in-out infinite;
 }
