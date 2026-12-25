@@ -1,5 +1,10 @@
 # Änderungen
 
+## 1.7.0
+
+- Neuer Start: Beim Öffnen liegt eine Schallplatte da, deren Rillen mit dem Laden aufleuchten. Ist deine Musik da, öffnet sie sich wie eine Blende, und du fliegst durch sie hindurch in die App.
+- Mit dem Finger auf Touch-Bildschirmen: Zieh die Seite nach unten, spanne fünf leuchtende Saiten, und beim Loslassen lädt alles neu.
+
 ## 1.6.1
 
 - KI-Playlists passen jetzt wirklich zum Wunsch: Wer etwas Warmes und Akustisches möchte, bekommt keinen Metal mehr. Was weit neben dem Wunsch klingt, bleibt draußen, und die KI streicht, was sie für unpassend hält.
