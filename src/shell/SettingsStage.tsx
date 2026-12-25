@@ -117,9 +117,11 @@ function Folders({
 export function SettingsStage({
   state,
   onAction,
+  onShowNews,
 }: {
   state: DesktopState;
   onAction: (route: string, body?: Record<string, unknown>) => void;
+  onShowNews: () => void;
 }) {
   const { settings, local } = state;
   return (
@@ -187,6 +189,26 @@ export function SettingsStage({
         {state.update ? (
           <Row index={5}>
             <UpdateRow state={state} onAction={onAction} />
+          </Row>
+        ) : null}
+        {/* Ohne Anmeldung wartet dahinter noch keine App, die sie zeigt. */}
+        {state.local || state.userName ? (
+          <Row index={6}>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="text-[16px] font-semibold">Neuigkeiten</p>
+                <p className="text-[14px] text-[var(--st-text-2)]">
+                  Was sich mit Sonora {state.version} und davor geändert hat
+                </p>
+              </div>
+              <button
+                type="button"
+                className="h-11 rounded-full bg-[var(--st-fill)] px-5 text-[15px] font-semibold"
+                onClick={onShowNews}
+              >
+                Ansehen
+              </button>
+            </div>
           </Row>
         ) : null}
       </ul>

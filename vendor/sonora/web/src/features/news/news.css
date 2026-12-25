@@ -1,0 +1,294 @@
+/* Neuigkeiten: Jede Version ist eine Schallplatte. */
+.nw-stage,
+.nw-track {
+  /* Rand des Blattes, bis zu dem beides reicht. */
+  --nw-bleed: 1.25rem;
+}
+@media (width >= 40rem) {
+  .nw-stage,
+  .nw-track {
+    --nw-bleed: 1.5rem;
+  }
+}
+.nw-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 218px;
+  margin-inline: calc(-1 * var(--nw-bleed));
+  overflow: hidden;
+}
+/* Die Platte wirft ihre Farbe auf das Blatt. */
+.nw-stage::before {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    52% 50% at 56% 50%,
+    color-mix(in srgb, var(--nw-label) 34%, transparent),
+    transparent
+  );
+  content: '';
+}
+.nw-record {
+  position: relative;
+  width: 168px;
+  height: 168px;
+  /* Mit herausgezogener Platte liegt alles wieder mittig. */
+  margin-right: 84px;
+  touch-action: pan-y;
+  cursor: grab;
+}
+.nw-record:active {
+  cursor: grabbing;
+}
+.nw-sleeve,
+.nw-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.nw-sleeve {
+  position: relative;
+  overflow: hidden;
+  border-radius: 5px;
+  box-shadow:
+    0 12px 22px -10px rgb(0 0 0 / 60%),
+    0 0 0 0.5px rgb(255 255 255 / 14%),
+    /* Schatten der Öffnung auf der Platte */ 5px 0 12px -3px rgb(0 0 0 / 60%);
+  pointer-events: none;
+}
+.nw-disc {
+  position: absolute;
+  inset: 4px;
+  pointer-events: none;
+}
+.nw-disc__turning,
+.nw-disc__shine {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+}
+.nw-disc__turning {
+  background:
+    radial-gradient(
+      closest-side,
+      #0b0b0d 5%,
+      var(--nw-label) 5.8% 33%,
+      transparent 33.8%
+    ),
+    conic-gradient(
+      from 40deg,
+      transparent 0 46%,
+      rgb(255 255 255 / 7%) 48% 49%,
+      transparent 51%
+    ),
+    repeating-radial-gradient(
+      closest-side,
+      transparent 0 1.6%,
+      rgb(255 255 255 / 6%) 2% 2.4%,
+      transparent 3% 3.4%
+    ),
+    #0c0b0c;
+  box-shadow: 0 0 0 0.5px rgb(255 255 255 / 16%);
+  animation: st-spin 3.4s linear infinite;
+}
+/* Ein Strich auf dem Etikett, sonst sähe man die Drehung nicht. */
+.nw-disc__turning::after {
+  position: absolute;
+  top: 41%;
+  left: 49%;
+  width: 2%;
+  height: 5%;
+  background: rgb(0 0 0 / 35%);
+  border-radius: 99px;
+  transform: translateY(-120%);
+  content: '';
+}
+.nw-disc__shine {
+  background: conic-gradient(
+    from 20deg,
+    transparent 0 5%,
+    rgb(255 255 255 / 16%) 11%,
+    transparent 18% 53%,
+    rgb(255 255 255 / 11%) 61%,
+    transparent 69%
+  );
+}
+
+.nw-track {
+  display: grid;
+  grid-template-columns: 2.1rem 1fr;
+  gap: 0.6rem;
+  padding-block: 1rem;
+}
+.nw-track + .nw-track {
+  border-top: 1px solid var(--st-hairline);
+}
+.nw-track__number {
+  font-size: 18px;
+  font-weight: 650;
+  line-height: 1.35;
+  color: var(--st-accent);
+}
+.nw-new {
+  display: inline-block;
+  padding: 1px 7px;
+  margin-left: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  color: var(--st-accent);
+  vertical-align: 1.5px;
+  background: var(--st-accent-soft);
+  border-radius: 99px;
+}
+.nw-try {
+  min-height: 44px;
+  padding-inline: 18px;
+  margin-top: 0.75rem;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  background: var(--st-fill);
+  border-radius: 99px;
+  transition: scale 0.2s;
+}
+.nw-try:active {
+  scale: 0.95;
+}
+.nw-strings {
+  display: block;
+  width: calc(100% + 2.7rem + 2 * var(--nw-bleed));
+  height: 128px;
+  margin: 0.5rem calc(-1 * var(--nw-bleed)) -0.4rem
+    calc(-2.7rem - var(--nw-bleed));
+  cursor: grab;
+}
+
+/* Die Kiste: Hüllen stehen hinter der Vorderwand, die gewählte ragt heraus. */
+.nw-crate {
+  position: relative;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-top: 1px solid var(--st-hairline);
+}
+.nw-crate__row {
+  display: flex;
+  gap: 10px;
+  height: 74px;
+  padding-inline: 1.25rem;
+  overflow: auto hidden;
+  scrollbar-width: none;
+}
+.nw-crate__row::-webkit-scrollbar {
+  display: none;
+}
+.nw-slot {
+  position: relative;
+  flex: 0 0 68px;
+  /* Unten verschwinden die Hüllen in der Kiste. */
+  overflow-y: clip;
+  cursor: pointer;
+}
+.nw-slot > * {
+  translate: 0 18px;
+  transition: translate 0.34s cubic-bezier(0.2, 1.3, 0.4, 1);
+}
+.nw-slot .nw-art {
+  height: 68px;
+  overflow: hidden;
+  border-radius: 4px;
+  box-shadow: 0 0 0 0.5px rgb(255 255 255 / 16%);
+}
+.nw-slot[aria-selected='true'] > * {
+  translate: 0 9px;
+}
+@media (hover: hover) {
+  .nw-slot:not([aria-selected='true']):hover > * {
+    translate: 0 13px;
+  }
+}
+.nw-slot:focus-visible {
+  outline: none;
+}
+.nw-slot:focus-visible .nw-art {
+  outline: 2px solid var(--st-accent);
+  outline-offset: 2px;
+}
+.nw-slot__mark {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  width: 12px;
+  height: 12px;
+  background: var(--st-accent);
+  border: 2px solid var(--st-raised);
+  border-radius: 50%;
+}
+.nw-crate__front {
+  position: relative;
+  padding: 14px 1.25rem calc(14px + env(safe-area-inset-bottom, 0px));
+  background: var(--st-raised);
+  border-top: 1px solid var(--st-hairline-strong);
+  box-shadow: 0 -10px 18px -12px rgb(0 0 0 / 55%);
+}
+
+/* Kleines Leben auf den großen Hüllen; in der Kiste stehen sie still. */
+.nw-sleeve .nw-window {
+  animation: nw-flicker 7s steps(1) infinite;
+}
+.nw-sleeve .nw-light {
+  animation: nw-glow 2.8s ease-in-out infinite alternate;
+}
+.nw-sleeve .nw-wave {
+  animation: nw-glow 1.6s ease-in-out infinite alternate;
+}
+.nw-sleeve .nw-sung {
+  transform-origin: 18px 0;
+  animation: nw-sing 3.2s ease-in-out infinite;
+}
+.nw-sleeve .nw-eye {
+  animation: nw-look 4.4s ease-in-out infinite;
+}
+@keyframes nw-flicker {
+  0%,
+  70% {
+    opacity: 1;
+  }
+  72%,
+  88% {
+    opacity: 0.15;
+  }
+}
+@keyframes nw-glow {
+  to {
+    opacity: 0.25;
+  }
+}
+@keyframes nw-sing {
+  from {
+    transform: scaleX(0.05);
+  }
+  80%,
+  to {
+    transform: scaleX(1);
+  }
+}
+@keyframes nw-look {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  35% {
+    transform: rotate(-24deg);
+  }
+  70% {
+    transform: rotate(18deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nw-disc__turning,
+  .nw-sleeve * {
+    animation: none !important;
+  }
+}

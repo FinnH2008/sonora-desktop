@@ -16,6 +16,8 @@ const MAX_COVER_WAIT_MS = 500;
 const REVEAL_MS = 1150;
 const QUICK_REVEAL_MS = 720;
 const FADE_MS = 260;
+/** Beim Wiederholen gibt es nichts zu laden, die Rillen leuchten im Gleichschritt. */
+const REPLAY_STEP_MS = 190;
 /** So lange blendet die gezeichnete Platte über die aus dem HTML. */
 const HANDOVER_MS = 170;
 
@@ -128,6 +130,56 @@ async function loadApp(
   }
 }
 
+/** Öffnet die Platte. Danach ist der Vorhang weg. */
+async function lift(
+  curtain: HTMLElement,
+  disc: HTMLElement,
+  grooves: Element[],
+  durationMs: number,
+  onOpening?: () => void,
+): Promise<void> {
+  curtain.style.pointerEvents = 'none';
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    await curtain.animate([{ opacity: 1 }, { opacity: 0 }], {
+      duration: FADE_MS,
+      fill: 'forwards',
+    }).finished;
+    return;
+  }
+  const canvas = document.createElement('canvas');
+  canvas.className = 'start__canvas';
+  curtain.prepend(canvas);
+  const reveal = playReveal(
+    canvas,
+    {
+      background: getComputedStyle(curtain).backgroundColor,
+      accent: getComputedStyle(disc).color,
+      grooves: grooves.map((groove) => getComputedStyle(groove).color),
+    },
+    disc.offsetWidth / 2,
+    durationMs,
+    (elapsed) => {
+      disc.style.opacity = String(Math.max(0, 1 - elapsed / HANDOVER_MS));
+    },
+  );
+  // Ab jetzt deckt die Leinwand ab, was noch zu sein soll.
+  curtain.dataset.opening = 'true';
+  onOpening?.();
+  await reveal;
+}
+
+/** Unbenutzter Vorhang, um den Auftakt noch einmal zu zeigen. */
+let spare: HTMLElement | null = null;
+let markOver = (): void => undefined;
+const over = new Promise<void>((resolve) => {
+  markOver = resolve;
+});
+
+/** Wartet, bis der Auftakt vorbei ist. */
+export function whenStartIsOver(): Promise<void> {
+  return over;
+}
+
 /**
  * Hebt den Vorhang aus der HTML-Datei: Eine Schallplatte liegt da, bis die
  * Mediathek geladen ist, dann öffnet sich ihr Label und man fliegt hindurch in
@@ -138,41 +190,42 @@ export async function openStartCurtain(
 ): Promise<void> {
   const curtain = document.getElementById('start');
   const disc = curtain?.querySelector<HTMLElement>('.start__disc');
-  if (!curtain || !disc) return;
+  if (!curtain || !disc) {
+    markOver();
+    return;
+  }
+  spare = curtain.cloneNode(true) as HTMLElement;
   const isQuick = document.documentElement.dataset.start === 'quick';
   const grooves = Array.from(curtain.querySelectorAll('.start__groove'));
   try {
     await loadApp(queryClient, grooves, isQuick);
     await coversInView();
-    curtain.style.pointerEvents = 'none';
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      await curtain.animate([{ opacity: 1 }, { opacity: 0 }], {
-        duration: FADE_MS,
-        fill: 'forwards',
-      }).finished;
-      return;
-    }
     const duration = isQuick ? QUICK_REVEAL_MS : REVEAL_MS;
-    const canvas = document.createElement('canvas');
-    canvas.className = 'start__canvas';
-    curtain.prepend(canvas);
-    const reveal = playReveal(
-      canvas,
-      {
-        background: getComputedStyle(curtain).backgroundColor,
-        accent: getComputedStyle(disc).color,
-        grooves: grooves.map((groove) => getComputedStyle(groove).color),
-      },
-      disc.offsetWidth / 2,
-      duration,
-      (elapsed) => {
-        disc.style.opacity = String(Math.max(0, 1 - elapsed / HANDOVER_MS));
-      },
-    );
-    // Ab jetzt deckt die Leinwand ab, was noch zu sein soll.
-    curtain.dataset.opening = 'true';
-    enterApp(duration);
-    await reveal;
+    await lift(curtain, disc, grooves, duration, () => {
+      enterApp(duration);
+    });
+  } finally {
+    curtain.remove();
+    markOver();
+  }
+}
+
+/** Zeigt den Auftakt noch einmal über allem, was gerade offen ist. */
+export async function replayStart(): Promise<void> {
+  if (!spare || document.getElementById('start')) return;
+  const curtain = spare.cloneNode(true) as HTMLElement;
+  const disc = curtain.querySelector<HTMLElement>('.start__disc');
+  if (!disc) return;
+  const grooves = Array.from(curtain.querySelectorAll('.start__groove'));
+  document.body.append(curtain);
+  try {
+    await wait(REPLAY_STEP_MS * 2);
+    for (const groove of grooves) {
+      groove.toggleAttribute('data-lit', true);
+      await wait(REPLAY_STEP_MS);
+    }
+    await wait(REPLAY_STEP_MS);
+    await lift(curtain, disc, grooves, REVEAL_MS);
   } finally {
     curtain.remove();
   }

@@ -1,0 +1,362 @@
+import type { StudioNavSection } from '../../App.js';
+
+/** Worum es auf einer Platte geht; danach richtet sich ihre Hülle. */
+export type SleeveMotif =
+  | 'strings'
+  | 'skyline'
+  | 'eye'
+  | 'festive'
+  | 'seals'
+  | 'lyrics'
+  | 'speakers'
+  | 'first';
+
+export interface NewsTrack {
+  /** Die Version, mit der es kam. */
+  since: string;
+  title: string;
+  text: string;
+  /** Fehlt das, gilt es überall. */
+  only?: 'web' | 'desktop';
+  /** Nur für alle, die Sonora verwalten. */
+  isForAdmins?: boolean;
+  /** Lässt sich gleich hier erleben. */
+  demo?: 'start' | 'strings';
+  /** Hier ist es in der App zu finden. */
+  place?: { section: StudioNavSection; subRoute?: string };
+}
+
+/** Jede Version ist eine Platte: Seite A bringt Neues, Seite B Verbessertes. */
+export interface NewsRecord {
+  /** Ohne letzte Stelle: 1.7.1 liegt als Zugabe auf derselben Platte wie 1.7.0. */
+  version: string;
+  title: string;
+  date: string;
+  motif: SleeveMotif;
+  sideA: readonly NewsTrack[];
+  sideB: readonly NewsTrack[];
+}
+
+/**
+ * Was die App nach einem Update zeigt, neueste Platte zuerst. Jede Version aus
+ * `package.json` braucht hier mindestens einen Eintrag, sonst schlägt ein Test
+ * fehl.
+ */
+export const NEWS: readonly NewsRecord[] = [
+  {
+    version: '1.7',
+    title: 'Saitenwechsel',
+    date: '2026-12-25',
+    motif: 'strings',
+    sideA: [
+      {
+        since: '1.7.0',
+        title: 'Flug durch die Platte',
+        text: 'Beim Öffnen leuchten die Rillen einer Schallplatte auf, während deine Musik lädt. Dann fliegst du durch sie hindurch in die App.',
+        demo: 'start',
+      },
+      {
+        since: '1.7.0',
+        title: 'Saiten zum Neuladen',
+        text: 'Zieh eine Seite mit dem Finger nach unten. Fünf Saiten spannen sich, und beim Loslassen lädt alles neu. Hier kannst du schon mal darüberstreichen:',
+        demo: 'strings',
+      },
+      {
+        since: '1.7.1',
+        title: 'Neuigkeiten als Schallplatten',
+        text: 'Nach jedem Update liegt hier eine neue Platte. Alle früheren stehen unten in der Kiste. Du findest sie jederzeit unter „Mehr“.',
+      },
+    ],
+    sideB: [
+      {
+        since: '1.7.1',
+        title: 'Updates ohne Neustart',
+        text: 'Gibt es auf deinem Server eine neue Fassung, holt die App sie, sobald du sie kurz verlässt. Beim nächsten Öffnen ist sie da. Laufende Musik stört das nie.',
+        only: 'web',
+      },
+      {
+        since: '1.7.1',
+        title: 'Erst lesen, dann einspielen',
+        text: 'Wartet ein Update, steht in den Einstellungen der App, was es bringt.',
+        only: 'desktop',
+      },
+    ],
+  },
+  {
+    version: '1.6',
+    title: 'Skyline',
+    date: '2026-12-25',
+    motif: 'skyline',
+    sideA: [
+      {
+        since: '1.6.0',
+        title: 'Playlists bei Nacht',
+        text: 'Jeder Titel ist ein Haus, so breit wie seine Dauer und so hoch wie sein Tempo. Ein Licht wandert mit der Musik und pulst im Takt.',
+        place: { section: 'playlists' },
+      },
+      {
+        since: '1.6.0',
+        title: 'Künstler, Jahrzehnte, Übergänge',
+        text: 'Unter der Skyline siehst du, woraus eine Playlist besteht. Antippen filtert die Titel, und „Umsortieren“ macht die Übergänge weicher.',
+      },
+      {
+        since: '1.6.0',
+        title: 'Die KI hört zu',
+        text: 'Beim Beschreiben liest das magische Auge deinen Wunsch mit, umkreist von Covern. Der Name der Playlist steht da, bevor sie fertig ist.',
+        place: { section: 'playlists', subRoute: 'neu-beschreiben' },
+      },
+    ],
+    sideB: [
+      {
+        since: '1.6.1',
+        title: 'KI-Playlists passen zum Wunsch',
+        text: 'Wer etwas Warmes und Akustisches möchte, bekommt keinen Metal mehr. Sonora misst dafür genauer, wie akustisch, kräftig, tanzbar und fröhlich ein Titel ist.',
+      },
+      {
+        since: '1.6.0',
+        title: 'Gut gemischt',
+        text: 'KI-Playlists wechseln Künstler und Alben ab, statt ganze Alben am Stück zu bringen.',
+      },
+      {
+        since: '1.6.0',
+        title: 'Feste für einen ganzen Abend',
+        text: 'Bis zu 120 Titel, auf Knopfdruck neu gemischt.',
+      },
+    ],
+  },
+  {
+    version: '1.5',
+    title: 'Magisches Auge',
+    date: '2026-12-25',
+    motif: 'eye',
+    sideA: [
+      {
+        since: '1.5.0',
+        title: 'Ein Platz für die KI',
+        text: 'Ein magisches Auge wie an alten Radios zeigt, wie es der KI geht. Es wärmt sich auf, wandert beim Nachdenken und zwinkert, wenn die Antwort da ist.',
+        isForAdmins: true,
+        place: { section: 'admin', subRoute: 'ai' },
+      },
+      {
+        since: '1.5.0',
+        title: 'Modell wählen und ausprobieren',
+        text: 'Modelle laden und löschen, einen Beispielwunsch stellen und festlegen, wie gründlich die KI arbeitet.',
+        isForAdmins: true,
+      },
+      {
+        since: '1.5.0',
+        title: 'Ohne Server genügt Ollama',
+        text: 'Einschalten, den Rest lädt Sonora von selbst auf diesen Rechner.',
+        only: 'desktop',
+      },
+    ],
+    sideB: [
+      {
+        since: '1.5.0',
+        title: 'Der erste Wunsch klappt sofort',
+        text: 'Nach einer Pause braucht die KI einen Moment zum Wachwerden. Das passiert jetzt schon, während du schreibst.',
+      },
+    ],
+  },
+  {
+    version: '1.4',
+    title: 'Feste feiern',
+    date: '2026-12-24',
+    motif: 'festive',
+    sideA: [
+      {
+        since: '1.4.0',
+        title: 'Playlists für Feste',
+        text: 'Weihnachten, Silvester, Geburtstag, Karneval, Valentinstag und Halloween füllen sich von selbst aus deiner Musik und mischen sich jeden Tag neu.',
+        place: { section: 'playlists' },
+      },
+      {
+        since: '1.4.0',
+        title: 'Album prüfen',
+        text: 'Liegen Titel aus verschiedenen Alben in einem Topf, sucht Sonora ihre richtigen Alben. Jeden Vorschlag kannst du ändern.',
+        isForAdmins: true,
+      },
+      {
+        since: '1.4.0',
+        title: 'Alles neu taggen',
+        text: 'Ein Knopf liest alle Dateien frisch und vergleicht jedes Album mit seiner ganzen Titelliste. Was du von Hand geändert hast, bleibt.',
+        isForAdmins: true,
+        place: { section: 'admin' },
+      },
+      {
+        since: '1.4.0',
+        title: 'KI versteht auch „aber keine Klassik“',
+        text: 'Ein neues Modell liest Wünsche genauer und lädt sich selbst.',
+      },
+    ],
+    sideB: [
+      {
+        since: '1.4.0',
+        title: 'Alben bleiben zusammen',
+        text: 'Doppelte Alben mit je einem Teil der Titel wachsen von selbst zusammen, und Sampler werden erkannt.',
+      },
+      {
+        since: '1.4.0',
+        title: 'Schnell blättern',
+        text: 'Wer flott zwischen Seiten wechselt, sieht keine leere Seite mehr.',
+      },
+    ],
+  },
+  {
+    version: '1.3',
+    title: 'Gütesiegel',
+    date: '2026-12-24',
+    motif: 'seals',
+    sideA: [
+      {
+        since: '1.3.0',
+        title: 'Siegel auf den Covern',
+        text: 'Champagnergold für Hi-Res, Silber für Lossless, Graphit für Lossy. In der Albumansicht stehen Bit-Tiefe und Abtastrate daneben.',
+        place: { section: 'albums' },
+      },
+      {
+        since: '1.3.0',
+        title: 'Meldungen rollen herein',
+        text: 'Eine kleine Platte rollt ins Bild und zieht den Text auf. Nach oben wischen schließt sie.',
+      },
+    ],
+    sideB: [
+      {
+        since: '1.3.0',
+        title: 'Titel wechseln ohne Hänger',
+        text: 'Kommt vom Server nichts mehr, lädt der Player den Titel von selbst an derselben Stelle neu.',
+      },
+      {
+        since: '1.3.0',
+        title: 'Ton auf dem iPhone',
+        text: 'Nach einem Filter bleibt die Musik nicht mehr stumm.',
+        only: 'web',
+      },
+    ],
+  },
+  {
+    version: '1.2',
+    title: 'Zum Mitsingen',
+    date: '2026-12-23',
+    motif: 'lyrics',
+    sideA: [
+      {
+        since: '1.2.0',
+        title: 'Songtexte laufen von selbst mit',
+        text: 'Steckt im Titel nur Text ohne Zeiten, sucht Sonora dazu allein die mitlaufende Fassung.',
+      },
+      {
+        since: '1.2.0',
+        title: 'Fortschritt in Prozent',
+        text: 'Einlesen, Cover, Angaben und Klanganalyse zeigen, wie weit sie sind und wie lange es noch dauert.',
+        isForAdmins: true,
+        place: { section: 'admin' },
+      },
+      {
+        since: '1.2.0',
+        title: 'Der Koffer packt schneller',
+        text: 'Musik kommt zuerst, Songtexte danach. Neue Favoriten sind nach etwa einer Sekunde dabei.',
+        only: 'desktop',
+      },
+    ],
+    sideB: [
+      {
+        since: '1.2.0',
+        title: 'Ziehen und wischen mit der Maus',
+        text: 'Reihen ziehst du mit gedrückter Taste zur Seite, Titel wischst du nach links oder rechts.',
+      },
+      {
+        since: '1.2.0',
+        title: 'Ruhige Filterwechsel',
+        text: 'Im Klang-Labor bleibt beim Wechseln alles an seinem Platz.',
+      },
+    ],
+  },
+  {
+    version: '1.1',
+    title: 'Im ganzen Haus',
+    date: '2026-12-23',
+    motif: 'speakers',
+    sideA: [
+      {
+        since: '1.1.0',
+        title: 'Der Player ist die Fernbedienung',
+        text: 'Such dir unter „Gerät“ einen Lautsprecher aus, und die Musik zieht samt Warteschlange an derselben Stelle um.',
+      },
+      {
+        since: '1.1.0',
+        title: 'Rundgang in sechs Kapiteln',
+        text: 'Rund dreißig Schritte, und vieles probierst du sofort aus. Du findest ihn jederzeit unter „Mehr“.',
+      },
+      {
+        since: '1.1.0',
+        title: 'Musikordner in Portainer eintragen',
+        text: 'Die App zeigt dir, wie der Pfad für dein System aussehen muss und ob dort Musik liegt.',
+        only: 'web',
+        isForAdmins: true,
+      },
+      {
+        since: '1.1.0',
+        title: 'Updates von selbst',
+        text: 'Sonora lädt neue Fassungen und spielt sie beim Beenden ein.',
+        only: 'desktop',
+      },
+      {
+        since: '1.1.0',
+        title: 'Kleiner Plattenspieler',
+        text: 'Das Fenster schrumpft zu einer Platte auf dem Schreibtisch, mit Tonarm, Cover und Knöpfen.',
+        only: 'desktop',
+      },
+    ],
+    sideB: [
+      {
+        since: '1.1.1',
+        title: 'Halb so viel Rechenleistung',
+        text: 'Mit laufender Musik arbeitet die Oberfläche deutlich sparsamer.',
+      },
+      {
+        since: '1.1.0',
+        title: 'Musik spielt zuverlässig',
+        text: 'Nach einigen Titeln ging bisher manchmal nichts mehr. Das ist behoben.',
+        only: 'desktop',
+      },
+    ],
+  },
+  {
+    version: '1.0',
+    title: 'Erste Pressung',
+    date: '2026-12-23',
+    motif: 'first',
+    sideA: [
+      {
+        since: '1.0.0',
+        title: 'Zwölf Filterwelten',
+        text: 'Jeder Filter im Klang-Labor hat seine eigene Farbe, Bewegung und einen großen Regler.',
+      },
+      {
+        since: '1.0.0',
+        title: 'Galaxie, Radio, Party und Wecker',
+        text: 'Deine Musik als Sternenhimmel, Sender aus aller Welt, gemeinsam hören und mit Musik aufwachen.',
+      },
+      {
+        since: '1.0.0',
+        title: 'Der Koffer für unterwegs',
+        text: 'Alben, Playlists und Favoriten mitnehmen und ohne Verbindung hören.',
+        only: 'desktop',
+      },
+      {
+        since: '1.0.0',
+        title: 'Auch ohne Server',
+        text: 'Musikordner auswählen, und fast alles geht auch nur auf diesem Rechner.',
+        only: 'desktop',
+      },
+    ],
+    sideB: [
+      {
+        since: '1.0.0',
+        title: 'Kleine Extras',
+        text: 'Ein Herz, das im Takt schlägt, Cover mit Tiefe, Schnee zu Weihnachten und Feuerwerk zu Silvester.',
+      },
+    ],
+  },
+];

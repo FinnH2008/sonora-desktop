@@ -7,3 +7,8 @@
 export function isStandalone(): boolean {
   return false;
 }
+
+/** Läuft Sonora als eigene App unter Windows? Auch das weiß nur sie selbst. */
+export function isDesktopApp(): boolean {
+  return false;
+}

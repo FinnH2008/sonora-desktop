@@ -167,6 +167,13 @@ function Shell() {
     setPanel(null);
   }, []);
 
+  const showNews = useCallback(() => {
+    setPanel(null);
+    frameRef.current?.contentWindow?.dispatchEvent(
+      new Event('sonora:show-news'),
+    );
+  }, []);
+
   // Eine offene Eingabe in der Oberfläche soll die Tasten gleich bekommen.
   const focusFrame = (event: SyntheticEvent<HTMLIFrameElement>) => {
     event.currentTarget.contentWindow?.focus();
@@ -317,7 +324,11 @@ function Shell() {
             ) : panel === 'speakers' ? (
               <SpeakerStage state={state} onAction={act} />
             ) : (
-              <SettingsStage state={state} onAction={act} />
+              <SettingsStage
+                state={state}
+                onAction={act}
+                onShowNews={showNews}
+              />
             )}
           </motion.section>
         ) : null}

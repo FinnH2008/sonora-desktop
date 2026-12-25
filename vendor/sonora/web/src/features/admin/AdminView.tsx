@@ -32,8 +32,17 @@ const indexOf = (id: AdminSection) =>
   SECTIONS.findIndex((section) => section.id === id);
 
 /** Verwaltung des Servers, nur für Administratoren. */
-export function AdminView({ user }: { user: PublicUserDto }) {
-  const [section, setSection] = useState<AdminSection>('music');
+export function AdminView({
+  user,
+  startAt = null,
+}: {
+  user: PublicUserDto;
+  /** Bereich aus der Adresse. */
+  startAt?: string | null;
+}) {
+  const [section, setSection] = useState<AdminSection>(
+    () => SHOWN_SECTIONS.find(({ id }) => id === startAt)?.id ?? 'music',
+  );
   const [direction, setDirection] = useState<TransitionDirection>('none');
   return (
     <div>

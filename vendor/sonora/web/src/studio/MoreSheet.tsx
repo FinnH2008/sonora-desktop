@@ -1,3 +1,4 @@
+import { APP_VERSION } from '@sonora/core';
 import { motion } from 'motion/react';
 import { type ReactNode, useEffect, useState } from 'react';
 import type { StudioNavSection } from '../App.js';
@@ -10,10 +11,12 @@ import {
 import { ACCENT_PRESETS } from '../design-system/accent.js';
 import { SheetShell } from '../design-system/Sheet.js';
 import type { ThemeMode } from '../design-system/theme.js';
+import { showNews } from '../features/news/news-model.js';
 import { loadUiPrefs, saveUiPrefs } from '../prefs.js';
 import {
   ClockIcon,
   CommandIcon,
+  DiscIcon,
   KeyboardIcon,
   LogoutIcon,
   PartyIcon,
@@ -310,6 +313,20 @@ export function MoreSheet({
           onClick={() => {
             onClose();
             onStartTour();
+          }}
+        />
+        <Row
+          index={rowIndex++}
+          icon={<DiscIcon size={20} />}
+          label="Neuigkeiten"
+          trailing={
+            <span className="st-tabular text-[13px] text-[var(--st-text-2)]">
+              {APP_VERSION}
+            </span>
+          }
+          onClick={() => {
+            onClose();
+            showNews();
           }}
         />
         <Row

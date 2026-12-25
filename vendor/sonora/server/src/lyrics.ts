@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {
+  APP_VERSION,
   DEFAULT_APP_NAME,
   type EnvConfig,
   type LyricsLine,
@@ -107,7 +108,7 @@ export function buildPoliteUserAgent(
   appName: string = DEFAULT_APP_NAME,
 ): string {
   const safeName = appName.replace(/[^\w.-]/g, '') || DEFAULT_APP_NAME;
-  return `${safeName}/1.0.0 (+https://github.com/sonora/sonora)`;
+  return `${safeName}/${APP_VERSION} (+https://github.com/sonora/sonora)`;
 }
 
 /**

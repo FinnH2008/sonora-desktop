@@ -1,4 +1,3 @@
-import { mixHex } from '../filter-worlds.js';
 import {
   addShape,
   addVibration,
@@ -13,63 +12,21 @@ import {
   stringPlace,
   type Vibration,
 } from './string-model.js';
+import {
+  readPalette,
+  strokeString,
+  type StringPalette,
+  TRAILS,
+  withAlpha,
+} from './string-paint.js';
 
 /** Platz unter der Kopfleiste für Saiten und Ausschläge. */
 const FIELD_PX = 190;
 /** Pause zwischen zwei Akkorden beim Laden. */
 const CHORD_SEC = 1.15;
-/** Nachbilder machen aus schnellen Schwingungen ein weiches Flirren. */
-const TRAILS = [
-  { delay: 0.034, alpha: 0.16 },
-  { delay: 0.017, alpha: 0.34 },
-  { delay: 0, alpha: 1 },
-] as const;
-/** Übereinandergelegt ergeben die Breiten einen weichen Schein. */
-const HALO_PX = [17, 12.5, 8.5, 5.5, 3] as const;
 const PLUCK_PLACES = [0.3, 0.64, 0.42, 0.72, 0.52] as const;
 
 type Phase = 'idle' | 'pulled' | 'loading' | 'returning';
-
-interface Palette {
-  /** Farbe jeder Saite, von oben nach unten. */
-  strings: string[];
-  core: string;
-  isDark: boolean;
-}
-
-function readPalette(shell: Element): Palette {
-  const style = getComputedStyle(shell);
-  const root = getComputedStyle(document.documentElement);
-  const accent = style.getPropertyValue('--st-accent').trim();
-  const isDark = shell.getAttribute('data-theme') !== 'light';
-  const bright = isDark ? '#ffffff' : '#3a3238';
-  const first = mixHex(
-    root.getPropertyValue('--st-aura-a').trim(),
-    bright,
-    0.42,
-  );
-  const last = mixHex(
-    root.getPropertyValue('--st-aura-b').trim(),
-    bright,
-    0.42,
-  );
-  return {
-    strings: [
-      first,
-      mixHex(first, accent, 0.55),
-      accent,
-      mixHex(accent, last, 0.45),
-      last,
-    ],
-    core: isDark ? '#ffffff' : '#141416',
-    isDark,
-  };
-}
-
-function withAlpha(hex: string, alpha: number): string {
-  const value = Math.round(Math.min(1, Math.max(0, alpha)) * 255);
-  return `${hex}${value.toString(16).padStart(2, '0')}`;
-}
 
 /**
  * Fünf Saiten zwischen Kopfleiste und Seite. Der Finger spannt sie, beim
@@ -88,7 +45,7 @@ export class StringField {
   private vibrations: Vibration[][] = [];
   private nextChordAt = 0;
   private isUpStroke = false;
-  private palette: Palette | null = null;
+  private palette: StringPalette | null = null;
   private frame = 0;
   private lastTime = 0;
   private width = 0;
@@ -282,7 +239,7 @@ export class StringField {
 
   private drawString(
     context: CanvasRenderingContext2D,
-    palette: Palette,
+    palette: StringPalette,
     index: number,
     now: number,
     {
@@ -299,7 +256,6 @@ export class StringField {
     const isStill = this.phase === 'pulled' || vibrations.length === 0;
     // Tiefe Saiten sind dicker als hohe.
     const gauge = 2.1 - index * 0.24;
-    const step = width / (STRING_POINTS - 1);
 
     for (const trail of isStill ? TRAILS.slice(-1) : TRAILS) {
       const shape = new Float64Array(STRING_POINTS);
@@ -310,35 +266,17 @@ export class StringField {
           addVibration(shape, vibration, now - trail.delay);
         }
       }
-      const path = new Path2D();
-      shape.forEach((height, point) => {
-        // Über die Ränder hinaus, damit die Enden nie zu sehen sind.
-        const x =
-          point === 0
-            ? -4
-            : point === STRING_POINTS - 1
-              ? width + 4
-              : point * step;
-        if (point === 0) path.moveTo(x, base + height);
-        else path.lineTo(x, base + height);
+      strokeString(context, shape, {
+        base,
+        width,
+        color,
+        core: palette.core,
+        gauge,
+        alpha: visible * trail.alpha,
+        glow,
+        flash: this.flash,
+        hasHalo: trail.delay === 0,
       });
-      const alpha = visible * trail.alpha;
-      if (trail.delay === 0) {
-        context.strokeStyle = withAlpha(
-          color,
-          alpha * (0.035 + 0.06 * glow + 0.1 * this.flash),
-        );
-        for (const spread of HALO_PX) {
-          context.lineWidth = gauge + spread;
-          context.stroke(path);
-        }
-      }
-      context.strokeStyle = withAlpha(
-        mixHex(color, palette.core, 0.22 + 0.4 * this.flash),
-        alpha * (0.45 + 0.55 * glow),
-      );
-      context.lineWidth = gauge;
-      context.stroke(path);
     }
   }
 }

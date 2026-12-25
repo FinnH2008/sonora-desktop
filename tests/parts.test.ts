@@ -1,4 +1,5 @@
-import type { Track } from '@sonora/core';
+import { APP_VERSION, type Track } from '@sonora/core';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -6,6 +7,12 @@ import { neighbours } from '../src/main/discovery.js';
 import { streamQuery } from '../src/main/downloads.js';
 import { parseRange } from '../src/main/http.js';
 import { candidateOrigins } from '../src/main/server-link.js';
+import { readNotes } from '../src/main/updater.js';
+import { NEWS } from '../vendor/sonora/web/src/features/news/news.js';
+import {
+  newestVersion,
+  recordsFor,
+} from '../vendor/sonora/web/src/features/news/news-model.js';
 
 describe('Adressen', () => {
   it('probiert im Heimnetz den üblichen Port zuerst', () => {
@@ -95,5 +102,27 @@ describe('Auftakt', () => {
       )?.[0];
     expect(curtain('ui.html')).toBeDefined();
     expect(curtain('ui.html')).toBe(curtain('vendor/sonora/web/index.html'));
+  });
+});
+
+describe('Neuigkeiten', () => {
+  const { version } = JSON.parse(fs.readFileSync('package.json', 'utf8')) as {
+    version: string;
+  };
+
+  it('gibt es zu jeder Version, in der App und zum Update', () => {
+    expect(version).toBe(APP_VERSION);
+    for (const isAdmin of [true, false]) {
+      expect(
+        newestVersion(recordsFor(NEWS, { isDesktop: true, isAdmin })),
+      ).toBe(version);
+    }
+    const notes = execFileSync(
+      process.execPath,
+      ['scripts/release-notes.mjs', version],
+      { encoding: 'utf8' },
+    );
+    expect(readNotes(notes).length).toBeGreaterThan(0);
+    expect(notes).not.toContain('## ');
   });
 });

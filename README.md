@@ -81,7 +81,9 @@ Eine neue Fassung davon holt `pnpm sync ../sonora`. Welcher Stand drinsteckt, st
 
 Installierte Apps holen sich eine neue Version von selbst: Sie fragen beim Start und alle sechs Stunden bei GitHub nach dem neuesten Release, prüfen die SHA-256-Summe und spielen es beim Beenden ein. Version 1.0.0 kann das noch nicht und muss einmal von Hand ersetzt werden.
 
-Eine neue Version erscheint, sobald ein Tag wie `v1.1.0` hochgeladen ist. GitHub baut sie auf Windows, bedient sie zur Probe und legt sie unter Releases ab.
+Eine neue Version erscheint, sobald ein Tag wie `v1.1.0` hochgeladen ist. GitHub baut sie auf Windows, bedient sie zur Probe und legt sie unter Releases ab. Den Text dazu nimmt es aus `CHANGELOG.md`.
+
+Nach dem Update zeigt die App, was neu ist. Die Einträge dafür stehen in Sonora (`packages/web/src/features/news/news.ts`), und beide Apps tragen dieselbe Versionsnummer. Fehlt ein Eintrag oder passt die Nummer nicht, schlägt ein Test fehl.
 
 ## Lizenz
 

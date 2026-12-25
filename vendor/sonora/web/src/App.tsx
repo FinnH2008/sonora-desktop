@@ -151,6 +151,9 @@ function ViewFallback() {
   );
 }
 
+const NewsCenter = lazy(async () => ({
+  default: (await import('./features/news/NewsCenter.js')).NewsCenter,
+}));
 const Tour = lazy(async () => ({
   default: (await import('./features/tour/Tour.js')).Tour,
 }));
@@ -305,6 +308,7 @@ const SUB_ROUTE_SECTIONS: ReadonlySet<StudioNavSection> = new Set([
   'playlists',
   'collections',
   'folders',
+  'admin',
 ]);
 
 export function encodeStudioHash(entry: StudioHistoryEntry): string {
@@ -866,8 +870,9 @@ function StudioShellFrame({
   const [isSyncingLibrary, setIsSyncingLibrary] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+  const [isNewcomer] = useState(() => !hasSeenTour(user.id, tourStorage()));
   const [isTourOpen, setIsTourOpen] = useState(
-    () => activeNav === 'overview' && !hasSeenTour(user.id, tourStorage()),
+    activeNav === 'overview' && isNewcomer,
   );
   const [shortcutsHelpOpen, setShortcutsHelpOpen] = useState(false);
 
@@ -1643,7 +1648,7 @@ function StudioShellFrame({
                 ) : activeNav === 'account' ? (
                   <AccountView user={user} />
                 ) : activeNav === 'admin' && isAdmin ? (
-                  <AdminView user={user} />
+                  <AdminView user={user} startAt={subRoute} />
                 ) : null}
               </Suspense>
             </ErrorBoundary>
@@ -1798,6 +1803,16 @@ function StudioShellFrame({
             />
           ) : null}
         </AnimatePresence>
+      </Suspense>
+
+      <Suspense fallback={null}>
+        <NewsCenter
+          isAdmin={isAdmin}
+          isNewcomer={isNewcomer}
+          onOpenPlace={({ section, subRoute }) => {
+            navigateTo(section, { subRoute });
+          }}
+        />
       </Suspense>
 
       <AlarmBanner isHidden={activeNav === 'alarm'} />

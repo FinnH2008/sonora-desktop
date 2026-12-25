@@ -1,5 +1,11 @@
 # Änderungen
 
+## 1.7.1
+
+- Neuigkeiten nach jedem Update: Beim ersten Öffnen liegt eine neue Schallplatte da, und ihre Titel erzählen, was sich geändert hat. Manches probierst du gleich aus, anderes öffnet sich mit „Ansehen“.
+- Alle Versionen bis 1.0 stehen darunter in der Plattenkiste. Du findest sie jederzeit unter „Mehr“ und in den Einstellungen der App.
+- Wartet ein Update, steht in den Einstellungen der App jetzt immer, was es bringt.
+
 ## 1.7.0
 
 - Neuer Start: Beim Öffnen liegt eine Schallplatte da, deren Rillen mit dem Laden aufleuchten. Ist deine Musik da, öffnet sie sich wie eine Blende, und du fliegst durch sie hindurch in die App.

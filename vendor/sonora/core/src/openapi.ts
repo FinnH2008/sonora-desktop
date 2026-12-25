@@ -1,4 +1,8 @@
-import { DEFAULT_APP_NAME, MAX_JAM_QUEUE_ITEMS } from './constants.js';
+import {
+  APP_VERSION,
+  DEFAULT_APP_NAME,
+  MAX_JAM_QUEUE_ITEMS,
+} from './constants.js';
 
 export interface OpenApiSpec {
   openapi: '3.1.0';
@@ -41,7 +45,7 @@ export function buildOpenApiV1Spec(
     openapi: '3.1.0',
     info: {
       title: `${appName} REST API`,
-      version: '1.0.0',
+      version: APP_VERSION,
       description: `Native REST API v1 for ${appName} multi-user audio streaming server.`,
       license: {
         name: 'GNU Affero General Public License v3.0 only',

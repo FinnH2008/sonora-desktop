@@ -1,5 +1,6 @@
 import type { FastifyBaseLogger } from 'fastify';
 import {
+  APP_VERSION,
   type EnvConfig,
   type ScrobbleFlushResponse,
   type ScrobbleStatusResponse,
@@ -39,7 +40,7 @@ export function buildListenBrainzTrackMetadata(
   const additionalInfo: ListenBrainzTrackMetadata['additional_info'] = {
     duration_ms: track.durationMs,
     submission_client: config.APP_NAME,
-    submission_client_version: '1.0.0',
+    submission_client_version: APP_VERSION,
   };
   if (track.trackNumber !== null) {
     additionalInfo.tracknumber = track.trackNumber;

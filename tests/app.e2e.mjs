@@ -212,6 +212,35 @@ try {
     await run.shot('2-regal');
   });
 
+  await step('zeigt nach einem Update von selbst, was neu ist', async () => {
+    const newest = run.ui().getByRole('tab', { selected: true });
+    const done = run.ui().getByRole('button', { name: 'Alles klar' });
+    const frame = run.page.frames().find((item) => item.url().includes('ui.'));
+    await run.page.getByRole('button', { name: 'Fertig' }).click();
+    await frame.evaluate(() => {
+      window.localStorage.setItem('sonora.news.seen.v1', '1.6.1');
+      window.location.reload();
+    });
+    await run.ui().getByText('Neu in Sonora').waitFor();
+    await run.page.waitForTimeout(1500);
+    await run.shot('2b-neuigkeiten');
+    await done.click();
+    await newest.waitFor({ state: 'detached' });
+
+    await run.page.getByRole('button', { name: 'Regal' }).click();
+    await run.page.getByRole('button', { name: 'Einstellungen' }).click();
+    await run.page.getByRole('button', { name: 'Ansehen' }).click();
+    await run
+      .ui()
+      .getByRole('tab', { name: /Sonora 1\.0/ })
+      .click();
+    await run.ui().getByText('Auch ohne Server').waitFor();
+    await done.click();
+    await newest.waitFor({ state: 'detached' });
+    await run.page.getByRole('button', { name: 'Regal' }).click();
+    await run.page.getByRole('slider').waitFor();
+  });
+
   await step('spielt, springt weiter und hält an', async () => {
     await run.page.getByRole('button', { name: 'Abspielen' }).click();
     assert.equal(await playing(run), 'Eins');

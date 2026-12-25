@@ -1,0 +1,228 @@
+import type { ReactNode } from 'react';
+import type { SleeveMotif } from './news.js';
+
+/** Farben der Hüllen; `label` trägt auch das Etikett der Platte. */
+export const SLEEVE_COLORS: Record<
+  SleeveMotif,
+  { paper: string; ink: string; label: string }
+> = {
+  strings: { paper: '#1b0f0a', ink: '#f7ede6', label: '#ff6a3d' },
+  skyline: { paper: '#141a3c', ink: '#eef0ff', label: '#ffc46b' },
+  eye: { paper: '#06160e', ink: '#dcffe9', label: '#4fe08c' },
+  festive: { paper: '#4a0f18', ink: '#fff0dc', label: '#f0b95a' },
+  seals: { paper: '#1d1e22', ink: '#f3efe6', label: '#d9bf8c' },
+  lyrics: { paper: '#0c3136', ink: '#e4fbf7', label: '#5fd6c8' },
+  speakers: { paper: '#261545', ink: '#f2eaff', label: '#a98bff' },
+  first: { paper: '#f26b3a', ink: '#1c1310', label: '#f2efe8' },
+};
+
+const HOUSES = [
+  [0, 62],
+  [22, 96],
+  [40, 74],
+  [66, 124],
+  [84, 88],
+  [108, 142],
+  [128, 104],
+  [152, 80],
+  [170, 116],
+] as const;
+const LINES = [
+  [52, 92],
+  [68, 128],
+  [84, 74],
+  [100, 142],
+  [116, 104],
+] as const;
+const LIGHTS = [
+  [36, 60, 5],
+  [62, 92, 9],
+  [150, 44, 7],
+  [172, 96, 12],
+  [30, 122, 11],
+  [96, 34, 4],
+  [140, 128, 6],
+  [74, 136, 4],
+] as const;
+
+function rays(count: number, inner: number, outer: number): string {
+  return Array.from({ length: count }, (_, index) => {
+    const angle = (index / count) * Math.PI * 2;
+    const point = (radius: number) =>
+      `${(Math.cos(angle) * radius).toFixed(1)} ${(Math.sin(angle) * radius).toFixed(1)}`;
+    return `M${point(inner)}L${point(outer)}`;
+  }).join('');
+}
+
+/** Fünfzackiger Stern um den Nullpunkt. */
+function star(radius: number): string {
+  return Array.from({ length: 10 }, (_, index) => {
+    const reach = index % 2 === 0 ? radius : radius * 0.44;
+    const angle = (index / 10) * Math.PI * 2 - Math.PI / 2;
+    return `${(Math.cos(angle) * reach).toFixed(1)},${(Math.sin(angle) * reach).toFixed(1)}`;
+  }).join(' ');
+}
+
+const MOTIFS: Record<SleeveMotif, ReactNode> = {
+  strings: (
+    <g fill="none" strokeWidth="2.6" strokeLinecap="round">
+      {['#cdbfd6', '#e9a08a', '#ff6a3d', '#e08a62', '#d8c7b2'].map(
+        (color, index) => (
+          <path
+            key={color}
+            stroke={color}
+            d={`M-4 ${String(48 + index * 7)}L132 ${String(66 + index * 17)}L204 ${String(48 + index * 7)}`}
+            strokeLinejoin="round"
+          />
+        ),
+      )}
+      <circle cx="132" cy="150" r="5" fill="#ff6a3d" stroke="none" />
+    </g>
+  ),
+  skyline: (
+    <>
+      <circle cx="146" cy="58" r="19" fill="#ffc46b" />
+      {HOUSES.map(([x, height], index) => (
+        <g key={x}>
+          <rect
+            x={x}
+            y={200 - height}
+            width="30"
+            height={height}
+            fill={index % 2 === 0 ? '#2c3a86' : '#4a3a97'}
+          />
+          {[12, 26, 40].map((down, row) => (
+            <rect
+              key={down}
+              className="nw-window"
+              style={{ animationDelay: `${String(index * 0.7 + row * 1.3)}s` }}
+              x={x + (row % 2 === 0 ? 6 : 17)}
+              y={200 - height + down}
+              width="6"
+              height="6"
+              fill="#ffdf9e"
+            />
+          ))}
+        </g>
+      ))}
+    </>
+  ),
+  eye: (
+    <g transform="translate(108 92)">
+      <circle r="58" fill="#0b3a22" />
+      <path
+        d="M0 0L50.2 29A58 58 0 1 1 -50.2 29Z"
+        fill="#4fe08c"
+        className="nw-eye"
+      />
+      <circle r="58" fill="none" stroke="#8dffbd" strokeWidth="1.5" />
+      <circle r="17" fill="#06160e" />
+    </g>
+  ),
+  festive: (
+    <>
+      {LIGHTS.map(([x, y, r], index) => (
+        <circle
+          key={x}
+          className="nw-light"
+          style={{ animationDelay: `${String(index * 0.45)}s` }}
+          cx={x}
+          cy={y}
+          r={r}
+          fill={index % 3 === 0 ? '#e2574c' : '#f0b95a'}
+          opacity="0.75"
+        />
+      ))}
+      <polygon points={star(34)} transform="translate(112 84)" fill="#f0b95a" />
+    </>
+  ),
+  seals: (
+    <g transform="translate(100 88)">
+      {[
+        ['-34 10', '#5b5e66'],
+        ['34 10', '#c7cad1'],
+        ['0 -14', '#d9bf8c'],
+      ].map(([at, color]) => (
+        <g key={at} transform={`translate(${at ?? ''})`}>
+          <circle r="33" fill={color} />
+          <path d={rays(40, 24, 30)} stroke="#1d1e22" strokeWidth="1" />
+          <circle r="19" fill="none" stroke="#1d1e22" strokeWidth="1.6" />
+          <circle r="4" fill="#1d1e22" />
+        </g>
+      ))}
+    </g>
+  ),
+  lyrics: (
+    <>
+      {LINES.map(([y, width], index) => (
+        <rect
+          key={y}
+          className={index === 2 ? 'nw-sung' : undefined}
+          x="18"
+          y={y}
+          width={width}
+          height="8"
+          rx="4"
+          fill={index === 2 ? '#aef5ea' : '#2b6b6c'}
+        />
+      ))}
+    </>
+  ),
+  speakers: (
+    <g transform="translate(100 88)" fill="none" stroke="#a98bff">
+      <circle r="15" fill="#a98bff" stroke="none" />
+      {[28, 42, 56, 70].map((radius, index) => (
+        <circle
+          key={radius}
+          className="nw-wave"
+          style={{ animationDelay: `${String(index * 0.28)}s` }}
+          r={radius}
+          strokeWidth={5 - index}
+          opacity={1 - index * 0.2}
+        />
+      ))}
+    </g>
+  ),
+  first: (
+    <g transform="translate(112 92)">
+      <circle r="64" fill="#1c1310" />
+      <circle r="50" fill="none" stroke="#4a3f3a" strokeWidth="2.5" />
+      <circle r="38" fill="none" stroke="#4a3f3a" strokeWidth="2.5" />
+      <circle r="24" fill="#f2efe8" />
+      <circle r="6" fill="#1c1310" />
+    </g>
+  ),
+};
+
+/** Die Hülle einer Version: Motiv, Name der App und die Versionsnummer. */
+export function SleeveArt({
+  motif,
+  version,
+}: {
+  motif: SleeveMotif;
+  version: string;
+}) {
+  const { paper, ink } = SLEEVE_COLORS[motif];
+  return (
+    <svg viewBox="0 0 200 200" className="nw-art" aria-hidden="true">
+      <rect width="200" height="200" fill={paper} />
+      <g transform={motif === 'skyline' ? undefined : 'translate(0 26)'}>
+        {MOTIFS[motif]}
+      </g>
+      <text x="187" y="25" textAnchor="end" fill={ink} fontSize="12">
+        Sonora
+      </text>
+      <text
+        x="12"
+        y="50"
+        fill={ink}
+        fontSize="48"
+        fontWeight="700"
+        letterSpacing="-2"
+        className="st-display"
+      >
+        {version}
+      </text>
+    </svg>
+  );
+}
