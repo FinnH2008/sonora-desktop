@@ -117,8 +117,13 @@ jobs:
           TAG: ${{ github.ref_name }}
         # Im Browser angelegt gibt es das Release schon, dann fehlen nur die Dateien.
         run: |
-          if gh release view "$TAG" >/dev/null 2>&1; then
+          node scripts/release-notes.mjs "${TAG#[vV]}" > notes.md
+          if body=$(gh release view "$TAG" --json body --jq .body 2>/dev/null); then
+            # Die App zeigt die Punkte daraus an, sobald sie das Update findet.
+            if ! grep -qE '^[-*] ' <<< "$body"; then
+              gh release edit "$TAG" --notes-file notes.md
+            fi
             gh release upload "$TAG" release/*.exe --clobber
           else
-            gh release create "$TAG" release/*.exe --title "Sonora für Windows ${TAG#[vV]}" --notes-file CHANGELOG.md
+            gh release create "$TAG" release/*.exe --title "Sonora für Windows ${TAG#[vV]}" --notes-file notes.md
           fi
