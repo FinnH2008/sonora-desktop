@@ -108,7 +108,7 @@ export function buildPoliteUserAgent(
   appName: string = DEFAULT_APP_NAME,
 ): string {
   const safeName = appName.replace(/[^\w.-]/g, '') || DEFAULT_APP_NAME;
-  return `${safeName}/${APP_VERSION} (+https://github.com/sonora/sonora)`;
+  return `${safeName}/${APP_VERSION} (+https://github.com/FinnH2008/Sonora)`;
 }
 
 /**

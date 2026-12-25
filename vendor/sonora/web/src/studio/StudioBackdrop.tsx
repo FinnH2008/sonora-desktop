@@ -28,7 +28,7 @@ function useTempo(): Tempo | null {
  * Verbindet Player und Oberfläche: Cover-Farben und aktive Filterwelt
  * mischen sich zur Aura, das Audiosignal lässt sie atmen.
  */
-export function StudioBackdrop() {
+export function StudioBackdrop({ isHome }: { isHome: boolean }) {
   const player = usePlayer();
   const world = resolveFilterWorld(
     player.activePreset.presetId,
@@ -67,7 +67,7 @@ export function StudioBackdrop() {
         colorB={colorB}
         intensity={player.isPlaying ? 0.6 : 0.35}
       />
-      {player.isPlayerSheetOpen ? null : <SeasonScene />}
+      {player.isPlayerSheetOpen ? null : <SeasonScene isStage={isHome} />}
     </>
   );
 }

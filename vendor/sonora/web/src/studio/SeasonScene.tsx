@@ -24,7 +24,7 @@ export function previewSeason(season: Season): void {
   window.dispatchEvent(new CustomEvent(PREVIEW_EVENT, { detail: season }));
 }
 
-function useSeason(): Season | null {
+function useSeason(isStage: boolean): Season | null {
   const { seasonalEffects } = useUiPrefs();
   const [today, setToday] = useState(() => seasonFor(new Date()));
   const [preview, setPreview] = useState<Season | null>(null);
@@ -53,15 +53,46 @@ function useSeason(): Season | null {
       window.removeEventListener(PREVIEW_EVENT, show);
     };
   }, []);
-  return preview ?? (seasonalEffects ? today : null);
+  return preview ?? (seasonalEffects && isStage ? today : null);
 }
 
-/** Schnee zu Weihnachten, Feuerwerk zu Silvester, beides im Takt der Musik. */
-export function SeasonScene() {
-  const season = useSeason();
+/**
+ * Schnee zu Weihnachten, Feuerwerk zu Silvester, beides im Takt der Musik.
+ * Nur auf einer Bühne (Jetzt hören, Cover im Player): Zwischen Listen und
+ * Einstellungen sähe eine Flocke aus wie Schmutz neben den Buchstaben.
+ */
+export function SeasonScene({ isStage }: { isStage: boolean }) {
+  const season = useSeason(isStage);
   const reduceMotion = useReducedMotion() ?? false;
   if (!season || reduceMotion) return null;
   return <SeasonCanvas key={season} season={season} />;
+}
+
+const FLAKE_SPRITE_PX = 32;
+
+/** Eine weiche Flocke. Im Hellen gibt ihr ein kühler Rand die Form. */
+function drawFlake(isLight: boolean): HTMLCanvasElement {
+  const sprite = document.createElement('canvas');
+  sprite.width = FLAKE_SPRITE_PX;
+  sprite.height = FLAKE_SPRITE_PX;
+  const ctx = sprite.getContext('2d');
+  if (!ctx) return sprite;
+  const middle = FLAKE_SPRITE_PX / 2;
+  const glow = ctx.createRadialGradient(
+    middle,
+    middle,
+    0,
+    middle,
+    middle,
+    middle,
+  );
+  glow.addColorStop(0, '#ffffff');
+  glow.addColorStop(0.35, isLight ? '#ffffff' : 'rgba(255, 255, 255, 0.85)');
+  if (isLight) glow.addColorStop(0.62, 'rgba(128, 160, 205, 0.5)');
+  glow.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, FLAKE_SPRITE_PX, FLAKE_SPRITE_PX);
+  return sprite;
 }
 
 function SeasonCanvas({ season }: { season: Season }) {
@@ -93,21 +124,22 @@ function SeasonCanvas({ season }: { season: Season }) {
 
     const isLight = () => canvas.closest('[data-theme="light"]') !== null;
 
+    const flakeSprites = { light: drawFlake(true), dark: drawFlake(false) };
+
     const paintSnow = (seconds: number, timeSec: number) => {
-      ctx.fillStyle = isLight() ? '#9db4cf' : '#ffffff';
+      const sprite = isLight() ? flakeSprites.light : flakeSprites.dark;
       const bass = readPulse('--st-bass');
       for (const flake of flakes) {
         moveFlake(flake, seconds, timeSec, bass);
         ctx.globalAlpha = 0.25 + (flake.radius / 3.4) * 0.5;
-        ctx.beginPath();
-        ctx.arc(
-          flake.x * width,
-          flake.y * height,
-          flake.radius,
-          0,
-          Math.PI * 2,
+        const size = flake.radius * 3.4;
+        ctx.drawImage(
+          sprite,
+          flake.x * width - size / 2,
+          flake.y * height - size / 2,
+          size,
+          size,
         );
-        ctx.fill();
       }
       ctx.globalAlpha = 1;
     };

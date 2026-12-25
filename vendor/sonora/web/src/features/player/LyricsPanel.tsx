@@ -1,9 +1,19 @@
 import type { TrackLyrics } from '@sonora/core';
 import { AnimatePresence, motion } from 'motion/react';
-import { type RefObject, useEffect, useRef, useState } from 'react';
+import {
+  type CSSProperties,
+  type RefObject,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import { ChevronDownIcon, RefreshIcon } from '../../components/StudioIcons.js';
+import { Button } from '../../design-system/components.js';
 import { MicIcon, TimingIcon } from '../../studio/icons.js';
 import { SPRING } from '../../studio/motion.js';
+
+/** Breiten der stummen Zeilen in Prozent. */
+const GHOST_LINES = [74, 52, 88, 61, 43, 80];
 
 export interface LyricsPanelProps {
   trackId: string;
@@ -227,14 +237,33 @@ export function LyricsPanel({
             })}
           </div>
         ) : (
-          <div className="py-24 text-center space-y-2">
-            <p className="text-xl font-bold text-[var(--sn-text-primary)]">
-              Kein Songtext verfügbar
+          <div className="ly-none">
+            <span className="ly-none__lines" aria-hidden="true">
+              {GHOST_LINES.map((width, index) => (
+                <i
+                  key={width}
+                  style={
+                    {
+                      '--i': index,
+                      width: `${String(width)}%`,
+                    } as CSSProperties
+                  }
+                />
+              ))}
+            </span>
+            <p className="text-[22px] font-bold text-[var(--st-text)]">
+              Noch kein Text
             </p>
-            <p className="text-sm text-[var(--sn-text-muted)] max-w-sm mx-auto">
-              Für „{trackTitle}“ wurden weder ein eingebetteter Songtext noch
-              eine .lrc-Datei oder ein LRCLIB-Eintrag gefunden.
+            <p className="mt-1.5 text-[15px] leading-snug text-[var(--st-text-2)]">
+              Zu „{trackTitle}“ hat Sonora nichts gefunden.
             </p>
+            <Button
+              variant="secondary"
+              className="mt-5"
+              onClick={onRefreshLyrics}
+            >
+              Noch einmal suchen
+            </Button>
           </div>
         )}
       </div>

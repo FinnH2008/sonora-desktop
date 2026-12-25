@@ -1,5 +1,13 @@
 # Änderungen
 
+## 1.7.2
+
+- Hörverlauf zählt richtig: Ganz gehörte Titel standen doppelt im Verlauf, und jedes Öffnen der App trug einen weiteren ein. Jetzt zählt nur, was wirklich lief. Auf deinem Server räumt Sonora 1.7.2 die alten Doppel auf, auch im Rückblick.
+- Schnee und Feuerwerk nur noch auf „Jetzt hören“ und hinter dem Cover im Player. Listen, Texte und Einstellungen bleiben frei.
+- Auf Samplern steht unter jedem Titel, wer ihn wirklich singt.
+- Fehlt ein Songtext, suchst du mit einem Knopf noch einmal.
+- Zufall hat überall dasselbe Zeichen, Zeiten stehen als 3:48 da, und die Kachel „Nightcore“ ist nie mehr leer.
+
 ## 1.7.1
 
 - Neuigkeiten nach jedem Update: Beim ersten Öffnen liegt eine neue Schallplatte da, und ihre Titel erzählen, was sich geändert hat. Manches probierst du gleich aus, anderes öffnet sich mit „Ansehen“.

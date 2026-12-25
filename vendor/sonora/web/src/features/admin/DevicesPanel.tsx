@@ -51,7 +51,7 @@ function HomeNetwork({ status }: { status: DlnaStatusResponse }) {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center gap-5">
+      <div className="flex items-center gap-3 sm:gap-5">
         <span className="waves" aria-hidden="true">
           {status.enabled ? (
             <>
@@ -70,22 +70,32 @@ function HomeNetwork({ status }: { status: DlnaStatusResponse }) {
             <RemoteIcon size={30} />
           </span>
         </span>
-        <Switch
-          checked={status.enabled}
-          disabled={busy !== null}
-          label="Im Heimnetz freigeben"
-          description={
-            !status.enabled
-              ? 'Fernseher und Receiver sehen deine Musik nicht'
-              : status.ssdpActive
-                ? `Geräte finden dich als „${status.friendlyName}“`
-                : 'Läuft, wird aber nicht von selbst gefunden'
-          }
-          className="flex-1"
-          onChange={(enabled) => {
-            void save({ enabled });
-          }}
-        />
+        <div className="min-w-0 flex-1 space-y-5">
+          <Switch
+            checked={status.enabled}
+            disabled={busy !== null}
+            label="Im Heimnetz freigeben"
+            description={
+              !status.enabled
+                ? 'Fernseher und Receiver sehen deine Musik nicht'
+                : status.ssdpActive
+                  ? `Geräte finden dich als „${status.friendlyName}“`
+                  : 'Läuft, wird aber nicht von selbst gefunden'
+            }
+            onChange={(enabled) => {
+              void save({ enabled });
+            }}
+          />
+          <Switch
+            checked={status.lanOnly}
+            disabled={busy !== null}
+            label="Nur aus dem eigenen Netz"
+            description="Zugriffe aus dem Internet werden abgelehnt"
+            onChange={(lanOnly) => {
+              void save({ lanOnly });
+            }}
+          />
+        </div>
       </div>
       {status.enabled && status.ssdpError ? (
         <FormAlert
@@ -93,15 +103,6 @@ function HomeNetwork({ status }: { status: DlnaStatusResponse }) {
           message={`Sonora kann sich im Netz nicht ankündigen (${status.ssdpError}). Trag die Adresse unten am Gerät von Hand ein.`}
         />
       ) : null}
-      <Switch
-        checked={status.lanOnly}
-        disabled={busy !== null}
-        label="Nur aus dem eigenen Netz"
-        description="Zugriffe aus dem Internet werden abgelehnt"
-        onChange={(lanOnly) => {
-          void save({ lanOnly });
-        }}
-      />
       <Disclosure title="Name und Adresse">
         <form
           noValidate

@@ -285,6 +285,8 @@ const ARTIST_TRACK_IDS_SQL = `
   SELECT track_id FROM track_artists WHERE artist_id = ?`;
 
 const MAX_FOLDER_COVERS = 3;
+/** Long enough for a pause in the middle of a title, short enough for the next day. */
+const SAME_LISTEN_MS = 6 * 60 * 60 * 1000;
 
 interface FolderTrackRow {
   id: string;
@@ -6401,9 +6403,41 @@ export function createCatalogAndPlaylistRepositories(db: SqliteDatabase) {
   };
 
   const playHistory = {
+    /**
+     * Players report a title once it counts as heard and again when it ends.
+     * Both belong to the same listen, so the second report updates the first.
+     */
     recordPlay(input: RecordPlayInput): PlayHistoryEntry {
-      const id = generateId();
       const playedAt = nowIso();
+      const latest = db
+        .prepare<[string], PlayHistoryRow>(
+          `SELECT * FROM play_history
+           WHERE user_id = ?
+           ORDER BY played_at DESC, rowid DESC
+           LIMIT 1`,
+        )
+        .get(input.userId);
+      if (
+        latest?.track_id === input.trackId &&
+        latest.client_name === (input.clientName ?? null) &&
+        latest.completed === 0 &&
+        Date.parse(playedAt) - Date.parse(latest.played_at) < SAME_LISTEN_MS
+      ) {
+        const updated = db
+          .prepare<[number, number, string], PlayHistoryRow>(
+            `UPDATE play_history
+             SET completed = ?, position_ms = MAX(position_ms, ?)
+             WHERE id = ?
+             RETURNING *`,
+          )
+          .get(
+            input.completed === false ? 0 : 1,
+            input.positionMs ?? 0,
+            latest.id,
+          );
+        if (updated) return mapPlayHistoryRow(updated);
+      }
+      const id = generateId();
       db.prepare(
         `INSERT INTO play_history (id, user_id, track_id, played_at, completed, position_ms, client_name)
          VALUES (?, ?, ?, ?, ?, ?, ?)`,

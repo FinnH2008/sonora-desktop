@@ -20,6 +20,8 @@ import { NEWS, type NewsRecord, type NewsTrack } from './news.js';
 import {
   decideNews,
   isFresh,
+  type RecordSide,
+  sidesOf,
   listenForNews,
   loadSeenVersion,
   newestVersion,
@@ -143,12 +145,9 @@ function NewsSheet({
     if (next === index || !records[next]) return;
     setPicked({ index: next, direction: next > index ? 1 : -1 });
   };
-  const freshOf = (item: NewsRecord) =>
-    tracksOf(item).filter((track) => isFresh(track, item, records, lastSeen));
-  const hasFresh = (item: NewsRecord) => freshOf(item).length > 0;
-  const fresh = freshOf(record);
-  // Ist die ganze Platte neu, sagt das schon die Überschrift.
-  const marked = fresh.length < tracksOf(record).length ? fresh : [];
+  const hasFresh = (item: NewsRecord) =>
+    tracksOf(item).some((track) => isFresh(track, item, records, lastSeen));
+  const sides = sidesOf(record, records, lastSeen);
 
   return (
     <Sheet
@@ -190,24 +189,16 @@ function NewsSheet({
         >
           {record.title}
         </motion.h3>
-        <Side
-          key={`${record.version}-a`}
-          name="A"
-          label="Neu"
-          tracks={record.sideA}
-          offset={0}
-          marked={marked}
-          onOpenPlace={onOpenPlace}
-        />
-        <Side
-          key={`${record.version}-b`}
-          name="B"
-          label="Verbessert"
-          tracks={record.sideB}
-          offset={record.sideA.length}
-          marked={marked}
-          onOpenPlace={onOpenPlace}
-        />
+        {sides.map((side, sideIndex) => (
+          <Side
+            key={`${record.version}-${side.mark}`}
+            side={side}
+            offset={sides
+              .slice(0, sideIndex)
+              .reduce((sum, { tracks }) => sum + tracks.length, 0)}
+            onOpenPlace={onOpenPlace}
+          />
+        ))}
       </div>
     </Sheet>
   );
@@ -278,27 +269,20 @@ function Stage({
 }
 
 function Side({
-  name,
-  label,
-  tracks,
+  side: { mark, name, label, tracks },
   offset,
-  marked,
   onOpenPlace,
 }: {
-  name: 'A' | 'B';
-  label: string;
-  tracks: readonly NewsTrack[];
-  /** Titel davor, damit die Staffelung über beide Seiten läuft. */
+  side: RecordSide;
+  /** Titel davor, damit die Staffelung über alle Seiten läuft. */
   offset: number;
-  marked: readonly NewsTrack[];
   onOpenPlace: (place: Place) => void;
 }) {
-  if (tracks.length === 0) return null;
   return (
     <section className="pt-4">
       <h4 className="flex items-baseline justify-between border-b border-[var(--st-hairline)] pb-2 text-[14px] text-[var(--st-text-2)]">
         <span className="font-semibold text-[var(--st-text)]">{label}</span>
-        Seite {name}
+        {name}
       </h4>
       <ol>
         {tracks.map((track, index) => (
@@ -313,15 +297,12 @@ function Side({
             }}
           >
             <span className="nw-track__number st-display st-tabular">
-              {name}
+              {mark}
               {index + 1}
             </span>
             <div className="min-w-0">
               <p className="text-[16.5px] font-semibold leading-snug">
                 {track.title}
-                {marked.includes(track) ? (
-                  <span className="nw-new">Neu</span>
-                ) : null}
               </p>
               <p className="mt-1 text-[15px] leading-relaxed text-[var(--st-text-2)]">
                 {track.text}

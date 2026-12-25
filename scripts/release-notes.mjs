@@ -1,7 +1,7 @@
 /**
  * Gibt die Änderungen einer Version aus CHANGELOG.md aus.
  *
- *   node scripts/release-notes.mjs 1.7.1
+ *   node scripts/release-notes.mjs 1.7.2
  */
 import fs from 'node:fs';
 

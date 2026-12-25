@@ -40,7 +40,7 @@ export function PlayfulExtras({
         <Switch
           checked={prefs.seasonalEffects}
           label="Besondere Tage"
-          description="Schnee zu Weihnachten, Feuerwerk im Takt zu Silvester"
+          description="Auf „Jetzt hören“ und im Player: Schnee zu Weihnachten, Feuerwerk im Takt zu Silvester"
           onChange={(seasonalEffects) => {
             onChange({ seasonalEffects });
           }}

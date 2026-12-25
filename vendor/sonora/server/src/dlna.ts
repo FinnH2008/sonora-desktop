@@ -3327,7 +3327,7 @@ export function registerDlnaRoutes(
         '    <deviceType>urn:schemas-upnp-org:device:MediaServer:1</deviceType>',
         `    <friendlyName>${escapeXml(settings.friendlyName)}</friendlyName>`,
         '    <manufacturer>Sonora</manufacturer>',
-        '    <manufacturerURL>https://github.com/sonora-audio/sonora</manufacturerURL>',
+        '    <manufacturerURL>https://github.com/FinnH2008/Sonora</manufacturerURL>',
         '    <modelDescription>Sonora Lossless Music &amp; Audio MediaServer</modelDescription>',
         '    <modelName>Sonora MediaServer</modelName>',
         '    <modelNumber>1.0</modelNumber>',

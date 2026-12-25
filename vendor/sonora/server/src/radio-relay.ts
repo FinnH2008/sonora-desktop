@@ -693,8 +693,7 @@ export function createRadioRelayManager(
             signal: controller.signal,
             headers: {
               Accept: 'application/json',
-              'User-Agent':
-                'Sonora/1.0 (+https://github.com/sonora-audio/sonora)',
+              'User-Agent': 'Sonora/1.0 (+https://github.com/FinnH2008/Sonora)',
             },
           });
           if (!response.ok) {

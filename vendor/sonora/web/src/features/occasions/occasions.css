@@ -37,10 +37,10 @@
 }
 .oc-card--wide .oc-scene {
   top: 50%;
-  right: 4%;
-  width: 178px;
-  height: 178px;
-  margin-top: -89px;
+  right: 3%;
+  width: 150px;
+  height: 150px;
+  margin-top: -75px;
 }
 .oc-cover {
   position: relative;

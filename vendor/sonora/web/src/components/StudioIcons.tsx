@@ -542,7 +542,7 @@ export function ShuffleIcon({ className = 'w-4 h-4' }: StudioIconProps) {
       <path
         strokeLinecap="round"
         strokeLinejoin="round"
-        d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"
+        d="M4 7h3.5c4.5 0 4.5 10 9 10H20M4 17h3.5c1.6 0 2.6-1.2 3.4-2.8M13.1 9.800C13.9 8.2 14.9 7 16.5 7H20M17.5 4.5 20 7l-2.5 2.500M17.5 14.5 20 17l-2.5 2.5"
       />
     </svg>
   );

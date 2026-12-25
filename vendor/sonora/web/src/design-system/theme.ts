@@ -68,24 +68,23 @@ export const COLOR_TOKENS_SPEC: readonly ColorTokenSpec[] = [
 ] as const;
 
 /**
- * Formats a duration in seconds as tabular `MM:SS` or `H:MM:SS`.
+ * Formats a duration in seconds as tabular `M:SS` or `H:MM:SS`.
  */
 export function formatDurationSeconds(rawSeconds: number): string {
   if (!Number.isFinite(rawSeconds) || rawSeconds < 0) {
-    return '00:00';
+    return '0:00';
   }
   const totalSeconds = Math.floor(rawSeconds);
   const hours = Math.floor(totalSeconds / 3600);
   const minutes = Math.floor((totalSeconds % 3600) / 60);
   const seconds = totalSeconds % 60;
 
-  const paddedMinutes = String(minutes).padStart(2, '0');
   const paddedSeconds = String(seconds).padStart(2, '0');
 
   if (hours > 0) {
-    return `${String(hours)}:${paddedMinutes}:${paddedSeconds}`;
+    return `${String(hours)}:${String(minutes).padStart(2, '0')}:${paddedSeconds}`;
   }
-  return `${paddedMinutes}:${paddedSeconds}`;
+  return `${String(minutes)}:${paddedSeconds}`;
 }
 
 /**

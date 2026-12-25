@@ -130,18 +130,6 @@
   line-height: 1.35;
   color: var(--st-accent);
 }
-.nw-new {
-  display: inline-block;
-  padding: 1px 7px;
-  margin-left: 8px;
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 18px;
-  color: var(--st-accent);
-  vertical-align: 1.5px;
-  background: var(--st-accent-soft);
-  border-radius: 99px;
-}
 .nw-try {
   min-height: 44px;
   padding-inline: 18px;

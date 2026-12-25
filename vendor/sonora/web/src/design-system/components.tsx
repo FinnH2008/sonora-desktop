@@ -883,7 +883,9 @@ export const TrackRow = memo(function TrackRow({
           <div
             className={`min-w-0 flex-1 grid grid-cols-1 items-center gap-0.5 sm:gap-2 ${
               isAlbumVariant
-                ? 'sm:grid-cols-[1.6fr_1fr]'
+                ? artist
+                  ? 'sm:grid-cols-[1.6fr_1fr]'
+                  : ''
                 : 'sm:grid-cols-[1.5fr_1fr_1fr]'
             }`}
           >
@@ -909,14 +911,16 @@ export const TrackRow = memo(function TrackRow({
                 />
               ) : null}
             </div>
-            <p className="truncate text-studio-muted text-xs sm:text-[13px]">
-              {artist}
-              {subtitleSlot ? (
-                <span className="ml-1.5 text-[11px] sn-text-muted sm:hidden">
-                  {subtitleSlot}
-                </span>
-              ) : null}
-            </p>
+            {artist || subtitleSlot ? (
+              <p className="truncate text-studio-muted text-xs sm:text-[13px]">
+                {artist}
+                {subtitleSlot ? (
+                  <span className="ml-1.5 text-[11px] sn-text-muted sm:hidden">
+                    {subtitleSlot}
+                  </span>
+                ) : null}
+              </p>
+            ) : null}
             {!isAlbumVariant ? (
               <p className="hidden truncate text-studio-muted sm:block">
                 {album ?? '—'}

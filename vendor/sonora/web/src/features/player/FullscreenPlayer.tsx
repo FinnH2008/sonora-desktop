@@ -960,7 +960,7 @@ export function FullscreenPlayer({
             : null
         }
       />
-      <SeasonScene />
+      <SeasonScene isStage={stage.activePanel === null} />
       <WorldAtmosphere
         world={world}
         sound={resolvedEffectSpec}

@@ -975,18 +975,12 @@
 }
 
 @keyframes wm-dash {
-  0% {
-    transform: translateX(-26px) scaleX(0.3);
-    opacity: 0;
-  }
-  35%,
-  65% {
-    transform: translateX(0) scaleX(1);
-    opacity: 1;
-  }
+  0%,
   100% {
-    transform: translateX(26px) scaleX(0.3);
-    opacity: 0;
+    transform: translateX(-7px) scaleX(0.55);
+  }
+  50% {
+    transform: translateX(5px) scaleX(1.05);
   }
 }
 

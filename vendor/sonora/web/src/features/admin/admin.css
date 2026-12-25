@@ -302,8 +302,15 @@
   display: grid;
   flex: none;
   place-items: center;
-  width: 76px;
-  height: 76px;
+  width: 48px;
+  height: 48px;
+}
+
+@media (min-width: 640px) {
+  .waves {
+    width: 76px;
+    height: 76px;
+  }
 }
 
 .waves i {

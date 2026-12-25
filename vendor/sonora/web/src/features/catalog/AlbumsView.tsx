@@ -643,13 +643,18 @@ export function AlbumsView(
                     const overallIdx = tracks.findIndex(
                       (t) => t.id === track.id,
                     );
+                    const trackArtist = metaByTrackId[track.id]?.artistCredit;
                     return (
                       <TrackRow
                         key={track.id}
                         variant="album"
                         index={track.trackNumber ?? overallIdx + 1}
                         title={track.title}
-                        artist={artistNames}
+                        artist={
+                          trackArtist && trackArtist !== artistNames
+                            ? trackArtist
+                            : ''
+                        }
                         album={displayAlbumTitle}
                         durationSeconds={Math.max(
                           1,

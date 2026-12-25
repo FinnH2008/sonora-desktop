@@ -201,7 +201,7 @@ const SECTION_META: Record<
 > = {
   overview: {
     category: 'Entdecken',
-    label: 'Start',
+    label: 'Jetzt hören',
     subtitle: 'Übersicht und Empfehlungen',
   },
   search: {
@@ -1468,7 +1468,7 @@ function StudioShellFrame({
           {edgeSwipeIndicator.direction === 'back' ? '‹ Zurück' : 'Vor ›'}
         </div>
       ) : null}
-      <StudioBackdrop />
+      <StudioBackdrop isHome={activeNav === 'overview'} />
 
       <StudioTopBar
         onDark={activeNav === 'galaxy'}

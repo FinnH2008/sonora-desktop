@@ -78,6 +78,47 @@ export function isFresh(
     : compareVersions(track.since, lastSeen) > 0;
 }
 
+export interface RecordSide {
+  /** Steht vor der Nummer jedes Titels. */
+  mark: 'Z' | 'A' | 'B';
+  name: string;
+  label: string;
+  tracks: NewsTrack[];
+}
+
+/**
+ * Kam seit dem letzten Besuch nur ein Teil der Platte dazu, liegt er als Zugabe
+ * obenauf. Niemand soll das Neue zwischen Bekanntem suchen.
+ */
+export function sidesOf(
+  record: NewsRecord,
+  records: readonly NewsRecord[],
+  lastSeen: string | null,
+): RecordSide[] {
+  const all = tracksOf(record);
+  const fresh = all.filter((track) =>
+    isFresh(track, record, records, lastSeen),
+  );
+  const extra = fresh.length < all.length ? fresh : [];
+  const known = (track: NewsTrack) => !extra.includes(track);
+  const sides: RecordSide[] = [
+    { mark: 'Z', name: 'Zugabe', label: 'Neu für dich', tracks: extra },
+    {
+      mark: 'A',
+      name: 'Seite A',
+      label: 'Neu',
+      tracks: record.sideA.filter(known),
+    },
+    {
+      mark: 'B',
+      name: 'Seite B',
+      label: 'Verbessert',
+      tracks: record.sideB.filter(known),
+    },
+  ];
+  return sides.filter(({ tracks }) => tracks.length > 0);
+}
+
 /**
  * Ganz Neue bekommen den Rundgang; ihnen sagt „neu“ noch nichts. Sie sehen
  * erst, was nach ihnen kommt.

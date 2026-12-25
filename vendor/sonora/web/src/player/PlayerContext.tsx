@@ -76,6 +76,7 @@ import {
 import { findOfflineStreamUrl } from './offline-cache.js';
 import { useDirectSound } from './useDirectSound.js';
 import { useStreamGuard } from './stream-guard.js';
+import { ListenMeter } from './listen-meter.js';
 import {
   advanceQueueTrack,
   computeNextShuffleIndex,
@@ -291,6 +292,7 @@ export function PlayerProvider({
   }
 
   const scrobbledQueueItemIdRef = useRef<string | null>(null);
+  const listenMeterRef = useRef(new ListenMeter());
   const playingNowQueueItemIdRef = useRef<string | null>(null);
   const activeLyricLineRef = useRef<HTMLButtonElement | null>(null);
 
@@ -3207,13 +3209,18 @@ export function PlayerProvider({
       const curDuration = durationSecRef.current;
       if (
         cur &&
-        curDuration > 0 &&
-        el.currentTime >= Math.min(30, curDuration * 0.5)
+        !el.paused &&
+        listenMeterRef.current.isHeard(
+          cur.queueItemId,
+          el.currentTime,
+          curDuration,
+        )
       ) {
         recordScrobble(cur, false, el.currentTime * 1000);
       }
       if (
         cur &&
+        !el.paused &&
         !jamSyncActiveRef.current &&
         el.currentTime >= 2 &&
         Date.now() - lastProgressSavedAtRef.current >= 10_000
@@ -3413,7 +3420,13 @@ export function PlayerProvider({
     onTick: (seconds) => {
       const cur = currentItemRef.current;
       if (!cur || activeRadioStationRef.current) return;
-      if (seconds >= Math.min(30, durationSecRef.current * 0.5)) {
+      if (
+        listenMeterRef.current.isHeard(
+          cur.queueItemId,
+          seconds,
+          durationSecRef.current,
+        )
+      ) {
         recordScrobble(cur, false, seconds * 1000);
       }
       if (

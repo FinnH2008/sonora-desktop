@@ -69,6 +69,27 @@ export const NEWS: readonly NewsRecord[] = [
     ],
     sideB: [
       {
+        since: '1.7.2',
+        title: 'Hörverlauf zählt richtig',
+        text: 'Ganz gehörte Titel standen doppelt im Verlauf, und jedes Öffnen der App trug einen weiteren ein. Jetzt zählt nur, was wirklich lief. Alte Doppel sind aufgeräumt, auch in deinem Rückblick.',
+        place: { section: 'history' },
+      },
+      {
+        since: '1.7.2',
+        title: 'Schnee auf der Bühne',
+        text: 'Er fällt weicher, und nur noch auf „Jetzt hören“ und hinter dem Cover im Player. Listen und Texte bleiben frei.',
+      },
+      {
+        since: '1.7.2',
+        title: 'Richtige Künstler auf Samplern',
+        text: 'Im Album steht unter jedem Titel, wer ihn wirklich singt. Ist es immer derselbe, bleibt die Zeile weg.',
+      },
+      {
+        since: '1.7.2',
+        title: 'Feinschliff',
+        text: 'Fehlt ein Songtext, suchst du mit einem Knopf noch einmal. Zufall hat überall dasselbe Zeichen, und die Kachel „Nightcore“ ist nie mehr leer.',
+      },
+      {
         since: '1.7.1',
         title: 'Updates ohne Neustart',
         text: 'Gibt es auf deinem Server eine neue Fassung, holt die App sie, sobald du sie kurz verlässt. Beim nächsten Öffnen ist sie da. Laufende Musik stört das nie.',
