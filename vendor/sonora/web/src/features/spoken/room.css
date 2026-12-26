@@ -1,0 +1,1760 @@
+/* ==========================================================================
+   Kopfkino – ein Lesezimmer bei Nacht. Dunkles Grün, eine Messinglampe,
+   warmes Licht auf Papier. Überschriften in der Buchschrift des Geräts.
+   Bewegt werden nur Transform und Deckkraft.
+   ========================================================================== */
+
+/* Fenster und Meldungen hängen am Dokument und ziehen mit in den Raum. */
+.kk,
+:root[data-room='kopfkino'] {
+  --st-bg: #0d1512;
+  --st-surface: #14201b;
+  --st-raised: #1c2b25;
+  --st-glass: rgba(24, 38, 32, 0.8);
+  --st-glass-strong: rgba(17, 28, 23, 0.94);
+  --st-hairline: rgba(214, 238, 224, 0.1);
+  --st-hairline-strong: rgba(214, 238, 224, 0.18);
+  --st-text: #edf2ec;
+  --st-text-2: #a4b5ab;
+  --st-text-3: #8c9e94;
+  --st-accent: #6cc79a;
+  --st-accent-soft: rgba(108, 199, 154, 0.16);
+  --st-fill: rgba(222, 242, 230, 0.1);
+  --sn-accent: var(--st-accent);
+  --sn-text-primary: var(--st-text);
+  --sn-text-secondary: var(--st-text-2);
+  --sn-text-muted: var(--st-text-3);
+  --sn-bg-surface: var(--st-surface);
+  --sn-bg-elevated: var(--st-raised);
+  --sn-bg-interactive: #20312a;
+  --sn-border: var(--st-hairline);
+  --sn-border-strong: var(--st-hairline-strong);
+  --kk-lamplight: 255, 214, 146;
+  --kk-cta: #ffd994;
+  --kk-cta-ink: #1f1608;
+  --kk-paper: #efe5cf;
+  --kk-paper-edge: #cfc2a5;
+  --kk-ink: #2b2218;
+  --kk-ink-2: #6a5a45;
+  --kk-ribbon: #b8433a;
+  --kk-board: #4a3626;
+  --kk-board-edge: #2a1d13;
+}
+
+[data-theme='light'] .kk,
+:root[data-room='kopfkino'][data-theme='light'] {
+  --st-bg: #e9efe9;
+  --st-surface: #f8faf6;
+  --st-raised: #dde6de;
+  --st-glass: rgba(248, 250, 246, 0.84);
+  --st-glass-strong: rgba(244, 248, 243, 0.95);
+  --st-hairline: rgba(16, 48, 34, 0.12);
+  --st-hairline-strong: rgba(16, 48, 34, 0.2);
+  --st-text: #12211a;
+  --st-text-2: #47594f;
+  --st-text-3: #56685e;
+  --st-accent: #17684a;
+  --st-accent-soft: rgba(23, 104, 74, 0.13);
+  --st-fill: rgba(16, 48, 34, 0.08);
+  --sn-bg-interactive: #d5e0d7;
+  --kk-lamplight: 255, 226, 160;
+  --kk-cta: #17684a;
+  --kk-cta-ink: #ffffff;
+  --kk-paper: #fffdf4;
+  --kk-paper-edge: #ddd3bb;
+  --kk-board: #8b6b49;
+  --kk-board-edge: #6d5237;
+}
+
+.kk {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--st-bg);
+  color: var(--st-text);
+  outline: none;
+}
+
+.kk-serif,
+.kk h1,
+.kk h2 {
+  font-family:
+    ui-serif, 'New York', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+  letter-spacing: -0.012em;
+}
+
+.kk__glow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* Das Licht wandert mit: am Start zur Lampe, sonst an die Decke. */
+.kk__glow span {
+  position: absolute;
+  top: -330px;
+  left: 50%;
+  width: 860px;
+  height: 760px;
+  margin-left: -430px;
+  background: radial-gradient(
+    closest-side,
+    rgba(var(--kk-lamplight), 0.28),
+    rgba(var(--kk-lamplight), 0.1) 46%,
+    transparent
+  );
+  opacity: 0.55;
+  transition:
+    transform 900ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 900ms ease;
+}
+
+.kk__glow[data-page='start'] span {
+  transform: translate(118px, 96px);
+  opacity: calc(var(--kk-light, 1));
+}
+
+/* ---------------------------------------------------------------- Kopf, Fuß */
+
+.kk-top {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  max-width: 1080px;
+  margin-inline: auto;
+  padding: calc(env(safe-area-inset-top, 0px) + 10px) 16px 8px;
+}
+
+.kk-top__name {
+  font-size: 19px;
+  font-weight: 600;
+}
+
+.kk-round {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  cursor: pointer;
+  color: inherit;
+}
+
+.kk-home {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 16px 0 12px;
+  border-radius: 22px;
+  background: var(--st-fill);
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.kk-home__disc {
+  display: inline-flex;
+}
+
+.kk-home__disc[data-spinning] {
+  animation: kk-turn 2.4s linear infinite;
+}
+
+.kk-scroll {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: var(--st-hairline-strong) transparent;
+}
+
+.kk-page-in {
+  max-width: 1080px;
+  margin-inline: auto;
+  padding: 4px 16px 40px;
+}
+
+.kk-foot {
+  position: relative;
+  z-index: 3;
+  background: var(--st-surface);
+  border-top: 1px solid var(--st-hairline);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.kk-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  max-width: 560px;
+  margin-inline: auto;
+}
+
+.kk-tab {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-height: 62px;
+  padding: 11px 4px 8px;
+  color: var(--st-text-2);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 220ms ease;
+}
+
+.kk-tab[aria-current='page'] {
+  color: var(--st-text);
+}
+
+/* Das Lesezeichen wandert von Seite zu Seite. */
+.kk-tab__ribbon {
+  position: absolute;
+  top: -1px;
+  left: 50%;
+  width: 34px;
+  height: 40px;
+  margin-left: -17px;
+  background: var(--kk-ribbon);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 82%, 0 100%);
+}
+
+.kk-tab__icon {
+  position: relative;
+  transition: color 220ms ease;
+}
+
+.kk-tab[aria-current='page'] .kk-tab__icon {
+  color: #fff;
+}
+
+.kk-tab__label {
+  position: relative;
+  margin-top: 5px;
+}
+
+/* ------------------------------------------------------------------- Streifen */
+
+.kk-strip {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 1080px;
+  margin-inline: auto;
+  padding: 8px 12px 10px;
+}
+
+.kk-strip__open {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 46px;
+  text-align: left;
+  cursor: pointer;
+  border-radius: 8px;
+}
+
+.kk-strip .kk-cover {
+  width: 34px;
+  border-radius: 3px 5px 5px 3px;
+}
+
+.kk-strip__play {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: var(--kk-cta);
+  color: var(--kk-cta-ink);
+  cursor: pointer;
+}
+
+.kk-strip__line {
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  background: var(--kk-ribbon);
+  transform-origin: left;
+  transition: transform 900ms linear;
+}
+
+.kk-spin {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border: 2.5px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: kk-turn 0.8s linear infinite;
+}
+
+.kk-strip__play .kk-spin,
+.kk-play .kk-spin {
+  position: absolute;
+  inset: 3px;
+  width: auto;
+  height: auto;
+  opacity: 0.55;
+}
+
+/* ------------------------------------------------------------------ Bausteine */
+
+.kk-title {
+  padding-top: 18px;
+}
+
+.kk-title h1 {
+  font-size: clamp(34px, 9vw, 52px);
+  font-weight: 600;
+  line-height: 1.04;
+  text-wrap: balance;
+}
+
+.kk-title p {
+  margin-top: 8px;
+  color: var(--st-text-2);
+  font-size: 17px;
+}
+
+.kk-section {
+  padding-top: 34px;
+}
+
+.kk-section__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 10px;
+}
+
+.kk-section__head h2 {
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+.kk-link {
+  flex: none;
+  min-height: 44px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--st-accent);
+  cursor: pointer;
+}
+
+.kk-cta,
+.kk-quiet {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 48px;
+  padding: 0 22px;
+  border-radius: 24px;
+  font-size: 16px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.kk-cta {
+  background: var(--kk-cta);
+  color: var(--kk-cta-ink);
+}
+
+.kk-quiet {
+  background: var(--st-fill);
+  color: var(--st-text);
+}
+
+.kk-cta:disabled,
+.kk-quiet:disabled,
+.kk-link:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.kk-chip {
+  min-height: 44px;
+  padding: 0 17px;
+  border-radius: 22px;
+  background: var(--st-fill);
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.kk-chip[aria-pressed='true'] {
+  background: var(--st-text);
+  color: var(--st-bg);
+}
+
+.kk-note {
+  max-width: 62ch;
+  padding-top: 26px;
+  color: var(--st-text-2);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.kk-prose {
+  max-width: 66ch;
+  color: var(--st-text-2);
+  font-size: 16px;
+  line-height: 1.6;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.kk-path {
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 0.92em;
+  color: var(--st-text);
+  overflow-wrap: anywhere;
+}
+
+.kk-ghost {
+  height: 68px;
+  border-radius: 12px;
+  background: var(--st-fill);
+  animation: kk-breathe 1.6s ease-in-out infinite;
+}
+
+.kk-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 36px 0 12px;
+  text-align: center;
+}
+
+/* ------------------------------------------------------------------ Umschläge */
+
+.kk-cover {
+  position: relative;
+  display: block;
+  flex: none;
+  container-type: inline-size;
+  aspect-ratio: 3 / 4;
+  overflow: hidden;
+  border-radius: 4px 8px 8px 4px;
+  background: var(--st-raised);
+  box-shadow:
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.14),
+    0 10px 22px -14px rgba(0, 0, 0, 0.7);
+}
+
+.kk-cover--square {
+  aspect-ratio: 1;
+  border-radius: 10px;
+}
+
+.kk-cover img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+}
+
+.kk-cover[data-tall] img {
+  height: 100%;
+  aspect-ratio: auto;
+}
+
+.kk-cover__band {
+  position: absolute;
+  inset: 75% 0 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 6%;
+  border-top: 1px solid rgba(0, 0, 0, 0.25);
+  box-shadow: inset 0 2px 0 -0.5px currentColor;
+  font-family: ui-serif, 'New York', Georgia, serif;
+  font-size: 9cqi;
+  line-height: 1.1;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.kk-cover--cloth::after {
+  content: '';
+  position: absolute;
+  inset: 5%;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  opacity: 0.45;
+}
+
+.kk-cover__title,
+.kk-cover__author {
+  position: absolute;
+  inset-inline: 11%;
+  font-family: ui-serif, 'New York', Georgia, serif;
+  overflow: hidden;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.kk-cover__title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
+  top: 13%;
+  font-size: 13cqi;
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+.kk-cover__author {
+  bottom: 9.5%;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 9cqi;
+  opacity: 0.85;
+}
+
+/* Winzige Umschläge zeigen nur ihren Stoff. */
+@container (max-width: 52px) {
+  .kk-cover__title,
+  .kk-cover__author,
+  .kk-cover__band {
+    font-size: 0;
+  }
+}
+
+.kk-carousel {
+  --st-shelf-size: 124px;
+}
+
+.kk-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 22px 16px;
+}
+
+.kk-grid--square {
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+}
+
+.kk-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  text-align: left;
+  cursor: pointer;
+  border-radius: 8px;
+}
+
+.kk-card__bar {
+  height: 3px;
+  margin-top: 8px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--st-fill);
+}
+
+.kk-card__bar > span {
+  display: block;
+  height: 100%;
+  background: var(--kk-ribbon);
+  transform-origin: left;
+}
+
+.kk-card__title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  margin-top: 9px;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.kk-card__meta {
+  margin-top: 3px;
+  color: var(--st-text-2);
+  font-size: 13px;
+}
+
+/* --------------------------------------------------------------------- Zeilen */
+
+.kk-row {
+  padding: 13px 0;
+  border-bottom: 1px solid var(--st-hairline);
+}
+
+.kk-row__text {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 13px;
+  min-width: 0;
+  min-height: 48px;
+  text-align: left;
+  cursor: pointer;
+  border-radius: 8px;
+}
+
+.kk-row__text .kk-cover {
+  width: 60px;
+  aspect-ratio: 1;
+  border-radius: 8px;
+}
+
+.kk-row__title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.kk-row[data-current] .kk-row__title {
+  color: var(--st-accent);
+}
+
+.kk-ring {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.kk-ring svg:first-child {
+  position: absolute;
+  inset: 0;
+  transform: rotate(-90deg);
+  fill: none;
+  stroke-width: 2.6;
+}
+
+.kk-ring__track {
+  stroke: var(--st-hairline-strong);
+}
+
+.kk-ring__share,
+.kk-ring__spin {
+  stroke: var(--st-accent);
+  stroke-linecap: round;
+  transition: stroke-dashoffset 500ms ease;
+}
+
+.kk-ring__spin {
+  transform-origin: center;
+  animation: kk-turn 0.9s linear infinite;
+}
+
+.kk-result {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 76px;
+  padding: 9px 0;
+  text-align: left;
+  cursor: pointer;
+  border-bottom: 1px solid var(--st-hairline);
+}
+
+.kk-result .kk-cover {
+  width: 46px;
+  border-radius: 3px 5px 5px 3px;
+}
+
+.kk-result .kk-cover--square {
+  width: 58px;
+  border-radius: 8px;
+}
+
+.kk-trouble {
+  display: block;
+  margin-top: 3px;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--sn-danger);
+}
+
+.kk-result__rank {
+  flex: none;
+  width: 30px;
+  font-family: ui-serif, 'New York', Georgia, serif;
+  font-size: 21px;
+  text-align: center;
+  color: var(--st-text-2);
+}
+
+.kk-chapter {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 8px 4px;
+  font-size: 16px;
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--st-hairline);
+}
+
+.kk-chapter__number {
+  display: inline-flex;
+  flex: none;
+  justify-content: center;
+  width: 30px;
+  font-family: ui-serif, 'New York', Georgia, serif;
+  color: var(--st-text-2);
+}
+
+.kk-chapter[data-heard] {
+  color: var(--st-text-2);
+}
+
+.kk-chapter[aria-current='true'] {
+  color: var(--st-accent);
+  font-weight: 650;
+}
+
+.kk-voice {
+  display: inline-flex;
+  align-items: center;
+  gap: 2.5px;
+  height: 18px;
+  color: var(--st-accent);
+}
+
+.kk-voice span {
+  width: 3px;
+  height: 100%;
+  border-radius: 2px;
+  background: currentColor;
+  transform: scaleY(0.4);
+  animation: kk-speak 0.9s ease-in-out infinite;
+}
+
+.kk-voice span:nth-child(2) {
+  animation-delay: -0.35s;
+}
+
+.kk-voice span:nth-child(3) {
+  animation-delay: -0.6s;
+}
+
+/* ----------------------------------------------------------------- Bücherregal */
+
+.kk-shelf {
+  --kk-row: 238px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 3px;
+  padding: 0 12px;
+  border-radius: 6px;
+  /* Jede Reihe steht auf ihrem eigenen Brett. */
+  background: repeating-linear-gradient(
+    to bottom,
+    transparent 0 calc(var(--kk-row) - 14px),
+    var(--kk-board) calc(var(--kk-row) - 14px) calc(var(--kk-row) - 3px),
+    var(--kk-board-edge) calc(var(--kk-row) - 3px) var(--kk-row)
+  );
+}
+
+.kk-shelf--empty {
+  width: 100%;
+  height: var(--kk-row);
+}
+
+.kk-shelf__slot {
+  display: flex;
+  align-items: flex-end;
+  height: var(--kk-row);
+  padding-bottom: 14px;
+}
+
+.kk-spine {
+  position: relative;
+  border-radius: 3px 3px 1px 1px;
+  background:
+    linear-gradient(
+      to right,
+      rgba(0, 0, 0, 0.34),
+      rgba(255, 255, 255, 0.14) 22%,
+      transparent 46%,
+      rgba(0, 0, 0, 0.3)
+    ),
+    var(--kk-cloth);
+  color: var(--kk-foil);
+  cursor: pointer;
+}
+
+.kk-spine::before {
+  content: '';
+  position: absolute;
+  inset: 14px 0;
+  border-block: 2px solid var(--kk-foil);
+  opacity: 0.6;
+}
+
+.kk-spine[data-bands='0']::before {
+  display: none;
+}
+
+.kk-spine[data-bands='2']::before {
+  inset-block: 14px;
+  box-shadow:
+    0 -5px 0 -1.5px var(--kk-foil),
+    0 5px 0 -1.5px var(--kk-foil);
+  border-block-width: 1px;
+}
+
+.kk-spine__title {
+  position: absolute;
+  inset: 24px 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  writing-mode: vertical-rl;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: ui-serif, 'New York', Georgia, serif;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.15;
+  text-overflow: ellipsis;
+}
+
+.kk-spine__ribbon {
+  position: absolute;
+  top: -5px;
+  right: 7px;
+  width: 7px;
+  background: var(--kk-ribbon);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 4px), 0 100%);
+}
+
+/* ------------------------------------------------------------------------ Buch */
+
+.kk-book {
+  position: relative;
+  width: min(100%, 460px);
+  aspect-ratio: 1.42;
+  margin-inline: auto;
+  perspective: 1500px;
+}
+
+.kk-book__boards {
+  position: absolute;
+  inset: -1.8% -0.6% -2.4%;
+  border-radius: 9px;
+  background:
+    linear-gradient(
+      to right,
+      transparent 47%,
+      rgba(0, 0, 0, 0.45) 50%,
+      transparent 53%
+    ),
+    var(--kk-cloth);
+  box-shadow: 0 26px 40px -22px rgba(0, 0, 0, 0.75);
+}
+
+.kk-book__stack {
+  position: absolute;
+  inset-block: 0.8%;
+  background: repeating-linear-gradient(
+    to right,
+    var(--kk-paper) 0 1.5px,
+    var(--kk-paper-edge) 1.5px 2.5px
+  );
+}
+
+.kk-book__stack--l {
+  left: 0.6%;
+  width: calc(var(--kk-heard) + 3px);
+  border-radius: 3px 0 0 3px;
+}
+
+.kk-book__stack--r {
+  right: 0.6%;
+  width: calc(var(--kk-ahead) + 3px);
+  border-radius: 0 3px 3px 0;
+}
+
+.kk-page {
+  position: absolute;
+  inset-block: 0.8%;
+  overflow: hidden;
+  background: var(--kk-paper);
+  color: var(--kk-ink);
+}
+
+.kk-page--l {
+  right: 50%;
+  left: calc(0.6% + var(--kk-heard) + 2px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5%;
+  border-radius: 4px 0 0 4px;
+}
+
+.kk-page--l .kk-cover {
+  height: 100%;
+  max-width: 100%;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px rgba(43, 34, 24, 0.22);
+}
+
+.kk-page--r {
+  right: calc(0.6% + var(--kk-ahead) + 2px);
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  container-type: inline-size;
+  padding: 6.5% 5% 4.5% 7%;
+  border-radius: 0 4px 4px 0;
+  text-align: left;
+}
+
+.kk-page__kicker {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--kk-ink-2);
+  font-size: 13px;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kk-page__title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
+  overflow: hidden;
+  margin-top: 7px;
+  font-family: ui-serif, 'New York', Georgia, serif;
+  font-size: clamp(17px, 12.5cqi, 25px);
+  font-weight: 600;
+  line-height: 1.16;
+  overflow-wrap: anywhere;
+}
+
+.kk-page__resume {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: auto;
+  color: #8b2d26;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.kk-page__folio {
+  width: 100%;
+  margin-top: auto;
+  color: var(--kk-ink-2);
+  font-family: ui-serif, 'New York', Georgia, serif;
+  font-size: 14px;
+  text-align: right;
+}
+
+.kk-page__resume + .kk-page__folio {
+  margin-top: 5px;
+  text-align: left;
+}
+
+.kk-book__leaf {
+  position: absolute;
+  inset-block: 0.8%;
+  left: 50%;
+  width: 47%;
+  border-radius: 0 4px 4px 0;
+  background: linear-gradient(
+    to right,
+    var(--kk-paper-edge),
+    var(--kk-paper) 14%
+  );
+  transform-origin: left;
+  pointer-events: none;
+}
+
+.kk-book__gutter {
+  position: absolute;
+  inset-block: 0.8%;
+  left: 40%;
+  width: 20%;
+  pointer-events: none;
+  background: linear-gradient(
+    to right,
+    transparent,
+    rgba(52, 36, 16, 0.2) 42%,
+    rgba(52, 36, 16, 0.4) 50%,
+    rgba(52, 36, 16, 0.16) 58%,
+    transparent
+  );
+}
+
+.kk-book__ribbon {
+  position: absolute;
+  bottom: -7%;
+  left: 51%;
+  width: 9px;
+  height: 14%;
+  background: var(--kk-ribbon);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 5px), 0 100%);
+}
+
+/* Ein Heft hat keinen Deckel und nur wenige Seiten. */
+.kk-book--magazine {
+  --kk-ahead: 2px !important;
+  --kk-heard: 2px !important;
+}
+
+.kk-book--magazine .kk-book__boards {
+  inset: 0.4% 0.2%;
+  border-radius: 3px;
+}
+
+/* Beim Podcast ist das Bild quadratisch und liegt mittig auf der Seite. */
+.kk-book--magazine .kk-page--l .kk-cover {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+}
+
+/* ----------------------------------------------------------------------- Lampe */
+
+.kk-lamp {
+  position: relative;
+  z-index: 2;
+  display: block;
+  width: 116px;
+  cursor: pointer;
+  border-radius: 20px;
+}
+
+.kk-lamp svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+
+.kk-lamp__chain {
+  transform-origin: 88px 56px;
+  animation: kk-dangle 7s ease-in-out infinite;
+}
+
+.kk-lamp:active .kk-lamp__chain {
+  animation: none;
+  transform: translateY(9px);
+}
+
+.kk-lamp__bulb {
+  transition: opacity 1.2s ease;
+}
+
+.kk-motes {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.kk-motes span {
+  position: absolute;
+  top: 46%;
+  left: 50%;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: rgb(var(--kk-lamplight));
+  opacity: 0;
+  animation: kk-drift 11s linear infinite;
+}
+
+.kk-motes span:nth-child(1) {
+  left: 28%;
+}
+.kk-motes span:nth-child(2) {
+  left: 38%;
+  animation-delay: -2.1s;
+  animation-duration: 13s;
+}
+.kk-motes span:nth-child(3) {
+  left: 47%;
+  animation-delay: -4.6s;
+}
+.kk-motes span:nth-child(4) {
+  left: 55%;
+  animation-delay: -7.4s;
+  animation-duration: 14s;
+}
+.kk-motes span:nth-child(5) {
+  left: 63%;
+  animation-delay: -1.2s;
+  animation-duration: 12s;
+}
+.kk-motes span:nth-child(6) {
+  left: 70%;
+  animation-delay: -9s;
+}
+.kk-motes span:nth-child(7) {
+  left: 78%;
+  animation-delay: -5.8s;
+  animation-duration: 15s;
+}
+
+[data-theme='light'] .kk-motes {
+  display: none;
+}
+
+/* ----------------------------------------------------------------- Schreibtisch */
+
+.kk-desk {
+  position: relative;
+}
+
+.kk-desk > .kk-lamp {
+  position: absolute;
+  top: 0;
+  right: 0;
+}
+
+.kk-desk .kk-title {
+  padding-right: 124px;
+  padding-top: 26px;
+}
+
+.kk-hero {
+  position: relative;
+  display: block;
+  width: 100%;
+  margin-top: 34px;
+  padding-bottom: 14px;
+  cursor: pointer;
+  border-radius: 14px;
+}
+
+.kk-steps {
+  display: grid;
+  gap: 14px;
+  padding-top: 34px;
+}
+
+.kk-step {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 16px;
+  row-gap: 4px;
+  padding: 20px;
+  border-radius: 6px 16px 16px 6px;
+  border-left: 5px solid var(--kk-ribbon);
+  background: var(--st-surface);
+  text-align: left;
+  cursor: pointer;
+}
+
+.kk-step__icon {
+  grid-row: span 2;
+  align-self: center;
+  color: var(--st-accent);
+}
+
+/* ----------------------------------------------------------------- Einzelseiten */
+
+.kk-about {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 26px;
+  padding-top: 14px;
+  text-align: center;
+}
+
+.kk-about h1 {
+  font-size: clamp(27px, 7.4vw, 42px);
+  font-weight: 600;
+  line-height: 1.08;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.kk-about__by {
+  margin-top: 6px;
+  font-size: 18px;
+}
+
+.kk-about__keys {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.kk-about__cover {
+  width: min(52vw, 220px);
+}
+
+.kk-volume3d {
+  position: relative;
+  width: min(44vw, 200px);
+  perspective: 900px;
+}
+
+.kk-volume3d__pages {
+  position: absolute;
+  inset: 1.5% 0 1.5% 2%;
+  border-radius: 2px 6px 6px 2px;
+  background: linear-gradient(
+    to right,
+    var(--kk-paper-edge),
+    var(--kk-paper) 30%
+  );
+  box-shadow:
+    3px 3px 0 -1px var(--kk-paper-edge),
+    5px 5px 0 -1px var(--kk-cloth),
+    0 26px 40px -20px rgba(0, 0, 0, 0.7);
+}
+
+.kk-volume3d__cover {
+  position: relative;
+  display: block;
+  transform-origin: left center;
+}
+
+.kk-volume3d__cover .kk-cover {
+  width: 100%;
+}
+
+.kk-folder {
+  display: flex;
+  gap: 16px;
+  margin-top: 40px;
+  padding: 20px;
+  border-radius: 16px;
+  background: var(--st-surface);
+}
+
+.kk-folder__icon {
+  color: var(--st-accent);
+}
+
+/* ---------------------------------------------------------------------- Player */
+
+.kk-player {
+  --kk-light: 1;
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--st-bg);
+  outline: none;
+}
+
+.kk-player__light {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: var(--kk-light);
+  transition: opacity 2s ease;
+  background: radial-gradient(
+    ellipse 82% 46% at 50% 22%,
+    rgba(var(--kk-lamplight), 0.32),
+    rgba(var(--kk-lamplight), 0.08) 55%,
+    transparent 78%
+  );
+}
+
+.kk-player__head {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: start;
+  padding: calc(env(safe-area-inset-top, 0px) + 8px) 12px 0;
+  touch-action: none;
+}
+
+.kk-player .kk-lamp {
+  width: clamp(92px, 15vh, 128px);
+}
+
+.kk-volume {
+  display: none;
+  align-items: center;
+  justify-self: end;
+  gap: 8px;
+  height: 44px;
+  padding-right: 8px;
+}
+
+.kk-volume input {
+  width: 96px;
+}
+
+.kk-player__book {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: calc(46vh * 1.42);
+  margin: 4px auto 0;
+  padding: 0 22px;
+}
+
+.kk-player__desk {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: space-evenly;
+  gap: 12px;
+  width: 100%;
+  max-width: 520px;
+  margin-inline: auto;
+  padding: 26px 22px calc(env(safe-area-inset-bottom, 0px) + 14px);
+}
+
+.kk-player__title {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-height: 44px;
+  cursor: pointer;
+  border-radius: 10px;
+  text-align: center;
+}
+
+.kk-player__title > :first-child {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: 23px;
+  font-weight: 600;
+  line-height: 1.18;
+  text-wrap: balance;
+}
+
+.kk-player__title > :last-child {
+  color: var(--st-text-2);
+  font-size: 16px;
+}
+
+.kk-seek {
+  --sn-accent: var(--kk-ribbon);
+  --sn-border-strong: var(--st-hairline-strong);
+  height: 32px;
+}
+
+.kk-seek::-webkit-slider-runnable-track {
+  height: 5px;
+}
+
+.kk-seek::-webkit-slider-thumb {
+  width: 18px;
+  height: 18px;
+  margin-top: -6.5px;
+}
+
+.kk-seek::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+}
+
+.kk-player__times {
+  display: flex;
+  justify-content: space-between;
+  color: var(--st-text-2);
+  font-size: 13px;
+}
+
+.kk-player__keys {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.kk-key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.kk-key:disabled {
+  opacity: 0.28;
+  cursor: default;
+}
+
+.kk-play {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
+  background: var(--kk-cta);
+  color: var(--kk-cta-ink);
+  cursor: pointer;
+}
+
+.kk-player__tools {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 8px;
+}
+
+.kk-tool {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 60px;
+  color: var(--st-text-2);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  border-radius: 14px;
+}
+
+/* Metronom: schlägt so schnell, wie gelesen wird. */
+.kk-metronome {
+  position: relative;
+  flex: none;
+  width: 62px;
+  height: 84px;
+  background: linear-gradient(to right, #6b4524, #9a6a3a 50%, #5d3b1d);
+  clip-path: polygon(30% 0, 70% 0, 100% 100%, 0 100%);
+}
+
+.kk-metronome span {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  width: 3px;
+  height: 62px;
+  margin-left: -1.5px;
+  border-radius: 2px;
+  background: linear-gradient(#f6e3b4 0 16px, #2a1c0e 16px 26px, #f6e3b4 26px);
+  transform-origin: bottom;
+  animation: kk-tick var(--kk-beat, 1s) ease-in-out infinite alternate;
+}
+
+/* ------------------------------------------------------------ Pille in der Musik */
+
+.kk-pill {
+  position: fixed;
+  right: 0;
+  bottom: calc(var(--st-dock-height) + 20px + env(safe-area-inset-bottom, 0px));
+  left: 0;
+  z-index: 51;
+  display: flex;
+  width: fit-content;
+  margin-inline: auto;
+  align-items: center;
+  max-width: min(340px, calc(100vw - 32px));
+  padding: 4px 4px 4px 10px;
+  border-radius: 28px;
+  color: var(--st-text);
+}
+
+.kk-pill__open {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 44px;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.kk-pill .kk-cover {
+  width: 24px;
+  border-radius: 2px 4px 4px 2px;
+}
+
+/* ------------------------------------------------------------------ Große Fenster */
+
+@media (min-width: 760px) {
+  .kk-page-in {
+    padding-inline: 28px;
+  }
+  .kk-top {
+    padding-inline: 28px;
+  }
+  .kk-steps {
+    grid-template-columns: 1fr 1fr;
+  }
+  .kk-grid {
+    grid-template-columns: repeat(auto-fill, minmax(138px, 1fr));
+    gap: 28px 22px;
+  }
+  .kk-grid--square {
+    grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+  }
+  .kk-carousel {
+    --st-shelf-size: 148px;
+  }
+  .kk-lamp {
+    width: 158px;
+  }
+  .kk-desk .kk-title {
+    padding-right: 190px;
+    padding-top: 40px;
+  }
+  .kk-hero {
+    width: 480px;
+    margin-top: 40px;
+  }
+  .kk-about {
+    flex-direction: row;
+    align-items: flex-end;
+    gap: 44px;
+    padding-top: 26px;
+    text-align: left;
+  }
+  .kk-about__keys {
+    justify-content: flex-start;
+  }
+  .kk-volume3d {
+    flex: none;
+    width: 214px;
+    margin-left: 34px;
+  }
+  .kk-about__cover {
+    flex: none;
+    width: 230px;
+  }
+  .kk-volume {
+    display: flex;
+  }
+}
+
+/* Am Rechner steht die Lampe neben dem Buch auf dem Tisch. */
+@media (min-width: 980px) {
+  .kk-desk {
+    display: grid;
+    grid-template-columns: minmax(0, 580px) 1fr;
+    column-gap: 40px;
+    align-items: end;
+  }
+  .kk-desk .kk-title {
+    padding-right: 0;
+  }
+  .kk-desk > .kk-lamp {
+    position: relative;
+    grid-row: 1 / span 2;
+    grid-column: 2;
+    justify-self: center;
+    width: 270px;
+  }
+  .kk-desk > .kk-title,
+  .kk-desk > .kk-hero {
+    grid-column: 1;
+  }
+  .kk-hero {
+    width: 100%;
+  }
+  .kk-hero .kk-book {
+    width: 100%;
+  }
+  .kk__glow[data-page='start'] span {
+    transform: translate(330px, 210px) scale(1.25);
+  }
+}
+
+/* Breit genug: Buch links, Bedienung rechts. */
+@media (min-width: 980px) and (max-height: 1100px) {
+  .kk-player {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    column-gap: 24px;
+  }
+  .kk-player__light,
+  .kk-player .kk-motes {
+    right: 38%;
+  }
+  .kk-player__light {
+    right: 0;
+    background: radial-gradient(
+      ellipse 52% 62% at 29% 26%,
+      rgba(var(--kk-lamplight), 0.32),
+      rgba(var(--kk-lamplight), 0.08) 55%,
+      transparent 80%
+    );
+  }
+  .kk-player__head {
+    grid-column: 1 / -1;
+    grid-template-columns: 1fr 1fr;
+    height: 60px;
+  }
+  .kk-player .kk-lamp {
+    position: absolute;
+    top: 12px;
+    left: 28.75%;
+    width: 150px;
+    margin-left: -75px;
+  }
+  .kk-player__book {
+    align-self: center;
+    max-width: 640px;
+    padding: 96px 40px 0;
+  }
+  .kk-player__book .kk-book {
+    width: 100%;
+  }
+  .kk-player__desk {
+    justify-content: center;
+    gap: 30px;
+    margin: 0 auto 0 0;
+    padding: 0 40px 40px 0;
+  }
+  .kk-player__title > :first-child {
+    font-size: 32px;
+  }
+}
+
+/* Kleine Handys: Die Lampe rückt näher ans Buch. */
+@media (max-height: 640px) and (max-width: 979px) {
+  .kk-player .kk-lamp {
+    width: 74px;
+  }
+  .kk-player__book {
+    max-width: calc(34vh * 1.42);
+  }
+  .kk-play {
+    width: 68px;
+    height: 68px;
+  }
+}
+
+/* ------------------------------------------------------------------- Bewegungen */
+
+/* Auch Fenster aus dem Raum tragen die Buchschrift. */
+:root[data-room='kopfkino'] .st-sheet .st-display {
+  font-family:
+    ui-serif, 'New York', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+  letter-spacing: -0.012em;
+}
+
+@keyframes kk-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes kk-breathe {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@keyframes kk-speak {
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes kk-dangle {
+  0%,
+  72%,
+  100% {
+    transform: rotate(0);
+  }
+  78% {
+    transform: rotate(5deg);
+  }
+  84% {
+    transform: rotate(-3.5deg);
+  }
+  90% {
+    transform: rotate(2deg);
+  }
+  95% {
+    transform: rotate(-1deg);
+  }
+}
+
+@keyframes kk-tick {
+  from {
+    transform: rotate(-19deg);
+  }
+  to {
+    transform: rotate(19deg);
+  }
+}
+
+@keyframes kk-drift {
+  0% {
+    transform: translate(0, 40px);
+    opacity: 0;
+  }
+  20%,
+  70% {
+    opacity: 0.55;
+  }
+  100% {
+    transform: translate(26px, -90px);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kk-lamp__chain,
+  .kk-voice span,
+  .kk-ghost,
+  .kk-metronome span,
+  .kk-home__disc[data-spinning] {
+    animation: none;
+  }
+  .kk-motes {
+    display: none;
+  }
+}

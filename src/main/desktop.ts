@@ -28,7 +28,7 @@ export interface Host {
   version: string;
   /** Name des Windows-Kontos, für die Begrüßung ohne Server. */
   userName: string;
-  pickFolder: () => Promise<string | null>;
+  pickFolder: (purpose: 'music' | 'audiobooks') => Promise<string | null>;
   launchEngine: LaunchEngine;
   fetch: FetchLike;
   /** Verschlüsselt mit dem Windows-Konto; `null`, wenn das nicht geht. */
@@ -356,6 +356,8 @@ export class Desktop {
       case 'folders/add':
         await this.addFolder();
         return json(this.state);
+      case 'folders/pick':
+        return json({ path: await this.host.pickFolder('audiobooks') });
       case 'folders/remove':
         await this.local?.call('removeFolder', String(data.path ?? ''));
         return json(this.state);
@@ -622,7 +624,7 @@ export class Desktop {
 
   /** Der erste gewählte Ordner startet Sonora ohne Server. */
   private async addFolder(): Promise<void> {
-    const picked = await this.host.pickFolder();
+    const picked = await this.host.pickFolder('music');
     if (!picked) return;
     await this.openLocal();
     await this.local?.call('addFolder', picked);

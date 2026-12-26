@@ -39,6 +39,8 @@ import {
   createRadioRelayManager,
   type RadioRelayManager,
 } from './radio-relay.js';
+import { resolveAudiobookFolder } from './spoken/folder.js';
+import type { WebOptions } from './spoken/web.js';
 import { startScrobbleBackgroundRetries } from './scrobbler.js';
 import { registerStreamRoutes } from './stream.js';
 import { registerSubsonicRoutes } from './subsonic-routes.js';
@@ -77,6 +79,8 @@ export interface BuildServerOptions {
   librarySync?: LibrarySyncService;
   webhookDispatcher?: WebhookDispatcher;
   radioRelayManager?: RadioRelayManager;
+  /** How podcasts and audiobooks reach the web; tests bring their own. */
+  spokenWeb?: WebOptions | undefined;
   upnpControlPoint?: UpnpControlPoint;
   onlineMetadataClient?: OnlineMetadataClient;
   backups?: BackupService;
@@ -490,6 +494,7 @@ export async function buildServer(
     options.scanManager ??
     new BackgroundScanManager(repos, {
       coverCacheDir: config.COVER_CACHE_DIR,
+      getExcludedDirectories: () => [resolveAudiobookFolder(repos, config)],
       enrichmentManager,
       onScanCompleted: (run) => {
         webhookDispatcher.dispatch('scan.completed', { scanRun: run });
@@ -583,6 +588,7 @@ export async function buildServer(
     lanHttps,
     onlineMetadataClient: options.onlineMetadataClient,
     backups: options.backups,
+    spokenWeb: options.spokenWeb,
   };
   if (options.librarySync !== undefined) {
     apiV1Options.librarySync = options.librarySync;

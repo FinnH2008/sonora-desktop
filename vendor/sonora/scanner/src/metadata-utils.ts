@@ -1768,12 +1768,16 @@ function mergeAudioMetadata(
 
 export async function parseAudioFileResilient(
   fullPath: string,
-  options: { skipCovers?: boolean; signal?: AbortSignal } = {},
+  options: {
+    skipCovers?: boolean;
+    includeChapters?: boolean;
+    signal?: AbortSignal;
+  } = {},
 ): Promise<IAudioMetadata> {
-  const skipCovers = options.skipCovers ?? false;
+  const { skipCovers = false, includeChapters = false } = options;
   const parseWithTimeout = async (duration: boolean): Promise<IAudioMetadata> =>
     Promise.race([
-      parseFile(fullPath, { duration, skipCovers }),
+      parseFile(fullPath, { duration, skipCovers, includeChapters }),
       new Promise<never>((_, reject) => {
         const timer = setTimeout(
           () => reject(new Error('Audio tag parse timeout (15s)')),

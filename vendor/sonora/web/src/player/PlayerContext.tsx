@@ -27,6 +27,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from 'react';
 import { flushSync } from 'react-dom';
 import { sonoraApi } from '../client.js';
@@ -73,6 +74,7 @@ import {
   resolveInteractiveEqNode,
   WebAudioEffectsController,
 } from './effects-engine.js';
+import { currentTurn, onTurnChange, takeTurn } from './audio-turn.js';
 import { findOfflineStreamUrl } from './offline-cache.js';
 import { useDirectSound } from './useDirectSound.js';
 import { useStreamGuard } from './stream-guard.js';
@@ -2054,6 +2056,21 @@ export function PlayerProvider({
     };
   }, [isRemoteRef, pauseCurrent]);
 
+  // Ein Hörbuch oder Podcast legt los: Die Musik auf diesem Gerät hält an.
+  const turn = useSyncExternalStore(onTurnChange, currentTurn, currentTurn);
+  useEffect(
+    () =>
+      onTurnChange(() => {
+        if (currentTurn() !== 'spoken' || isRemoteRef.current) return;
+        leaveJamSync();
+        pauseCurrent();
+      }),
+    [isRemoteRef, leaveJamSync, pauseCurrent],
+  );
+  useEffect(() => {
+    if (isPlaying && !isRemoteRef.current) takeTurn('music');
+  }, [isPlaying, isRemoteRef]);
+
   // Die Desktop-App spielt mitgenommene Sammlungen aus ihrem eigenen Fenster.
   useEffect(() => {
     const onPlayTracks = (event: Event) => {
@@ -2683,6 +2700,7 @@ export function PlayerProvider({
         return;
       }
       if (activeRadioStationRef.current || isRemoteRef.current) return;
+      if (currentTurn() === 'spoken') return;
       const el = audio ?? getActiveAudioElement();
       const rawDuration =
         el && Number.isFinite(el.duration) && el.duration > 0
@@ -2713,7 +2731,11 @@ export function PlayerProvider({
 
   // Media Session API integration for lockscreen & hardware controls
   useEffect(() => {
-    if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) {
+    if (
+      typeof navigator === 'undefined' ||
+      !('mediaSession' in navigator) ||
+      turn === 'spoken'
+    ) {
       return;
     }
     const ms = navigator.mediaSession;
@@ -2873,6 +2895,7 @@ export function PlayerProvider({
     seekToSeconds,
     stopRadio,
     syncMediaSessionPosition,
+    turn,
   ]);
 
   const applyPendingSeekToElement = useCallback(

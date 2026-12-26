@@ -80,7 +80,15 @@ export function bridgeMediaSession(): (command: PlayerCommand) => void {
           : media.playbackState === 'playing'
             ? 'pause'
             : 'play';
-    handlers.get(action)?.({ action });
+    const handler = handlers.get(action);
+    if (handler) {
+      handler({ action });
+      return;
+    }
+    // Vorgelesenes hat keinen nächsten Titel, da springen die Tasten ein Stück.
+    const skip: MediaSessionAction =
+      command === 'next' ? 'seekforward' : 'seekbackward';
+    if (command !== 'toggle') handlers.get(skip)?.({ action: skip });
   };
 }
 

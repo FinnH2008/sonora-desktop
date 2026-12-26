@@ -23,6 +23,7 @@ import {
   LibrarySyncService,
 } from './library-sync.js';
 import { rescuePassword } from './password-rescue.js';
+import { resolveAudiobookFolder } from './spoken/folder.js';
 import { createWebhookDispatcher } from './webhooks.js';
 
 export interface StartSonoraOptions {
@@ -123,6 +124,7 @@ export async function startSonora(
   });
   const scanManager = new BackgroundScanManager(repos, {
     coverCacheDir: config.COVER_CACHE_DIR,
+    getExcludedDirectories: () => [resolveAudiobookFolder(repos, config)],
     enrichmentManager,
     onScanCompleted: (run) => {
       if (run.tracksAdded + run.tracksUpdated + run.tracksSoftDeleted > 0) {

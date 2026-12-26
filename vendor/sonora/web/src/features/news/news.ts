@@ -1,7 +1,9 @@
 import type { StudioNavSection } from '../../App.js';
+import type { RoomRoute } from '../spoken/route.js';
 
 /** Worum es auf einer Platte geht; danach richtet sich ihre Hülle. */
 export type SleeveMotif =
+  | 'lamp'
   | 'cassette'
   | 'strings'
   | 'skyline'
@@ -11,6 +13,10 @@ export type SleeveMotif =
   | 'lyrics'
   | 'speakers'
   | 'first';
+
+/** Eine Seite der Musik oder eine im Raum nebenan. */
+export type NewsPlace =
+  { section: StudioNavSection; subRoute?: string } | { room: RoomRoute };
 
 export interface NewsTrack {
   /** Die Version, mit der es kam. */
@@ -26,7 +32,7 @@ export interface NewsTrack {
   /** Lässt sich gleich hier erleben. */
   demo?: 'start' | 'strings';
   /** Hier ist es in der App zu finden. */
-  place?: { section: StudioNavSection; subRoute?: string };
+  place?: NewsPlace;
 }
 
 /** Jede Version ist eine Platte: Seite A bringt Neues, Seite B Verbessertes. */
@@ -46,6 +52,58 @@ export interface NewsRecord {
  * fehl.
  */
 export const NEWS: readonly NewsRecord[] = [
+  {
+    version: '1.9',
+    title: 'Kopfkino',
+    date: '2026-12-26',
+    motif: 'lamp',
+    sideA: [
+      {
+        since: '1.9.0',
+        title: 'Ein zweiter Raum',
+        text: 'Unter „Mehr“ gibt es eine neue Tür. Dahinter liegt Kopfkino, mit eigener Leiste und eigenem Player für alles Gesprochene. „Zur Musik“ bringt dich zurück, genau dahin, wo du warst.',
+        place: { room: { page: 'start' } },
+      },
+      {
+        since: '1.9.0',
+        title: 'Podcasts',
+        text: 'Such nach einem Namen oder Thema und abonniere, was dir gefällt. Neue Folgen liegen dann von selbst bereit.',
+        place: { room: { page: 'search', tab: 'podcasts' } },
+      },
+      {
+        since: '1.9.0',
+        title: 'Hörbücher im Regal',
+        text: 'Deine Hörbücher stehen mit dem Rücken zu dir im Regal, und je länger eines dauert, desto dicker ist es. In der Musik tauchen sie nicht auf.',
+        place: { room: { page: 'shelf' } },
+      },
+      {
+        since: '1.9.0',
+        title: 'Klassiker geschenkt',
+        text: 'Bei LibriVox lesen Freiwillige alte Bücher vor, kostenlos und ohne Konto. Such dir eines aus und stell es dir ins Regal.',
+        place: { room: { page: 'search', tab: 'books' } },
+      },
+    ],
+    sideB: [
+      {
+        since: '1.9.0',
+        title: 'Immer an der richtigen Stelle',
+        text: 'Auf dem Handy angefangen, am Rechner weitergehört: Jedes Buch und jede Folge geht dort weiter, wo du warst. Nach einer Pause sogar ein paar Sekunden früher, damit der Faden wieder da ist.',
+        needsServer: true,
+      },
+      {
+        since: '1.9.0',
+        title: 'Licht aus',
+        text: 'Zieh im Player an der Lampe und sag, wie lange du noch hören willst. Sie wird langsam dunkler, die Stimme zum Schluss leiser. Daneben stellst du ein, wie schnell vorgelesen wird.',
+      },
+      {
+        since: '1.9.0',
+        title: 'Ein Ordner für Hörbücher',
+        text: 'Trag in Portainer AUDIOBOOKS_HOST_PATH ein, genau wie den Ordner deiner Musik. Oder wähl ganz unten im Regal einen Ordner, den Sonora schon kennt.',
+        isForAdmins: true,
+        needsServer: true,
+      },
+    ],
+  },
   {
     version: '1.8',
     title: 'Sicher ist sicher',

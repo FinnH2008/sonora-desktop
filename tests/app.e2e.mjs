@@ -310,6 +310,50 @@ try {
     await run.shot('7-verwaltung');
   });
 
+  await step('liest in Kopfkino aus einem Hörbuch vor', async () => {
+    const books = path.join(work, 'Hörbücher');
+    for (const part of [1, 2]) {
+      writeSong(
+        path.join(books, 'Momo', `0${part}.wav`),
+        { TIT2: `Kapitel ${part}`, TPE1: 'Michael Ende', TALB: 'Momo' },
+        { seconds: 50, hertz: 180 },
+      );
+    }
+    await run.app.evaluate(({ dialog }, folder) => {
+      dialog.showOpenDialog = () =>
+        Promise.resolve({ canceled: false, filePaths: [folder] });
+    }, books);
+    await open('overview');
+    await run.ui().getByRole('button', { name: 'Mehr' }).click();
+    await run
+      .ui()
+      .getByRole('button', { name: /Kopfkino/ })
+      .click();
+    await run.ui().getByRole('button', { name: 'Zur Musik' }).waitFor();
+    await open('kopfkino/shelf');
+    await run.ui().getByRole('button', { name: 'Ordner wählen' }).click();
+    await run.ui().getByRole('button', { name: /^Momo/ }).click();
+    await run.ui().getByRole('button', { name: 'Anfangen' }).click();
+    assert.match(await playing(run), /Momo/);
+    // Ohne nächsten Titel springt „Weiter“ 30 Sekunden.
+    await run.call('command', { command: 'next' });
+    const { player } = await untilReady(async () => {
+      const state = await run.call('state');
+      return state.player.position > 29 ? state : null;
+    });
+    assert.equal(player.artist, 'Michael Ende');
+    await run.page.waitForTimeout(1200);
+    await run.shot('7b-kopfkino');
+    await run.call('command', { command: 'toggle' });
+    await untilReady(
+      async () => !(await run.call('state')).player.playing || null,
+    );
+    await run.ui().getByRole('button', { name: 'Player schließen' }).click();
+    await run.ui().getByRole('button', { name: 'Zur Musik' }).click();
+    await run.ui().getByRole('button', { name: 'Mehr' }).waitFor();
+    assert.equal((await run.call('state')).storage.trackCount, 3);
+  });
+
   await step('feiert eine Party ohne Server', async () => {
     await open('jam');
     await run.ui().getByRole('button', { name: 'Party starten' }).click();

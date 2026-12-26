@@ -12,6 +12,7 @@ const REPLACED = new Map([
   ['utils/app-features', 'src/web/app-features.ts'],
   ['player/offline-cache', 'src/web/offline-cache.ts'],
   ['utils/server-origin', 'src/web/server-origin.ts'],
+  ['utils/pick-folder', 'src/web/pick-folder.ts'],
 ]);
 
 function desktopParts(): Plugin {

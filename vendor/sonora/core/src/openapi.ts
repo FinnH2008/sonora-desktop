@@ -3,6 +3,7 @@ import {
   DEFAULT_APP_NAME,
   MAX_JAM_QUEUE_ITEMS,
 } from './constants.js';
+import { buildSpokenPaths } from './openapi-spoken.js';
 
 export interface OpenApiSpec {
   openapi: '3.1.0';
@@ -3485,6 +3486,7 @@ export function buildOpenApiV1Spec(
           },
         },
       },
+      ...buildSpokenPaths(),
       '/api/auth/password': {
         post: {
           operationId: 'changeOwnPassword',

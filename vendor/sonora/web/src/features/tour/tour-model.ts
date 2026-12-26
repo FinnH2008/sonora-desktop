@@ -413,6 +413,14 @@ export function tourSteps(situation: TourSituation): TourStep[] {
   }
   steps.push(
     {
+      id: 'spoken',
+      chapter: 'you',
+      target: 'spoken-room',
+      title: 'Eine Tür weiter',
+      text: 'Hinter dieser Tür liegt Kopfkino: Podcasts und Hörbücher in einem eigenen Raum. Ein Knopf bringt dich jederzeit zurück zur Musik.',
+      stage: 'more',
+    },
+    {
       id: 'more',
       chapter: 'you',
       target: 'more-places',

@@ -6,6 +6,7 @@ export const SLEEVE_COLORS: Record<
   SleeveMotif,
   { paper: string; ink: string; label: string }
 > = {
+  lamp: { paper: '#0d211a', ink: '#f6ecd2', label: '#e8b34f' },
   cassette: { paper: '#f6c750', ink: '#1f1700', label: '#d9472f' },
   strings: { paper: '#1b0f0a', ink: '#f7ede6', label: '#ff6a3d' },
   skyline: { paper: '#141a3c', ink: '#eef0ff', label: '#ffc46b' },
@@ -65,6 +66,37 @@ function star(radius: number): string {
 }
 
 const MOTIFS: Record<SleeveMotif, ReactNode> = {
+  lamp: (
+    <>
+      <path className="nw-glow" d="M66 78h92l42 96H24Z" fill="#e8b34f" />
+      <path d="M0 146h200v28H0Z" fill="#5a3d26" />
+      <rect x="109" y="30" width="6" height="110" fill="#d9a441" />
+      <circle cx="112" cy="28" r="6" fill="#f0c566" />
+      <path
+        d="M52 80c0-28 18-42 44-42h32c26 0 44 14 44 42Z"
+        fill="#2b8a5e"
+        stroke="#0d211a"
+        strokeWidth="2"
+      />
+      <path
+        d="M66 66c4-13 14-18 28-18"
+        fill="none"
+        stroke="#bfe8cf"
+        strokeWidth="4"
+        strokeLinecap="round"
+      />
+      <path d="M52 80h120v5H52Z" fill="#fff0c4" />
+      <path
+        d="M146 86v26"
+        stroke="#f0c566"
+        strokeWidth="2.4"
+        strokeDasharray="0.1 4.4"
+        strokeLinecap="round"
+      />
+      <circle cx="146" cy="116" r="4" fill="#f0c566" />
+      <path d="M84 146c2-9 12-12 28-12s26 3 28 12Z" fill="#d9a441" />
+    </>
+  ),
   cassette: (
     <g transform="translate(100 88) rotate(-8)">
       <rect x="-84" y="-54" width="168" height="108" rx="11" fill="#1f1700" />

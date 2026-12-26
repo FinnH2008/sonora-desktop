@@ -105,6 +105,8 @@ export async function startEngine(
         AUTO_CREATE_DEFAULT_LIBRARY: 'false',
         DATABASE_PATH: inside('sonora.db'),
         MEDIA_ROOT: directory,
+        // Gibt es nicht: Den Ordner für Hörbücher wählt man in der App.
+        AUDIOBOOKS_ROOT: inside('hoerbuecher'),
         COVER_CACHE_DIR: inside('covers'),
         TRANSCODE_CACHE_DIR: inside('umgewandelt'),
         RENDER_CACHE_DIR: inside('gefiltert'),

@@ -47,6 +47,17 @@ export interface StreamLibraryAudioFilesOptions {
   signal?: AbortSignal | undefined;
   batchSize?: number | undefined;
   onError?: ((error: ScanFileError) => void) | undefined;
+  /** File endings that count; music by default. */
+  extensions?: ReadonlySet<string> | undefined;
+  /** Folders below the root that belong to something else. */
+  excludedDirectories?: readonly string[] | undefined;
+}
+
+async function resolveExisting(paths: readonly string[]): Promise<string[]> {
+  const real = await Promise.all(
+    paths.map((entry) => fs.promises.realpath(entry).catch(() => null)),
+  );
+  return real.filter((entry) => entry !== null);
 }
 
 /**
@@ -96,7 +107,13 @@ export async function* streamLibraryAudioFiles(
   }
 
   const batchSize = Math.max(1, options.batchSize ?? DEFAULT_STREAM_BATCH_SIZE);
-  const visitedDirectories = new Set<string>();
+  const extensions = options.extensions ?? SUPPORTED_AUDIO_EXTENSIONS;
+  // Schon besucht heißt: nicht hineingehen. Die Wurzel selbst bleibt immer drin.
+  const visitedDirectories = new Set(
+    (await resolveExisting(options.excludedDirectories ?? [])).filter(
+      (directory) => directory !== canonicalRoot,
+    ),
+  );
   const dirStack: Array<{ relDir: string; fullDir: string }> = [
     { relDir: '', fullDir: resolvedRoot },
   ];
@@ -204,7 +221,7 @@ export async function* streamLibraryAudioFiles(
 
       if (entry.isFile()) {
         const ext = path.extname(entry.name).toLowerCase();
-        if (!SUPPORTED_AUDIO_EXTENSIONS.has(ext)) {
+        if (!extensions.has(ext)) {
           continue;
         }
         statCandidates.push({
@@ -233,7 +250,7 @@ export async function* streamLibraryAudioFiles(
           subDirs.push({ relDir: entryRelPath, fullDir: safeFullPath });
         } else if (lstat.isFile()) {
           const ext = path.extname(entry.name).toLowerCase();
-          if (SUPPORTED_AUDIO_EXTENSIONS.has(ext)) {
+          if (extensions.has(ext)) {
             statCandidates.push({
               entryRelPath,
               safeFullPath,
@@ -294,7 +311,7 @@ export async function* streamLibraryAudioFiles(
             }
             if (stat.isFile()) {
               const ext = path.extname(candidate.name).toLowerCase();
-              if (!SUPPORTED_AUDIO_EXTENSIONS.has(ext)) {
+              if (!extensions.has(ext)) {
                 return { kind: 'skip' as const };
               }
               const canonicalFile = await fs.promises.realpath(
@@ -372,7 +389,9 @@ export async function* streamLibraryAudioFiles(
 async function countAudioFiles(
   rootPath: string,
   signal: AbortSignal,
+  excludedDirectories: readonly string[] = [],
 ): Promise<number | null> {
+  const excluded = new Set(excludedDirectories.map((dir) => path.resolve(dir)));
   const open = [rootPath];
   let total = 0;
   for (let dir = open.pop(); dir !== undefined; dir = open.pop()) {
@@ -386,7 +405,8 @@ async function countAudioFiles(
     for (const entry of entries) {
       if (isIgnoredMediaEntryName(entry.name)) continue;
       if (entry.isDirectory()) {
-        open.push(path.join(dir, entry.name));
+        const directory = path.join(dir, entry.name);
+        if (!excluded.has(directory)) open.push(directory);
       } else if (
         SUPPORTED_AUDIO_EXTENSIONS.has(path.extname(entry.name).toLowerCase())
       ) {
@@ -417,6 +437,8 @@ export interface ScanLibraryOptions {
   coverCacheDir?: string | undefined;
   forceRescan?: boolean | undefined;
   enrichInline?: boolean | undefined;
+  /** Folders inside the library that hold no music. */
+  excludedDirectories?: readonly string[] | undefined;
   signal?: AbortSignal | undefined;
   onProgress?: ((progress: ScanProgressSnapshot) => void) | undefined;
 }
@@ -571,7 +593,11 @@ export async function scanLibrary(
       const signal = options.signal
         ? AbortSignal.any([options.signal, counting.signal])
         : counting.signal;
-      void countAudioFiles(library.rootPath, signal).then((total) => {
+      void countAudioFiles(
+        library.rootPath,
+        signal,
+        options.excludedDirectories,
+      ).then((total) => {
         if (total !== null) totalExpected = total;
       });
     }
@@ -580,6 +606,7 @@ export async function scanLibrary(
     for await (const batch of streamLibraryAudioFiles(library.rootPath, {
       batchSize: DEFAULT_STREAM_BATCH_SIZE,
       ...(options.signal ? { signal: options.signal } : {}),
+      excludedDirectories: options.excludedDirectories,
       onError: (err) => {
         walkErrors.push(err);
         stats.errors.push(err);
@@ -962,6 +989,8 @@ export async function scanLibrary(
 }
 
 export interface BackgroundScanManagerOptions {
+  /** Folders inside a library that hold no music, asked before every scan. */
+  getExcludedDirectories?: (() => readonly string[]) | undefined;
   coverCacheDir?: string | undefined;
   enrichmentManager?: BackgroundEnrichmentManager | undefined;
   onScanCompleted?: ((run: ScanRun) => void) | undefined;
@@ -971,6 +1000,7 @@ export class BackgroundScanManager {
   private readonly coverCacheDir: string | undefined;
   private readonly enrichmentManager: BackgroundEnrichmentManager | undefined;
   private readonly onScanCompleted: ((run: ScanRun) => void) | undefined;
+  private readonly getExcludedDirectories: () => readonly string[];
   private readonly activeScans = new Map<string, Promise<ScanRun>>();
   private readonly pendingForceRescans = new Set<string>();
   private readonly abortControllers = new Map<string, AbortController>();
@@ -990,6 +1020,11 @@ export class BackgroundScanManager {
     coverCacheDirOrOptions?: string | BackgroundScanManagerOptions,
     maybeOptions?: BackgroundScanManagerOptions,
   ) {
+    this.getExcludedDirectories =
+      (typeof coverCacheDirOrOptions === 'string'
+        ? maybeOptions
+        : (coverCacheDirOrOptions ?? maybeOptions)
+      )?.getExcludedDirectories ?? (() => []);
     if (typeof coverCacheDirOrOptions === 'string') {
       this.coverCacheDir = coverCacheDirOrOptions;
       this.enrichmentManager = maybeOptions?.enrichmentManager;
@@ -1056,6 +1091,7 @@ export class BackgroundScanManager {
       triggeredByUserId: triggeredByUserId ?? null,
       ...(options?.forceRescan ? { forceRescan: true } : {}),
       enrichInline,
+      excludedDirectories: this.getExcludedDirectories(),
       signal: controller.signal,
       onProgress: (snapshot) => {
         this.latestProgress.set(libraryId, snapshot);

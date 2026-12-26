@@ -454,9 +454,12 @@ function start(): void {
   const active = new Desktop(directory, store, {
     version: app.getVersion(),
     userName: os.userInfo().username,
-    pickFolder: async () => {
+    pickFolder: async (purpose) => {
       const options: Electron.OpenDialogOptions = {
-        title: 'Musikordner wählen',
+        title:
+          purpose === 'music'
+            ? 'Musikordner wählen'
+            : 'Ordner für Hörbücher wählen',
         defaultPath: app.getPath('music'),
         properties: ['openDirectory'],
       };

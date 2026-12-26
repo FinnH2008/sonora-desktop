@@ -1,5 +1,14 @@
 # Änderungen
 
+## 1.9.0
+
+- Kopfkino, ein zweiter Raum in der App: Unter „Mehr“ liegt hinter einer neuen Tür alles Gesprochene, mit eigener Leiste und eigenem Player. „Zur Musik“ bringt dich zurück, genau dahin, wo du warst.
+- Podcasts suchen und abonnieren, neue Folgen liegen von selbst bereit.
+- Hörbücher stehen als Buchrücken im Regal, mit Kapiteln und Cover. In der Musik tauchen sie nicht auf. Ohne Server wählst du unten im Regal einfach den Ordner, in dem sie liegen.
+- Klassiker geschenkt: Bei LibriVox lesen Freiwillige alte Bücher vor, kostenlos und ohne Konto.
+- Tempo, 30 Sekunden vor und zurück und ein Schlaf-Timer, bei dem langsam das Licht ausgeht. Im kleinen Plattenspieler und im Infobereich springen „Weiter“ und „Zurück“ beim Vorlesen um 30 Sekunden.
+- Mit Server geht jedes Buch und jede Folge auf allen Geräten an derselben Stelle weiter. Dafür braucht er Sonora 1.9.0.
+
 ## 1.8.0
 
 - Sicherung ohne Server: Die App sichert Playlists, Favoriten, Verlauf und Einstellungen jeden Tag und vor jedem Update von selbst. Unter „Verwaltung“ stehen alle Stände als Kassetten im Regal, und ein Tipp spult dorthin zurück.

@@ -16,7 +16,12 @@ import {
   whenStartIsOver,
 } from '../../studio/start/start-curtain.js';
 import { isDesktopApp, isStandalone } from '../../utils/app-features.js';
-import { NEWS, type NewsRecord, type NewsTrack } from './news.js';
+import {
+  NEWS,
+  type NewsPlace,
+  type NewsRecord,
+  type NewsTrack,
+} from './news.js';
 import {
   decideNews,
   isFresh,
@@ -37,8 +42,6 @@ import './news.css';
 const PAUSE_AFTER_START_MS = 500;
 const SWIPE_PX = 60;
 
-type Place = NonNullable<NewsTrack['place']>;
-
 function formatDay(date: string): string {
   return new Date(`${date}T12:00:00`).toLocaleDateString('de-DE', {
     day: 'numeric',
@@ -58,7 +61,7 @@ export function NewsCenter({
 }: {
   isAdmin: boolean;
   isNewcomer: boolean;
-  onOpenPlace: (place: Place) => void;
+  onOpenPlace: (place: NewsPlace) => void;
 }) {
   const records = useMemo(
     () =>
@@ -138,7 +141,7 @@ function NewsSheet({
   records: NewsRecord[];
   lastSeen: string | null;
   onClose: () => void;
-  onOpenPlace: (place: Place) => void;
+  onOpenPlace: (place: NewsPlace) => void;
 }) {
   const [{ index, direction }, setPicked] = useState({
     index: 0,
@@ -281,7 +284,7 @@ function Side({
   side: RecordSide;
   /** Titel davor, damit die Staffelung über alle Seiten läuft. */
   offset: number;
-  onOpenPlace: (place: Place) => void;
+  onOpenPlace: (place: NewsPlace) => void;
 }) {
   return (
     <section className="pt-4">
@@ -327,7 +330,7 @@ function TrackExtra({
   onOpenPlace,
 }: {
   track: NewsTrack;
-  onOpenPlace: (place: Place) => void;
+  onOpenPlace: (place: NewsPlace) => void;
 }) {
   if (demo === 'strings') return <StringsDemo />;
   if (demo === 'start') {

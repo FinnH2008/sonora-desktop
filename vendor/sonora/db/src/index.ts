@@ -189,6 +189,13 @@ export function checkDatabaseHealth(db: SqliteDatabase): boolean {
 }
 
 export {
+  type AudiobookInput,
+  type AudiobookPartFile,
+  type EpisodeAudio,
+  type KnownAudiobook,
+  type PodcastEpisodeInput,
+  type PodcastFeedInput,
+  type PodcastFeedState,
   type AddCollectionItemInput,
   type AlbumMatch,
   type AlbumToMatch,

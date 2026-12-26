@@ -12,6 +12,7 @@ import { ACCENT_PRESETS } from '../design-system/accent.js';
 import { SheetShell } from '../design-system/Sheet.js';
 import type { ThemeMode } from '../design-system/theme.js';
 import { showNews } from '../features/news/news-model.js';
+import { RoomDoor } from '../features/spoken/RoomDoor.js';
 import { loadUiPrefs, saveUiPrefs } from '../prefs.js';
 import {
   ClockIcon,
@@ -229,6 +230,8 @@ export function MoreSheet({
           </p>
         </div>
       </div>
+
+      <RoomDoor onOpen={onClose} />
 
       <div
         data-tour="more-places"

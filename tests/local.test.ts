@@ -2,6 +2,7 @@ import type {
   BackupsResponse,
   Playlist,
   PlaylistDetailResponse,
+  SpokenHomeResponse,
   Track,
 } from '@sonora/core';
 import { execFileSync } from 'node:child_process';
@@ -224,6 +225,34 @@ describe('ohne Server', () => {
     ]) {
       await read(route);
     }
+  });
+
+  it('liest auch aus Büchern vor, getrennt von der Musik', async () => {
+    song('Hörbücher/Momo/01.wav', 'Kapitel 1', 'Momo');
+    song('Hörbücher/Momo/02.wav', 'Kapitel 2', 'Momo');
+    await send('/__desktop/folders/add', {});
+    await untilTracks(4);
+    const home = () => read<SpokenHomeResponse>('/api/v1/spoken/home');
+    expect(await home()).toMatchObject({
+      books: [],
+      folder: { isReadable: false },
+    });
+
+    picked = path.join(music, 'Hörbücher');
+    const answer = await send<{ path: string }>('/__desktop/folders/pick', {});
+    await send('/api/v1/spoken/folder', answer, 'PUT');
+    const book = await vi.waitFor(async () => {
+      const [first] = (await home()).books;
+      if (!first) throw new Error('Noch kein Buch');
+      return first;
+    });
+    expect(book).toMatchObject({ title: 'Momo', isOnShelf: true });
+    expect(await untilTracks(2)).toHaveLength(2);
+    const part = await ask(`/api/v1/spoken/books/${book.id}/parts/1/audio`, {
+      headers: { range: 'bytes=0-3' },
+    });
+    expect(part.status).toBe(206);
+    expect(await part.text()).toBe('RIFF');
   });
 
   it('merkt sich alles über einen Neustart', async () => {

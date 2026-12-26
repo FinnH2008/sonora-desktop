@@ -24,6 +24,7 @@ import type { JamSessionManager } from '../jam.js';
 import type { LanHttpsController } from '../lan-https.js';
 import type { LibrarySyncService } from '../library-sync.js';
 import type { RadioRelayManager } from '../radio-relay.js';
+import type { WebOptions } from '../spoken/web.js';
 import type { UpnpControlPoint } from '../upnp-control-point.js';
 import type { WebhookDispatcher } from '../webhooks.js';
 
@@ -48,6 +49,8 @@ export interface RegisterApiV1RoutesOptions {
   lanHttps: LanHttpsController;
   onlineMetadataClient?: OnlineMetadataClient | undefined;
   backups?: BackupService | undefined;
+  /** How podcasts and audiobooks reach the web. */
+  spokenWeb?: WebOptions | undefined;
 }
 
 export interface ApiV1RouteContext {

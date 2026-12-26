@@ -256,7 +256,7 @@ export async function serveCoverArtReply(
     coverCacheDir,
     entityId,
     size,
-    cacheControl = 'private, max-age=86400',
+    cacheControl,
     allowedLibraryIds,
   } = options;
 
@@ -265,9 +265,36 @@ export async function serveCoverArtReply(
     entityId,
     allowedLibraryIds,
   );
+  return serveCoverFileReply({
+    request,
+    reply,
+    coverCacheDir,
+    filename: coverArtFilename,
+    size,
+    ...(cacheControl !== undefined ? { cacheControl } : {}),
+  });
+}
+
+/** Sends a picture from the cover cache in the size that was asked for. */
+export async function serveCoverFileReply(options: {
+  request: FastifyRequest;
+  reply: FastifyReply;
+  coverCacheDir: string;
+  filename: string;
+  size: CoverSizeVariant;
+  cacheControl?: string;
+}): Promise<FastifyReply> {
+  const {
+    request,
+    reply,
+    coverCacheDir,
+    filename,
+    size,
+    cacheControl = 'private, max-age=86400',
+  } = options;
   const { filePath, contentType } = await resolveCoverVariantPathAsync(
     coverCacheDir,
-    coverArtFilename,
+    filename,
     size,
   );
 

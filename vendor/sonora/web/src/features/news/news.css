@@ -225,6 +225,12 @@
 .nw-sleeve .nw-window {
   animation: nw-flicker 7s steps(1) infinite;
 }
+.nw-glow {
+  opacity: 0.34;
+}
+.nw-sleeve .nw-glow {
+  animation: nw-lamplight 5.5s ease-in-out infinite alternate;
+}
 .nw-sleeve .nw-light {
   animation: nw-glow 2.8s ease-in-out infinite alternate;
 }
@@ -254,6 +260,11 @@
   72%,
   88% {
     opacity: 0.15;
+  }
+}
+@keyframes nw-lamplight {
+  to {
+    opacity: 0.52;
   }
 }
 @keyframes nw-glow {

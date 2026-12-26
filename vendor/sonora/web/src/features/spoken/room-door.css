@@ -1,0 +1,73 @@
+.kk-door {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  width: 100%;
+  min-height: 92px;
+  margin-bottom: 12px;
+  padding: 0 18px;
+  overflow: hidden;
+  border-radius: 18px;
+  background: #0f1a16;
+  color: #edf2ec;
+  text-align: left;
+  cursor: pointer;
+}
+
+.kk-door__light {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse 60% 120% at 16% 0%,
+    rgba(255, 214, 146, 0.42),
+    transparent 72%
+  );
+  animation: kk-door-light 5s ease-in-out infinite;
+}
+
+.kk-door__books {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: flex-end;
+  gap: 2px;
+  align-self: flex-end;
+  height: 78px;
+  padding: 0 6px;
+  border-bottom: 6px solid #3a2b1e;
+}
+
+.kk-door__books > span {
+  border-radius: 2px 2px 0 0;
+  box-shadow:
+    inset 3px 0 3px -2px rgba(255, 255, 255, 0.35),
+    inset -3px 0 4px -2px rgba(0, 0, 0, 0.6);
+}
+
+/* Der letzte lehnt am Nachbarn. */
+.kk-door__books > span:last-child {
+  margin-left: 7px;
+  rotate: -9deg;
+  transform-origin: bottom left;
+}
+
+.kk-door__name {
+  display: block;
+  font-family: ui-serif, 'New York', 'Iowan Old Style', Georgia, serif;
+  font-size: 23px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+@keyframes kk-door-light {
+  50% {
+    opacity: 0.72;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kk-door__light {
+    animation: none;
+  }
+}

@@ -61,6 +61,12 @@ import {
 import { resolveAdaptiveDeviceTheme } from './features/remote/speaker-styles.js';
 import { PartyProvider, useParty } from './features/party/PartyContext.js';
 import { AlarmBanner } from './features/alarm/AlarmBanner.js';
+import {
+  isRoomOpen,
+  openRoom,
+  useIsRoomOpen,
+} from './features/spoken/route.js';
+import { SpokenGate } from './features/spoken/SpokenGate.js';
 import { CastSheet } from './features/remote/CastSheet.js';
 import { PlayerProvider, usePlayer } from './player/PlayerContext.js';
 import { loadUiPrefs, saveUiPrefs } from './prefs.js';
@@ -841,6 +847,7 @@ function StudioShellFrame({
   onAddTrackToPlaylist: (playlistId: string, trackId: string) => void;
 }) {
   const player = usePlayer();
+  const isInRoom = useIsRoomOpen();
   useAccentTheme(theme);
   useLiveTab(brandName);
   const { pushToast } = useToast();
@@ -963,7 +970,7 @@ function StudioShellFrame({
     };
 
     const initialHash = parseStudioHash(window.location.hash);
-    if (!initialHash) {
+    if (!initialHash && !isRoomOpen()) {
       syncStudioHash(
         {
           section: activeNav,
@@ -1118,6 +1125,8 @@ function StudioShellFrame({
   // Escape/click-outside for profile menu, plus player keys (Space, M, Arrow left/right).
   useEffect(() => {
     function onKeyDown(e: globalThis.KeyboardEvent) {
+      // Im Kopfkino gehören die Tasten dem Gesprochenen.
+      if (isRoomOpen()) return;
       const handlers = shortcutHandlersRef.current;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
@@ -1446,378 +1455,384 @@ function StudioShellFrame({
   };
 
   return (
-    <div
-      className="sn-app-shell st-shell relative min-h-screen overflow-x-clip"
-      data-theme={theme}
-      onTouchStart={handleShellTouchStart}
-      onTouchMove={handleShellTouchMove}
-      onTouchEnd={handleShellTouchEnd}
-      onTouchCancel={handleShellTouchCancel}
-    >
-      {/* Native iOS-Style Edge-Swipe Back / Forward Indicator */}
-      {edgeSwipeIndicator && edgeSwipeIndicator.progress > 0.15 ? (
-        <div
-          aria-hidden="true"
-          className={`sn-force-white pointer-events-none fixed top-1/2 -translate-y-1/2 z-[65] rounded-full bg-black/75 px-3.5 py-2 text-xs font-semibold text-white transition-opacity ${
-            edgeSwipeIndicator.direction === 'back' ? 'left-3' : 'right-3'
-          }`}
-          style={{
-            opacity: Math.min(1, edgeSwipeIndicator.progress * 1.15),
+    <>
+      <div
+        className="sn-app-shell st-shell relative min-h-screen overflow-x-clip"
+        data-theme={theme}
+        inert={isInRoom}
+        data-covered={isInRoom || undefined}
+        onTouchStart={handleShellTouchStart}
+        onTouchMove={handleShellTouchMove}
+        onTouchEnd={handleShellTouchEnd}
+        onTouchCancel={handleShellTouchCancel}
+      >
+        {/* Native iOS-Style Edge-Swipe Back / Forward Indicator */}
+        {edgeSwipeIndicator && edgeSwipeIndicator.progress > 0.15 ? (
+          <div
+            aria-hidden="true"
+            className={`sn-force-white pointer-events-none fixed top-1/2 -translate-y-1/2 z-[65] rounded-full bg-black/75 px-3.5 py-2 text-xs font-semibold text-white transition-opacity ${
+              edgeSwipeIndicator.direction === 'back' ? 'left-3' : 'right-3'
+            }`}
+            style={{
+              opacity: Math.min(1, edgeSwipeIndicator.progress * 1.15),
+            }}
+          >
+            {edgeSwipeIndicator.direction === 'back' ? '‹ Zurück' : 'Vor ›'}
+          </div>
+        ) : null}
+        <StudioBackdrop isHome={activeNav === 'overview'} />
+
+        <StudioTopBar
+          onDark={activeNav === 'galaxy'}
+          brandName={brandName}
+          sectionLabel={breadcrumb.sectionLabel}
+          detailLabel={breadcrumb.detailLabel}
+          userInitials={user.username.slice(0, 2).toUpperCase()}
+          canGoBack={historyIdx > 0 || hasDetail}
+          canGoForward={historyIdx < navHistory.length - 1}
+          onBack={() => {
+            if (historyIdx > 0) handleHistoryBack();
+            else navigateTo(activeNav);
           }}
-        >
-          {edgeSwipeIndicator.direction === 'back' ? '‹ Zurück' : 'Vor ›'}
-        </div>
-      ) : null}
-      <StudioBackdrop isHome={activeNav === 'overview'} />
+          onForward={handleHistoryForward}
+          onOpenCommandPalette={() => {
+            setProfileMenuOpen(false);
+            setCommandPaletteOpen(true);
+          }}
+          onOpenProfile={() => {
+            setProfileMenuOpen(true);
+          }}
+          isAdmin={isAdmin}
+          isSyncing={isSyncingLibrary}
+          onQuickSync={() => {
+            void handleQuickSync();
+          }}
+          ingestStatus={ingestStatusQuery.data}
+        />
 
-      <StudioTopBar
-        onDark={activeNav === 'galaxy'}
-        brandName={brandName}
-        sectionLabel={breadcrumb.sectionLabel}
-        detailLabel={breadcrumb.detailLabel}
-        userInitials={user.username.slice(0, 2).toUpperCase()}
-        canGoBack={historyIdx > 0 || hasDetail}
-        canGoForward={historyIdx < navHistory.length - 1}
-        onBack={() => {
-          if (historyIdx > 0) handleHistoryBack();
-          else navigateTo(activeNav);
-        }}
-        onForward={handleHistoryForward}
-        onOpenCommandPalette={() => {
-          setProfileMenuOpen(false);
-          setCommandPaletteOpen(true);
-        }}
-        onOpenProfile={() => {
-          setProfileMenuOpen(true);
-        }}
-        isAdmin={isAdmin}
-        isSyncing={isSyncingLibrary}
-        onQuickSync={() => {
-          void handleQuickSync();
-        }}
-        ingestStatus={ingestStatusQuery.data}
-      />
+        <main className="st-shell-main min-w-0 px-4 sm:px-6 lg:px-8">
+          <div className="mx-auto max-w-[1400px] pt-2 sm:pt-4">
+            {isLibraryNavActive && !hasDetail && activeNav !== 'galaxy' ? (
+              <div data-tour="library-nav">
+                <LibrarySegments
+                  segments={libraryNavItems.map((item) => ({
+                    id: item.id,
+                    label: item.label,
+                    count: item.badge,
+                  }))}
+                  activeId={activeNav}
+                  onSelect={(id) => {
+                    navigateTo(id);
+                  }}
+                />
+              </div>
+            ) : null}
 
-      <main className="st-shell-main min-w-0 px-4 sm:px-6 lg:px-8">
-        <div className="mx-auto max-w-[1400px] pt-2 sm:pt-4">
-          {isLibraryNavActive && !hasDetail && activeNav !== 'galaxy' ? (
-            <div data-tour="library-nav">
-              <LibrarySegments
-                segments={libraryNavItems.map((item) => ({
-                  id: item.id,
-                  label: item.label,
-                  count: item.badge,
-                }))}
-                activeId={activeNav}
-                onSelect={(id) => {
-                  navigateTo(id);
+            {showLibrarySwitcher && activeNav !== 'galaxy' ? (
+              <LibrarySwitcherBar
+                libraries={libraries}
+                selectedLibraryId={selectedLibraryId}
+                onSelectLibrary={(nextLibraryId) => {
+                  setSelectedLibraryId(nextLibraryId);
+                  setSelectedAlbumId(null);
+                  setSelectedArtistId(null);
+                  setSubRoute(null);
                 }}
               />
-            </div>
-          ) : null}
+            ) : null}
 
-          {showLibrarySwitcher && activeNav !== 'galaxy' ? (
-            <LibrarySwitcherBar
-              libraries={libraries}
-              selectedLibraryId={selectedLibraryId}
-              onSelectLibrary={(nextLibraryId) => {
-                setSelectedLibraryId(nextLibraryId);
-                setSelectedAlbumId(null);
-                setSelectedArtistId(null);
-                setSubRoute(null);
-              }}
-            />
-          ) : null}
-
-          <ViewStage
-            activeKey={`${activeNav}-${selectedAlbumId ?? ''}-${selectedArtistId ?? ''}-${activeNav === 'folders' ? '' : (subRoute ?? '')}-${selectedLibraryId ?? 'all'}`}
-            depth={hasDetail && activeNav !== 'folders' ? 1 : 0}
-            preferFade={peekCoverFlightKey() !== null}
-          >
-            <ErrorBoundary
-              fallbackTitle="Bereich konnte nicht geladen werden"
-              resetKey={`${activeNav}-${subRoute ?? ''}-${selectedLibraryId ?? 'all'}`}
+            <ViewStage
+              activeKey={`${activeNav}-${selectedAlbumId ?? ''}-${selectedArtistId ?? ''}-${activeNav === 'folders' ? '' : (subRoute ?? '')}-${selectedLibraryId ?? 'all'}`}
+              depth={hasDetail && activeNav !== 'folders' ? 1 : 0}
+              preferFade={peekCoverFlightKey() !== null}
             >
-              <Suspense fallback={<ViewFallback />}>
-                {activeNav === 'overview' ? (
-                  <HomeCatalogView {...sharedCatalogProps} />
-                ) : activeNav === 'artists' ? (
-                  <ArtistsView
-                    {...sharedCatalogProps}
-                    selectedArtistId={selectedArtistId}
-                    onClearSelectedArtist={() => {
-                      navigateTo('artists');
-                    }}
-                  />
-                ) : activeNav === 'albums' ? (
-                  <AlbumsView
-                    {...sharedCatalogProps}
-                    selectedAlbumId={selectedAlbumId}
-                    onClearSelectedAlbum={() => {
-                      navigateTo('albums');
-                    }}
-                  />
-                ) : activeNav === 'galaxy' ? (
-                  <GalaxyView
-                    libraryId={selectedLibraryId}
-                    onOpenPlaylist={(playlistId) => {
-                      navigateTo('playlists', { subRoute: playlistId });
-                    }}
-                  />
-                ) : activeNav === 'collections' ? (
-                  <CollectionsView
-                    {...sharedCatalogProps}
-                    currentUserId={user.id}
-                    collectionId={subRoute}
-                    onOpenCollection={(collectionId, options) => {
-                      navigateTo('collections', {
-                        subRoute: collectionId,
-                        replace: options?.replace,
-                      });
-                    }}
-                  />
-                ) : activeNav === 'folders' ? (
-                  <FoldersView
-                    {...sharedCatalogProps}
-                    path={subRoute ?? ''}
-                    onOpenPath={(path) => {
-                      navigateTo('folders', { subRoute: path || null });
-                    }}
-                  />
-                ) : activeNav === 'search' ? (
-                  <SearchCatalogView
-                    {...sharedCatalogProps}
-                    externalQuery={globalSearchQuery}
-                    onExternalQueryChange={setGlobalSearchQuery}
-                  />
-                ) : activeNav === 'radio' ? (
-                  <RadioView />
-                ) : activeNav === 'playlists' ? (
-                  <PlaylistsView
-                    libraryId={selectedLibraryId}
-                    currentUserId={user.id}
-                    route={playlistPage}
-                    playlists={playlists}
-                    favoriteTrackIds={favoriteTrackIds}
-                    onNavigate={(route, options) => {
-                      navigateTo('playlists', {
-                        subRoute: encodePlaylistRoute(route),
-                        replace: options?.replace,
-                      });
-                    }}
-                    onToggleFavoriteTrack={(trackId) => {
-                      onToggleFavorite('track', trackId);
-                    }}
-                    onAddTrackToPlaylist={onAddTrackToPlaylist}
-                    onSelectAlbum={sharedCatalogProps.onSelectAlbum}
-                    onSelectArtist={sharedCatalogProps.onSelectArtist}
-                  />
-                ) : activeNav === 'alarm' ? (
-                  <AlarmView isAdmin={isAdmin} playlists={playlists} />
-                ) : activeNav === 'jam' ? (
-                  <PartyView currentUser={user} />
-                ) : activeNav === 'favorites' ? (
-                  <TitlesView
-                    libraryId={selectedLibraryId}
-                    favoriteTracks={favoritesData?.tracks ?? []}
-                    favoriteAlbums={favoritesData?.albums ?? []}
-                    favoriteArtists={favoritesData?.artists ?? []}
-                    favoriteTrackIds={favoriteTrackIds}
-                    playlists={playlists}
-                    onToggleFavorite={onToggleFavorite}
-                    onAddTrackToPlaylist={onAddTrackToPlaylist}
-                    onSelectAlbum={(albumId) => {
-                      navigateTo('albums', { albumId });
-                    }}
-                    onSelectArtist={(artistId) => {
-                      navigateTo('artists', { artistId });
-                    }}
-                  />
-                ) : activeNav === 'history' ? (
-                  <HistoryView
-                    libraryId={selectedLibraryId}
-                    playlists={playlists}
-                    onAddTrackToPlaylist={onAddTrackToPlaylist}
-                    favoriteTrackIds={favoriteTrackIds}
-                    onToggleFavoriteTrack={(trackId) => {
-                      onToggleFavorite('track', trackId);
-                    }}
-                    onSelectAlbum={sharedCatalogProps.onSelectAlbum}
-                    onSelectArtist={sharedCatalogProps.onSelectArtist}
-                  />
-                ) : activeNav === 'account' ? (
-                  <AccountView user={user} />
-                ) : activeNav === 'admin' && isAdmin ? (
-                  <AdminView user={user} startAt={subRoute} />
-                ) : null}
-              </Suspense>
-            </ErrorBoundary>
-          </ViewStage>
-        </div>
-      </main>
+              <ErrorBoundary
+                fallbackTitle="Bereich konnte nicht geladen werden"
+                resetKey={`${activeNav}-${subRoute ?? ''}-${selectedLibraryId ?? 'all'}`}
+              >
+                <Suspense fallback={<ViewFallback />}>
+                  {activeNav === 'overview' ? (
+                    <HomeCatalogView {...sharedCatalogProps} />
+                  ) : activeNav === 'artists' ? (
+                    <ArtistsView
+                      {...sharedCatalogProps}
+                      selectedArtistId={selectedArtistId}
+                      onClearSelectedArtist={() => {
+                        navigateTo('artists');
+                      }}
+                    />
+                  ) : activeNav === 'albums' ? (
+                    <AlbumsView
+                      {...sharedCatalogProps}
+                      selectedAlbumId={selectedAlbumId}
+                      onClearSelectedAlbum={() => {
+                        navigateTo('albums');
+                      }}
+                    />
+                  ) : activeNav === 'galaxy' ? (
+                    <GalaxyView
+                      libraryId={selectedLibraryId}
+                      onOpenPlaylist={(playlistId) => {
+                        navigateTo('playlists', { subRoute: playlistId });
+                      }}
+                    />
+                  ) : activeNav === 'collections' ? (
+                    <CollectionsView
+                      {...sharedCatalogProps}
+                      currentUserId={user.id}
+                      collectionId={subRoute}
+                      onOpenCollection={(collectionId, options) => {
+                        navigateTo('collections', {
+                          subRoute: collectionId,
+                          replace: options?.replace,
+                        });
+                      }}
+                    />
+                  ) : activeNav === 'folders' ? (
+                    <FoldersView
+                      {...sharedCatalogProps}
+                      path={subRoute ?? ''}
+                      onOpenPath={(path) => {
+                        navigateTo('folders', { subRoute: path || null });
+                      }}
+                    />
+                  ) : activeNav === 'search' ? (
+                    <SearchCatalogView
+                      {...sharedCatalogProps}
+                      externalQuery={globalSearchQuery}
+                      onExternalQueryChange={setGlobalSearchQuery}
+                    />
+                  ) : activeNav === 'radio' ? (
+                    <RadioView />
+                  ) : activeNav === 'playlists' ? (
+                    <PlaylistsView
+                      libraryId={selectedLibraryId}
+                      currentUserId={user.id}
+                      route={playlistPage}
+                      playlists={playlists}
+                      favoriteTrackIds={favoriteTrackIds}
+                      onNavigate={(route, options) => {
+                        navigateTo('playlists', {
+                          subRoute: encodePlaylistRoute(route),
+                          replace: options?.replace,
+                        });
+                      }}
+                      onToggleFavoriteTrack={(trackId) => {
+                        onToggleFavorite('track', trackId);
+                      }}
+                      onAddTrackToPlaylist={onAddTrackToPlaylist}
+                      onSelectAlbum={sharedCatalogProps.onSelectAlbum}
+                      onSelectArtist={sharedCatalogProps.onSelectArtist}
+                    />
+                  ) : activeNav === 'alarm' ? (
+                    <AlarmView isAdmin={isAdmin} playlists={playlists} />
+                  ) : activeNav === 'jam' ? (
+                    <PartyView currentUser={user} />
+                  ) : activeNav === 'favorites' ? (
+                    <TitlesView
+                      libraryId={selectedLibraryId}
+                      favoriteTracks={favoritesData?.tracks ?? []}
+                      favoriteAlbums={favoritesData?.albums ?? []}
+                      favoriteArtists={favoritesData?.artists ?? []}
+                      favoriteTrackIds={favoriteTrackIds}
+                      playlists={playlists}
+                      onToggleFavorite={onToggleFavorite}
+                      onAddTrackToPlaylist={onAddTrackToPlaylist}
+                      onSelectAlbum={(albumId) => {
+                        navigateTo('albums', { albumId });
+                      }}
+                      onSelectArtist={(artistId) => {
+                        navigateTo('artists', { artistId });
+                      }}
+                    />
+                  ) : activeNav === 'history' ? (
+                    <HistoryView
+                      libraryId={selectedLibraryId}
+                      playlists={playlists}
+                      onAddTrackToPlaylist={onAddTrackToPlaylist}
+                      favoriteTrackIds={favoriteTrackIds}
+                      onToggleFavoriteTrack={(trackId) => {
+                        onToggleFavorite('track', trackId);
+                      }}
+                      onSelectAlbum={sharedCatalogProps.onSelectAlbum}
+                      onSelectArtist={sharedCatalogProps.onSelectArtist}
+                    />
+                  ) : activeNav === 'account' ? (
+                    <AccountView user={user} />
+                  ) : activeNav === 'admin' && isAdmin ? (
+                    <AdminView user={user} startAt={subRoute} />
+                  ) : null}
+                </Suspense>
+              </ErrorBoundary>
+            </ViewStage>
+          </div>
+        </main>
 
-      <GlassDock
-        worldTint={dockWorldTint}
-        tabs={[
-          {
-            id: 'overview',
-            label: 'Jetzt hören',
-            icon: <StudioHomeIcon size={22} />,
-            isActive: activeNav === 'overview',
-            onSelect: () => {
-              navigateTo('overview');
+        <GlassDock
+          worldTint={dockWorldTint}
+          tabs={[
+            {
+              id: 'overview',
+              label: 'Jetzt hören',
+              icon: <StudioHomeIcon size={22} />,
+              isActive: activeNav === 'overview',
+              onSelect: () => {
+                navigateTo('overview');
+              },
             },
-          },
-          {
-            id: 'library',
-            label: 'Mediathek',
-            icon: <LibraryIcon size={22} />,
-            isActive: isLibraryNavActive,
-            onSelect: () => {
-              navigateTo(isLibraryNavActive ? activeNav : lastLibraryNav);
+            {
+              id: 'library',
+              label: 'Mediathek',
+              icon: <LibraryIcon size={22} />,
+              isActive: isLibraryNavActive,
+              onSelect: () => {
+                navigateTo(isLibraryNavActive ? activeNav : lastLibraryNav);
+              },
             },
-          },
-          {
-            id: 'search',
-            label: 'Suche',
-            icon: <StudioSearchIcon size={22} />,
-            isActive: activeNav === 'search',
-            onSelect: () => {
-              navigateTo('search');
+            {
+              id: 'search',
+              label: 'Suche',
+              icon: <StudioSearchIcon size={22} />,
+              isActive: activeNav === 'search',
+              onSelect: () => {
+                navigateTo('search');
+              },
             },
-          },
-          {
-            id: 'more',
-            label: 'Mehr',
-            icon: <MoreIcon size={22} />,
-            isActive: profileMenuOpen || isMoreNavActive,
-            badge: player.activeRadioStation ? 'Live' : undefined,
-            onSelect: () => {
-              setProfileMenuOpen(true);
+            {
+              id: 'more',
+              label: 'Mehr',
+              icon: <MoreIcon size={22} />,
+              isActive: profileMenuOpen || isMoreNavActive,
+              badge: player.activeRadioStation ? 'Live' : undefined,
+              onSelect: () => {
+                setProfileMenuOpen(true);
+              },
             },
-          },
-        ]}
-      />
+          ]}
+        />
 
-      <MoreSheet
-        open={profileMenuOpen}
-        onClose={closeMoreSheet}
-        user={user}
-        isAdmin={isAdmin}
-        activeNav={activeNav}
-        radioLive={Boolean(player.activeRadioStation)}
-        partyLive={party.session !== null}
-        theme={theme}
-        onToggleTheme={onToggleTheme}
-        onNavigate={(next) => {
-          navigateTo(next);
-        }}
-        onOpenSpeakers={() => {
-          openCastDrawer();
-        }}
-        onOpenCommandPalette={() => {
-          setCommandPaletteOpen(true);
-        }}
-        onOpenShortcuts={() => {
-          setShortcutsHelpOpen(true);
-        }}
-        onStartTour={() => {
-          setIsTourOpen(true);
-        }}
-        isSyncing={isSyncingLibrary}
-        onQuickSync={() => {
-          void handleQuickSync();
-        }}
-        onLogout={() => {
-          void sonoraApi.logout().finally(() => {
-            onSignedOut();
-          });
-        }}
-      />
-
-      {commandPaletteOpen ? (
-        <CommandPalette
-          open={commandPaletteOpen}
-          onClose={() => {
-            setCommandPaletteOpen(false);
-          }}
-          brandName={brandName}
-          libraryId={selectedLibraryId}
+        <MoreSheet
+          open={profileMenuOpen}
+          onClose={closeMoreSheet}
+          user={user}
           isAdmin={isAdmin}
+          activeNav={activeNav}
+          radioLive={Boolean(player.activeRadioStation)}
+          partyLive={party.session !== null}
           theme={theme}
-          localTracks={tracks}
-          localAlbums={albums}
-          localArtists={artists}
-          metaByTrackId={metaByTrackId}
-          onNavigate={(nextNav) => {
-            player.setPlayerSheetOpen(false);
-            navigateTo(nextNav);
-          }}
-          onSelectAlbum={(albumId) => {
-            player.setPlayerSheetOpen(false);
-            navigateTo('albums', { albumId });
-          }}
-          onSelectArtist={(artistId) => {
-            player.setPlayerSheetOpen(false);
-            navigateTo('artists', { artistId });
-          }}
-          onJoinPartyCode={(code) => {
-            player.setPlayerSheetOpen(false);
-            onJoinPartyCode(code);
-          }}
           onToggleTheme={onToggleTheme}
-          onOpenShortcutsHelp={() => {
-            setCommandPaletteOpen(false);
+          onNavigate={(next) => {
+            navigateTo(next);
+          }}
+          onOpenSpeakers={() => {
+            openCastDrawer();
+          }}
+          onOpenCommandPalette={() => {
+            setCommandPaletteOpen(true);
+          }}
+          onOpenShortcuts={() => {
             setShortcutsHelpOpen(true);
           }}
-        />
-      ) : null}
-
-      <ShortcutsHelpDialog
-        open={shortcutsHelpOpen}
-        onClose={() => {
-          setShortcutsHelpOpen(false);
-        }}
-      />
-
-      <PullStrings isDisabled={activeNav === 'galaxy'} />
-
-      <Suspense fallback={null}>
-        <AnimatePresence>
-          {isTourOpen ? (
-            <Tour
-              key="tour"
-              situation={{
-                hasMusic: totalTracksCount > 0,
-                isAdmin,
-                isStandalone: isStandalone(),
-              }}
-              onOpenPage={(page) => {
-                if (activeNav !== page || hasDetail) navigateTo(page);
-              }}
-              onOpenMore={setProfileMenuOpen}
-              onClose={() => {
-                markTourSeen(user.id, tourStorage());
-                setIsTourOpen(false);
-              }}
-            />
-          ) : null}
-        </AnimatePresence>
-      </Suspense>
-
-      <Suspense fallback={null}>
-        <NewsCenter
-          isAdmin={isAdmin}
-          isNewcomer={isNewcomer}
-          onOpenPlace={({ section, subRoute }) => {
-            navigateTo(section, { subRoute });
+          onStartTour={() => {
+            setIsTourOpen(true);
+          }}
+          isSyncing={isSyncingLibrary}
+          onQuickSync={() => {
+            void handleQuickSync();
+          }}
+          onLogout={() => {
+            void sonoraApi.logout().finally(() => {
+              onSignedOut();
+            });
           }}
         />
-      </Suspense>
 
-      <AlarmBanner isHidden={activeNav === 'alarm'} />
+        {commandPaletteOpen ? (
+          <CommandPalette
+            open={commandPaletteOpen}
+            onClose={() => {
+              setCommandPaletteOpen(false);
+            }}
+            brandName={brandName}
+            libraryId={selectedLibraryId}
+            isAdmin={isAdmin}
+            theme={theme}
+            localTracks={tracks}
+            localAlbums={albums}
+            localArtists={artists}
+            metaByTrackId={metaByTrackId}
+            onNavigate={(nextNav) => {
+              player.setPlayerSheetOpen(false);
+              navigateTo(nextNav);
+            }}
+            onSelectAlbum={(albumId) => {
+              player.setPlayerSheetOpen(false);
+              navigateTo('albums', { albumId });
+            }}
+            onSelectArtist={(artistId) => {
+              player.setPlayerSheetOpen(false);
+              navigateTo('artists', { artistId });
+            }}
+            onJoinPartyCode={(code) => {
+              player.setPlayerSheetOpen(false);
+              onJoinPartyCode(code);
+            }}
+            onToggleTheme={onToggleTheme}
+            onOpenShortcutsHelp={() => {
+              setCommandPaletteOpen(false);
+              setShortcutsHelpOpen(true);
+            }}
+          />
+        ) : null}
 
-      <CastSheet isAdmin={isAdmin} />
-    </div>
+        <ShortcutsHelpDialog
+          open={shortcutsHelpOpen}
+          onClose={() => {
+            setShortcutsHelpOpen(false);
+          }}
+        />
+
+        <PullStrings isDisabled={activeNav === 'galaxy'} />
+
+        <Suspense fallback={null}>
+          <AnimatePresence>
+            {isTourOpen ? (
+              <Tour
+                key="tour"
+                situation={{
+                  hasMusic: totalTracksCount > 0,
+                  isAdmin,
+                  isStandalone: isStandalone(),
+                }}
+                onOpenPage={(page) => {
+                  if (activeNav !== page || hasDetail) navigateTo(page);
+                }}
+                onOpenMore={setProfileMenuOpen}
+                onClose={() => {
+                  markTourSeen(user.id, tourStorage());
+                  setIsTourOpen(false);
+                }}
+              />
+            ) : null}
+          </AnimatePresence>
+        </Suspense>
+
+        <Suspense fallback={null}>
+          <NewsCenter
+            isAdmin={isAdmin}
+            isNewcomer={isNewcomer}
+            onOpenPlace={(place) => {
+              if ('room' in place) openRoom(place.room);
+              else navigateTo(place.section, { subRoute: place.subRoute });
+            }}
+          />
+        </Suspense>
+
+        <AlarmBanner isHidden={activeNav === 'alarm'} />
+
+        <CastSheet isAdmin={isAdmin} />
+      </div>
+      <SpokenGate isAdmin={isAdmin} />
+    </>
   );
 }

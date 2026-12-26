@@ -5,7 +5,7 @@
 export const DEFAULT_APP_NAME = 'Sonora' as const;
 
 /** Muss zu `package.json` und zur neuesten Neuigkeit passen, das prüft ein Test. */
-export const APP_VERSION = '1.8.0' as const;
+export const APP_VERSION = '1.9.0' as const;
 
 /** Local model for KI-Playlists: Google's Gemma 4 E2B (~4.6 GB, Apache-2.0), runs on CPU-only home servers. */
 export const DEFAULT_AI_LLM_MODEL = 'gemma4:e2b' as const;

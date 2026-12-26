@@ -55,4 +55,10 @@ export {
   type StreamLibraryAudioFilesOptions,
   SUPPORTED_AUDIO_EXTENSIONS,
 } from './scanner.js';
+export {
+  type AudiobookScanResult,
+  scanAudiobookFolder,
+  type ScanAudiobookFolderOptions,
+  SPOKEN_AUDIO_EXTENSIONS,
+} from './audiobooks.js';
 export { computeMixPoints, NEUTRAL_MIX_POINTS } from './mix-points.js';

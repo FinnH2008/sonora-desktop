@@ -4,6 +4,8 @@ import { createCatalogAndPlaylistRepositories } from './repositories/catalog-pla
 import { createCollectionsAndWebhooksRepositories } from './repositories/collections-webhooks-repos.js';
 import { createDiscoveryRepositories } from './repositories/discovery-repos.js';
 import { createAlarmRepository } from './repositories/alarm-repos.js';
+import { createAudiobookRepository } from './repositories/audiobook-repos.js';
+import { createPodcastRepository } from './repositories/podcast-repos.js';
 import { createGalaxyRepository } from './repositories/galaxy-repos.js';
 import { createOccasionRepository } from './repositories/occasion-repos.js';
 import { createJamRepositories } from './repositories/jam-repos.js';
@@ -73,6 +75,18 @@ export {
 } from './repositories/shared.js';
 
 export type {
+  AudiobookInput,
+  AudiobookPartFile,
+  KnownAudiobook,
+} from './repositories/audiobook-repos.js';
+export type {
+  EpisodeAudio,
+  PodcastEpisodeInput,
+  PodcastFeedInput,
+  PodcastFeedState,
+} from './repositories/podcast-repos.js';
+
+export type {
   SaveAlarmInput,
   StoredAlarm,
 } from './repositories/alarm-repos.js';
@@ -108,6 +122,8 @@ export function createRepositories(db: SqliteDatabase) {
   const occasions = createOccasionRepository(db, catalog);
 
   const alarms = createAlarmRepository(db);
+  const audiobooks = createAudiobookRepository(db);
+  const podcasts = createPodcastRepository(db);
 
   const { lyrics, scrobbling, stats, audioPresets } =
     createMediaAndStatsRepositories(db);
@@ -142,6 +158,8 @@ export function createRepositories(db: SqliteDatabase) {
     galaxy,
     occasions,
     alarms,
+    audiobooks,
+    podcasts,
     ratings,
     smartPlaylists,
     radio,

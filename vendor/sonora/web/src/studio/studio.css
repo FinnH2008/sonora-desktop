@@ -373,3 +373,30 @@ html {
     opacity: 0;
   }
 }
+
+/* Kopfkino, der zweite Raum: der Vorhang fällt schon, während er lädt. */
+.st-room-curtain,
+.st-room:not(:has(.kk)) {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  overflow: auto;
+  background: #0d1512;
+  animation: st-curtain 0.24s ease-out;
+}
+
+[data-theme='light'] :is(.st-room-curtain, .st-room:not(:has(.kk))) {
+  background: #e9efe9;
+}
+
+@keyframes st-curtain {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Darunter bleibt die Musik genau so stehen, sie wird nur nicht gezeichnet. */
+.st-shell[data-covered] {
+  visibility: hidden;
+  transition: visibility 0s 0.26s;
+}

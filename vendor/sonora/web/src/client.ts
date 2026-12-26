@@ -401,6 +401,21 @@ export function createSonoraApiClient(options: SonoraClientOptions = {}) {
   }
 
   return {
+    /** Für Bereiche, die ihre Aufrufe selbst mitbringen. */
+    request: requestJson,
+
+    /** Adresse für `<audio>` und `<img>`, die keine Kopfzeilen mitschicken. */
+    getMediaUrl(
+      path: string,
+      params: Record<string, string | number | undefined> = {},
+    ): string {
+      return `${baseUrl}${path}${buildQuery({
+        ...params,
+        apiKey: options.apiKey,
+        sessionToken: getActiveSessionToken(),
+      })}`;
+    },
+
     // First-run setup & authentication
     getSetupStatus(): Promise<{
       setupRequired: boolean;

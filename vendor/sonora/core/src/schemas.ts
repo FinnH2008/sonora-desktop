@@ -48,6 +48,8 @@ export const EnvConfigSchema = z.object({
   /** Host folder behind MEDIA_ROOT in Docker; only shown to admins. */
   MUSIC_HOST_PATH: z.string().trim().optional().default(''),
   EXTRA_MEDIA_ROOTS: z.string().trim().optional().default(''),
+  /** Audiobooks live apart from the music; admins can pick another folder. */
+  AUDIOBOOKS_ROOT: z.string().trim().min(1).default('/audiobooks'),
   AUTO_CREATE_DEFAULT_LIBRARY: BooleanDefaultTrueEnvFlagSchema,
   FS_WATCHER_ENABLED: BooleanDefaultTrueEnvFlagSchema,
   FS_WATCHER_DEBOUNCE_MS: z.coerce

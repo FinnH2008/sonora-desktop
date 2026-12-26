@@ -13,10 +13,12 @@ import { registerCollectionsRoutes } from './api-v1/collections-routes.js';
 import { registerJamAndPartyRoutes } from './api-v1/jam-routes.js';
 import { registerPlaylistsAndDiscoveryRoutes } from './api-v1/playlists-routes.js';
 import { registerRadioRoutes } from './api-v1/radio-routes.js';
+import { registerSpokenRoutes } from './api-v1/spoken-routes.js';
 import {
   type ApiV1RouteContext,
   type RegisterApiV1RoutesOptions,
   resolveCoverVariantPath,
+  triggerLibraryScanPipeline,
 } from './api-v1/shared.js';
 import { registerDownloadRoutes } from './api-v1/download-routes.js';
 import { registerMetadataToolsRoutes } from './api-v1/metadata-tools-routes.js';
@@ -30,6 +32,8 @@ import { createUpnpControlPoint } from './upnp-control-point.js';
 import { registerUserMediaRoutes } from './api-v1/user-media-routes.js';
 import { JamSessionManager } from './jam.js';
 import { createRadioRelayManager } from './radio-relay.js';
+import { resolveAudiobookFolder } from './spoken/folder.js';
+import { SpokenService } from './spoken/service.js';
 import { validateAndResolveExternalUrl } from './url-guard.js';
 import { createWebhookDispatcher, type WebhookDispatcher } from './webhooks.js';
 
@@ -97,6 +101,7 @@ export function registerApiV1Routes(
     options.scanManager ??
     new BackgroundScanManager(repos, {
       coverCacheDir: config.COVER_CACHE_DIR,
+      getExcludedDirectories: () => [resolveAudiobookFolder(repos, config)],
       ...(enrichmentManager !== undefined ? { enrichmentManager } : {}),
       onScanCompleted: (run) => {
         webhookDispatcher.dispatch('scan.completed', { scanRun: run });
@@ -186,6 +191,32 @@ export function registerApiV1Routes(
   registerRadioRoutes(ctx);
   registerUpnpRemoteRoutes(ctx);
   if (options.backups) registerBackupRoutes(ctx, options.backups);
+
+  const spoken = new SpokenService({
+    config,
+    repos,
+    log: app.log,
+    web: options.spokenWeb,
+    onFolderChanged: (libraryIds) => {
+      for (const libraryId of libraryIds) {
+        void triggerLibraryScanPipeline({
+          libraryId,
+          repos,
+          scanManager,
+          enrichmentManager,
+          analysisManager,
+          logger: app.log,
+        }).catch((err: unknown) => {
+          app.log.warn({ err, libraryId }, 'Scan after folder change failed');
+        });
+      }
+    },
+  });
+  registerSpokenRoutes(ctx, spoken);
+  app.addHook('onListen', async () => {
+    spoken.start();
+  });
+  app.addHook('preClose', () => spoken.close());
 
   const alarmClock = createAlarmClock({
     repos,
