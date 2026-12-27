@@ -99,13 +99,17 @@ namespace Sonora.Burner
         {
             dynamic recorder = Imapi.Open(drive);
             dynamic creator = Imapi.Create("IMAPI2.MsftRawCDImageCreator");
-            dynamic format = Imapi.Format("IMAPI2.MsftDiscFormat2RawCD", recorder);
+            dynamic format = null;
             var file = new FileStream(pcm, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 20);
             bool isPrepared = false;
             try
             {
                 report("prepare", 0);
-                try { format.PrepareMedia(); }
+                try
+                {
+                    format = Imapi.Format("IMAPI2.MsftDiscFormat2RawCD", recorder);
+                    format.PrepareMedia();
+                }
                 catch (COMException) { return false; }
                 isPrepared = true;
                 int[] supported = Imapi.Numbers(format.SupportedSectorTypes);
