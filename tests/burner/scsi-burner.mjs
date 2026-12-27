@@ -65,6 +65,9 @@ export class ScsiBurner {
       isBlank: true,
       isClosed: false,
       writes: [],
+      /** Nur wenn einzeln gebrannt wird: jeder Titel mit Anfang und Länge. */
+      tracks: [],
+      openTrack: null,
       files: new Map(),
       cueSheet: null,
     };
@@ -123,7 +126,10 @@ export class ScsiBurner {
       case 0x35: // Puffer leeren
       case 0x54: // Laser einmessen
       case 0xb6: // Geschwindigkeit
-        if (cdb[0] === 0x35 && this.media?.writes.length > 0) this.settle();
+        if (cdb[0] === 0x35 && this.media?.writes.length > 0) {
+          this.closeTrack();
+          this.settle();
+        }
         return answer();
       case 0xbb:
         // 0xffff heißt: so schnell es geht.
@@ -151,8 +157,9 @@ export class ScsiBurner {
       case 0x51:
         return media ? this.discInformation(limit16) : fail('noMedia');
       case 0x52:
-        return media ? this.trackInformation(limit16) : fail('noMedia');
+        return media ? this.trackInformation(cdb, limit16) : fail('noMedia');
       case 0x5b:
+        this.closeTrack();
         if (media) this.settle((cdb[2] & 7) >= 2);
         return answer();
       case 0x5c: {
@@ -338,6 +345,9 @@ export class ScsiBurner {
       (media.kind === 'cdrw' ? 0x10 : 0) |
       (media.isClosed ? 0x0e : media.isBlank ? 0 : 0x05);
     data[3] = data[4] = data[5] = data[6] = 1;
+    if (media.tracks.length > 0) {
+      data[6] = media.tracks.length + (media.isClosed ? 0 : 1);
+    }
     data[7] = 0x20;
     data[8] = media.isBlank ? 0xff : 0;
     if (media.isClosed) data.fill(0xff, 16, 24);
@@ -348,8 +358,56 @@ export class ScsiBurner {
     return answer(data, limit);
   }
 
-  trackInformation(limit) {
+  /** Hinter jedem Titel zwei Sektoren Auslauf und zwei Sekunden Pause. */
+  get nextStart() {
+    const last = this.media.tracks.at(-1);
+    return last ? last.start + last.size + 152 : 0;
+  }
+
+  closeTrack() {
     const { media } = this;
+    if (!media?.openTrack) return;
+    media.tracks.push(media.openTrack);
+    media.openTrack = null;
+  }
+
+  /** Was ein Laufwerk über einen fertigen oder den nächsten Titel weiß. */
+  singleTrack(cdb, limit) {
+    const { media } = this;
+    const wanted = cdb.readUInt32BE(2);
+    const index =
+      (cdb[1] & 3) === 1
+        ? wanted - 1
+        : media.tracks.findIndex(
+            ({ start, size }) => wanted >= start - 150 && wanted < start + size,
+          );
+    const track = media.tracks[index];
+    const data = Buffer.alloc(36);
+    data.writeUInt16BE(34, 0);
+    data[2] = track ? index + 1 : media.tracks.length + 1;
+    data[3] = 1;
+    if (track) {
+      data[6] = 0x0f;
+      data[7] = 2;
+      data.writeUInt32BE(track.start, 8);
+      data.writeUInt32BE(track.size, 24);
+      data.writeUInt32BE(track.start + track.size - 1, 28);
+    } else {
+      if (media.isClosed) return fail('badField');
+      const free = lbaOf(LAST_LEAD_OUT[media.kind]) - this.nextStart;
+      data[6] = 0x4f;
+      data[7] = 1;
+      data.writeUInt32BE(this.nextStart, 8);
+      data.writeUInt32BE(this.nextStart, 12);
+      data.writeUInt32BE(free, 16);
+      data.writeUInt32BE(free, 24);
+    }
+    return answer(data, limit);
+  }
+
+  trackInformation(cdb, limit) {
+    const { media } = this;
+    if (media.tracks.length > 0) return this.singleTrack(cdb, limit);
     const data = Buffer.alloc(36);
     const used = media.isBlank ? 0 : this.end;
     const free = lbaOf(LAST_LEAD_OUT[media.kind]) - used;
@@ -393,6 +451,8 @@ export class ScsiBurner {
       data.set(LAST_LEAD_OUT[media.kind], 12);
       return answer(data, limit);
     }
+    if (media.tracks.length > 0 && format === 0)
+      return this.soundToc(limit, msf);
     if (!media.isClosed || media.writes[0]?.size !== 2048) {
       return fail('badField');
     }
@@ -415,6 +475,29 @@ export class ScsiBurner {
       );
     } else data.writeUInt32BE(this.end, 16);
     return answer(data, limit);
+  }
+
+  soundToc(limit, msf) {
+    const { tracks } = this.media;
+    const rows = [...tracks.map(({ start }) => start), this.end].map(
+      (lba, index) => {
+        const row = Buffer.alloc(8);
+        row[1] = 0x10;
+        row[2] = index < tracks.length ? index + 1 : 0xaa;
+        if (msf) {
+          const at = lba + 150;
+          row.set(
+            [Math.floor(at / 4500), Math.floor(at / 75) % 60, at % 75],
+            5,
+          );
+        } else row.writeUInt32BE(lba, 4);
+        return row;
+      },
+    );
+    const body = Buffer.concat([Buffer.from([1, tracks.length]), ...rows]);
+    const size = Buffer.alloc(2);
+    size.writeUInt16BE(body.length);
+    return answer(Buffer.concat([size, body]), limit);
   }
 
   getPerformance(cdb) {
@@ -452,6 +535,10 @@ export class ScsiBurner {
     const size = data.length / count;
     media.isBlank = false;
     media.writes.push({ lba, count, size, mode: this.writeMode, data });
+    if (this.writeMode.type === 1) {
+      media.openTrack ??= { start: lba, size: 0 };
+      media.openTrack.size += count;
+    }
     return answer();
   }
 

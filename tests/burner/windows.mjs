@@ -21,7 +21,15 @@ fs.mkdirSync(results, { recursive: true });
 const log = fs.createWriteStream(path.join(results, 'brenner.log'));
 
 const device = new ScsiBurner();
-await serveIscsi(device, { log: (line) => log.write(`${line}\n`) });
+/** Die letzten Befehle an das Laufwerk, falls etwas schiefgeht. */
+const commands = [];
+await serveIscsi(device, {
+  log: (line) => {
+    log.write(`${line}\n`);
+    commands.push(line);
+    if (commands.length > 60) commands.shift();
+  },
+});
 
 function powershell(script) {
   return execFileSync(
@@ -290,6 +298,9 @@ await step('ein älteres Laufwerk brennt Titel für Titel', async () => {
   order({ ...soundOrder, drive });
   const end = await until(isOver, 60);
   device.canMaster = true;
+  if (end.type !== 'done') {
+    console.log(JSON.stringify(device.media.tracks), commands.slice(-40));
+  }
   assert.equal(end.type, 'done', JSON.stringify(end));
   assert.equal(end.hasPauses, true);
   const sound = Buffer.concat(
@@ -297,12 +308,7 @@ await step('ein älteres Laufwerk brennt Titel für Titel', async () => {
       .filter(({ size }) => size === 2352)
       .map(({ data }) => data),
   );
-  console.log(
-    device.media.writes.length,
-    device.media.writes
-      .slice(0, 2)
-      .map(({ lba, count, size, mode }) => ({ lba, count, size, mode })),
-  );
+  console.log(JSON.stringify(device.media.tracks));
   assert.ok(sound.equals(pcm), 'anderer Ton');
 });
 
