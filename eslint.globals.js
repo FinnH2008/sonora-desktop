@@ -6,6 +6,7 @@ export default Object.fromEntries(
     'Buffer',
     'URL',
     'fetch',
+    'clearTimeout',
     'setTimeout',
     'document',
     'window',

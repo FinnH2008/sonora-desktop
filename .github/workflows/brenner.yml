@@ -1,0 +1,42 @@
+name: Brenner
+
+# Windows brennt hier wirklich, nur auf ein nachgebautes Laufwerk.
+on:
+  push:
+    branches: [main]
+    paths:
+      - burner/**
+      - tests/burner/**
+      - scripts/build-burner.mjs
+      - src/main/burning/**
+      - .github/workflows/brenner.yml
+  pull_request:
+    paths:
+      - burner/**
+      - tests/burner/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: brenner-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  burn:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node scripts/build-burner.mjs
+      - run: node tests/burner/windows.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: brenner
+          path: test-results
+          if-no-files-found: ignore
