@@ -69,6 +69,7 @@ listenToDesktop((event) => {
     );
     return;
   }
+  if (event.type !== 'state') return;
   const { state } = event;
   setServerOrigin(state.server?.origin ?? '');
   const isOffline = state.connection !== 'online' || state.local !== null;

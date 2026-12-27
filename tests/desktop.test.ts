@@ -32,6 +32,10 @@ function start(): Desktop {
       update: null,
       toggleMini: () => undefined,
       showMain: () => undefined,
+      launchBurner: null,
+      ffmpeg: 'ffmpeg',
+      onDisc: () => undefined,
+      printSleeve: () => Promise.resolve(),
     },
   );
 }

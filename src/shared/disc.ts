@@ -1,7 +1,10 @@
+import { z } from 'zod';
+
 /** Alles über eine CD, was Hauptprozess und Oberfläche gemeinsam wissen. */
 
 /** `audio` spielt jeder Player, auf `mp3` passt ein Vielfaches. */
-export type DiscFormat = 'audio' | 'mp3';
+export const DISC_FORMATS = ['audio', 'mp3'] as const;
+export type DiscFormat = (typeof DISC_FORMATS)[number];
 
 export const SLEEVE_STYLES = [
   'mosaic',
@@ -13,29 +16,31 @@ export const SLEEVE_STYLES = [
 ] as const;
 export type SleeveStyle = (typeof SLEEVE_STYLES)[number];
 
-export interface DiscTrack {
-  id: string;
-  title: string;
-  artist: string;
-  album: string;
-  durationMs: number;
+const DiscTrackSchema = z.object({
+  id: z.string().min(1),
+  title: z.string(),
+  artist: z.string(),
+  album: z.string(),
+  durationMs: z.number().nonnegative(),
   /** So groß wird der Titel auf einer MP3-CD. */
-  mp3Bytes: number;
+  mp3Bytes: z.number().nonnegative(),
   /** Adresse des Covers innerhalb der App. */
-  cover: string | null;
-}
+  cover: z.string().startsWith('/').nullable(),
+});
+export type DiscTrack = z.infer<typeof DiscTrackSchema>;
 
-export interface DiscPlan {
+export const DiscPlanSchema = z.object({
   /** Kennung im Regal; `null`, solange die CD dort nicht steht. */
-  id: string | null;
-  title: string;
-  subtitle: string;
-  format: DiscFormat;
-  style: SleeveStyle;
+  id: z.string().nullable(),
+  title: z.string().trim().min(1).max(120),
+  subtitle: z.string().trim().max(200),
+  format: z.enum(DISC_FORMATS),
+  style: z.enum(SLEEVE_STYLES),
   /** Alle Titel gleich laut, sinnvoll bei gemischter Musik. */
-  isLevelled: boolean;
-  tracks: DiscTrack[];
-}
+  isLevelled: z.boolean(),
+  tracks: z.array(DiscTrackSchema).max(2000),
+});
+export type DiscPlan = z.infer<typeof DiscPlanSchema>;
 
 /** Eine CD im Regal. */
 export interface Disc extends DiscPlan {

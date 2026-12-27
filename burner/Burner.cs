@@ -46,21 +46,9 @@ namespace Sonora.Burner
         /// zwischen den Titeln Pausen entstanden sind.
         public bool BurnSound(string drive, string pcm, int[] tracks, string textFile, int speed)
         {
-            dynamic recorder = Imapi.Open(drive);
-            dynamic format = Imapi.Create("IMAPI2.MsftDiscFormat2RawCD");
-            bool inOneGo;
-            try
-            {
-                inOneGo = format.IsRecorderSupported(recorder) && format.IsCurrentMediaSupported(recorder);
-            }
-            finally
-            {
-                Imapi.Release(format);
-                Imapi.Release(recorder);
-            }
-            if (inOneGo) BurnInOneGo(drive, pcm, tracks, textFile, speed);
-            else BurnTrackByTrack(drive, pcm, tracks, speed);
-            return !inOneGo;
+            if (BurnInOneGo(drive, pcm, tracks, textFile, speed)) return false;
+            BurnTrackByTrack(drive, pcm, tracks, speed);
+            return true;
         }
 
         /// Ältere Laufwerke setzen nach jedem Titel neu an und lassen dabei
@@ -105,8 +93,9 @@ namespace Sonora.Burner
             }
         }
 
-        /// Alle Titel in einem Zug, ohne Pause dazwischen.
-        private void BurnInOneGo(string drive, string pcm, int[] tracks, string textFile, int speed)
+        /// Alle Titel in einem Zug, ohne Pause dazwischen. `false` heißt, dass
+        /// das Laufwerk es nicht kann; dann ist auch noch nichts geschrieben.
+        private bool BurnInOneGo(string drive, string pcm, int[] tracks, string textFile, int speed)
         {
             dynamic recorder = Imapi.Open(drive);
             dynamic creator = Imapi.Create("IMAPI2.MsftRawCDImageCreator");
@@ -116,9 +105,11 @@ namespace Sonora.Burner
             try
             {
                 report("prepare", 0);
-                format.PrepareMedia();
+                try { format.PrepareMedia(); }
+                catch (COMException) { return false; }
                 isPrepared = true;
                 int[] supported = Imapi.Numbers(format.SupportedSectorTypes);
+                if (supported.Length == 0) return false;
                 bool hasText = textFile != null && supported.Contains(SubcodeRaw);
                 int type = hasText || !supported.Contains(SubcodePqOnly) ? supported.Max() : SubcodePqOnly;
                 format.RequestedSectorType = type;
@@ -141,6 +132,7 @@ namespace Sonora.Burner
                     ? new TitledStream(image, File.ReadAllBytes(textFile), LeadInSectors, count)
                     : new CountedStream(image, count);
                 Run(format, new Action(() => format.WriteMedia(stream)));
+                return true;
             }
             finally
             {

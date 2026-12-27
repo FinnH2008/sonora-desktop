@@ -11,7 +11,10 @@ import {
   SILENCE,
   type UpdateState,
 } from '../shared/state.js';
+import { type DiscPlan, DiscPlanSchema } from '../shared/disc.js';
 import { Speakers } from './airplay/speakers.js';
+import type { LaunchBurner } from './burning/burner.js';
+import { BurnStudio, type DiscSource } from './burning/studio.js';
 import { discoverServers } from './discovery.js';
 import { Downloads, FAVORITES_ID } from './downloads.js';
 import { DesktopError, OfflineError } from './errors.js';
@@ -30,6 +33,9 @@ export interface Host {
   userName: string;
   pickFolder: (purpose: 'music' | 'audiobooks') => Promise<string | null>;
   launchEngine: LaunchEngine;
+  /** `null`, wo es keinen Helfer zum Brennen gibt. */
+  launchBurner: LaunchBurner | null;
+  ffmpeg: string;
   fetch: FetchLike;
   /** Verschlüsselt mit dem Windows-Konto; `null`, wenn das nicht geht. */
   seal: (secret: string) => string | null;
@@ -38,6 +44,10 @@ export interface Host {
   onPlayer: (report: PlayerReport) => void;
   onTheme: (theme: 'dark' | 'light') => void;
   onState: (state: DesktopState) => void;
+  /** Eine CD ist fertig; `isLast`, wenn keine weitere folgt. */
+  onDisc: (title: string, isLast: boolean) => void;
+  /** Druckt die Hülle oder sichert sie als PDF. */
+  printSleeve: (discId: string, target: 'printer' | 'pdf') => Promise<void>;
   /** `null`, wenn sich diese Fassung nicht selbst erneuert. */
   update: {
     readonly state: UpdateState | null;
@@ -135,6 +145,7 @@ export class Desktop {
   private downloads: Downloads | null = null;
   private local: LocalEngine | null = null;
   private readonly speakers: Speakers;
+  private readonly studio: BurnStudio;
   private player: PlayerReport = SILENCE;
   private isVisible = true;
   private token: string | null;
@@ -181,6 +192,20 @@ export class Desktop {
         this.scheduleState();
       },
     );
+    this.studio = new BurnStudio({
+      directory: path.join(directory, 'cds'),
+      launchBurner: host.launchBurner,
+      ffmpeg: host.ffmpeg,
+      read: (address, signal) => this.readMusic(address, signal),
+      getHome: () => {
+        const { mode, server } = settings.current;
+        return mode === 'local' ? 'local' : (server?.origin ?? '');
+      },
+      onChange: () => {
+        this.scheduleState();
+      },
+      onDone: host.onDisc,
+    });
     this.openLibrary();
     this.refreshTimer = setInterval(() => {
       void this.downloads?.refresh();
@@ -239,13 +264,20 @@ export class Desktop {
         active: this.speakers.isActive,
       },
       player: this.player,
+      burner: this.studio.state,
     };
+  }
+
+  /** Wird gerade geschrieben? Dann wäre die CD beim Beenden verloren. */
+  get isBurning(): boolean {
+    return this.studio.isBusy;
   }
 
   async close(): Promise<void> {
     clearInterval(this.refreshTimer);
     for (const timer of this.followTimers.values()) clearTimeout(timer);
     if (this.stateTimer) clearTimeout(this.stateTimer);
+    this.studio.close();
     this.link.dispose();
     await this.speakers.turnAllOff();
     await this.closeLibrary();
@@ -312,6 +344,10 @@ export class Desktop {
       if (route === 'events') return this.eventStream();
       if (route === 'offline-tracks') {
         return json({ ids: [...(this.library?.tracks.keys() ?? [])] });
+      }
+      if (route === 'cds') return json({ discs: this.studio.list() });
+      if (route.startsWith('cds/cover/')) {
+        return this.serveShelfCover(route.slice('cds/cover/'.length));
       }
       return json({}, 404);
     }
@@ -439,6 +475,46 @@ export class Desktop {
         this.emit({ type: 'play', tracks });
         return json({});
       }
+      case 'cds/watch':
+        this.studio.watch(data.on === true);
+        return json(this.state);
+      case 'cds/plan': {
+        const plan = await this.studio.plan(this.readDiscSource(data));
+        // Die Oberfläche fragt, der Rahmen zeigt den Brenntisch.
+        if (data.show === true) this.emit({ type: 'burn', plan });
+        return json({ plan });
+      }
+      case 'cds/save':
+        return json({ disc: await this.studio.save(this.readPlan(data)) });
+      case 'cds/burn':
+        this.studio.burn(this.readPlan(data), {
+          mayErase: data.mayErase === true,
+        });
+        return json(this.state);
+      case 'cds/cancel':
+        this.studio.cancel();
+        return json(this.state);
+      case 'cds/dismiss':
+        this.studio.dismiss();
+        return json(this.state);
+      case 'cds/eject':
+        await this.studio.eject();
+        return json(this.state);
+      case 'cds/remove':
+        this.studio.remove(String(data.id ?? ''));
+        return json(this.state);
+      case 'cds/playlist':
+        return json(
+          await this.studio.makePlaylist(this.readPlan(data), (address, body) =>
+            this.writeMusic(address, body),
+          ),
+        );
+      case 'cds/print':
+        await this.host.printSleeve(
+          String(data.id ?? ''),
+          data.target === 'pdf' ? 'pdf' : 'printer',
+        );
+        return json({});
       case 'tracks/remove':
         this.downloads?.removeTrack(String(data.id ?? ''));
         return json(this.state);
@@ -482,6 +558,67 @@ export class Desktop {
       throw new DesktopError('INVALID', 'Das lässt sich nicht mitnehmen.');
     }
     return { kind: kind as CollectionKind, id };
+  }
+
+  private readDiscSource(data: Record<string, unknown>): DiscSource {
+    const { kind, id } = this.readCollection(data);
+    if (kind === 'favorites') return { kind };
+    if (kind === 'album' || kind === 'playlist') return { kind, id };
+    throw new DesktopError('INVALID', 'Daraus lässt sich keine CD machen.');
+  }
+
+  private readPlan(data: Record<string, unknown>): DiscPlan {
+    const { data: plan } = DiscPlanSchema.safeParse(data.plan);
+    if (plan) return plan;
+    throw new DesktopError('INVALID', 'Mit dieser CD stimmt etwas nicht.');
+  }
+
+  /** Musik im Original, so wie sie auf eine CD soll. */
+  private async readMusic(
+    address: string,
+    signal: AbortSignal,
+  ): Promise<Response> {
+    if (this.local) return this.local.request(address, { signal });
+    const url = new URL(address, 'http://app');
+    const isSound = url.pathname.startsWith('/api/stream/');
+    if (isSound && this.link.isOnline) {
+      return this.link.request(address, { signal });
+    }
+    return this.handleApi(new Request(url, { signal }), url);
+  }
+
+  private async writeMusic(address: string, body: unknown): Promise<unknown> {
+    const url = new URL(address, 'http://app');
+    const response = await this.handleApi(
+      new Request(url, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      }),
+      url,
+    );
+    if (response.ok) return response.json();
+    await response.body?.cancel();
+    throw new DesktopError(
+      'NOT_SAVED',
+      'Die Playlist ließ sich nicht anlegen. Versuch es noch einmal.',
+      response.status,
+    );
+  }
+
+  private async serveShelfCover(name: string): Promise<Response> {
+    const file = this.studio.coverFile(name);
+    const mime = `image/${name.endsWith('.jpg') ? 'jpeg' : name.slice(name.lastIndexOf('.') + 1)}`;
+    try {
+      if (file) {
+        return await serveFile(file, mime, null, {
+          'cache-control': 'private, max-age=31536000, immutable',
+        });
+      }
+    } catch {
+      // Von Hand gelöscht: Dann bleibt die Fläche farbig.
+    }
+    return json({}, 404);
   }
 
   private async addCollection(

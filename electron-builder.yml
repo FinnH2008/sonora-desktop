@@ -18,6 +18,9 @@ extraFiles:
 extraResources:
   - from: build/ffmpeg
     to: ffmpeg
+  # Klein und selbst geschrieben: der Helfer, über den Windows CDs brennt.
+  - from: build/burner
+    to: burner
 asar: true
 compression: normal
 electronLanguages:

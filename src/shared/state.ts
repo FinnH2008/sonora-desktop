@@ -1,6 +1,7 @@
 /** Was die App selbst über sich weiß; Rahmen und Hauptprozess teilen es. */
 
 import type { UpnpRendererProfile } from '@sonora/core';
+import type { BurnerState, DiscPlan } from './disc.js';
 
 export type CollectionKind = 'album' | 'playlist' | 'favorites' | 'track';
 
@@ -111,6 +112,7 @@ export interface DesktopState {
   settings: DesktopSettings;
   speakers: { found: SpeakerView[]; searching: boolean; active: boolean };
   player: PlayerReport;
+  burner: BurnerState;
 }
 
 export type PlayerCommand = 'toggle' | 'next' | 'previous';
@@ -143,7 +145,9 @@ export type DesktopEvent =
   | { type: 'state'; state: DesktopState }
   /** Titel, wie der Server sie beschreibt; nur die Oberfläche liest sie. */
   | { type: 'play'; tracks: unknown[] }
-  | { type: 'player'; command: PlayerCommand };
+  | { type: 'player'; command: PlayerCommand }
+  /** Ein neuer Entwurf für den Brenntisch. */
+  | { type: 'burn'; plan: DiscPlan };
 
 export interface FoundServer {
   origin: string;

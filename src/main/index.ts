@@ -5,7 +5,9 @@ import {
   Menu,
   nativeImage,
   net,
+  Notification,
   powerMonitor,
+  powerSaveBlocker,
   protocol,
   safeStorage,
   screen,
@@ -18,8 +20,11 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { createInterface } from 'node:readline';
 import { type PlayerReport, SILENCE } from '../shared/state.js';
+import type { BurnerMessage, LaunchBurner } from './burning/burner.js';
 import { Desktop } from './desktop.js';
+import { DesktopError } from './errors.js';
 import type { LaunchEngine } from './local-engine.js';
 import { serveStatic } from './static-files.js';
 import { SettingsStore } from './settings.js';
@@ -327,7 +332,9 @@ function createWindow(store: SettingsStore): BrowserWindow {
   };
   created.on('close', (event) => {
     rememberBounds();
-    if (quitting || !store.current.closeToTray || !tray) return;
+    // Eine halbe CD wäre verloren: Dann verschwindet nur das Fenster.
+    const stays = store.current.closeToTray || desktop?.isBurning;
+    if (quitting || !stays || !tray) return;
     event.preventDefault();
     created.hide();
   });
@@ -395,6 +402,130 @@ const launchEngine: LaunchEngine = (options, onMessage, onExit) => {
     },
   };
 };
+
+/** Der Helfer, über den Windows CDs brennt. Tests stellen ihren eigenen ein. */
+const burnerFile =
+  process.env.SONORA_BURNER ??
+  (process.platform === 'win32'
+    ? path.join(
+        app.isPackaged
+          ? process.resourcesPath
+          : path.join(import.meta.dirname, '../../build'),
+        'burner/sonora-brenner.exe',
+      )
+    : null);
+
+function launchBurnerFrom(file: string): LaunchBurner {
+  const isScript = file.endsWith('.mjs');
+  return (onMessage, onExit) => {
+    const child = spawn(
+      isScript ? process.execPath : file,
+      isScript ? [file] : [],
+      {
+        env: { ...process.env, ...(isScript && { ELECTRON_RUN_AS_NODE: '1' }) },
+        stdio: ['pipe', 'pipe', 'inherit'],
+        windowsHide: true,
+      },
+    );
+    let isGone = false;
+    const leave = () => {
+      if (!isGone) onExit();
+      isGone = true;
+    };
+    child.on('error', leave);
+    child.on('exit', leave);
+    child.stdin.on('error', () => undefined);
+    createInterface({ input: child.stdout }).on('line', (line) => {
+      onMessage(JSON.parse(line) as BurnerMessage);
+    });
+    return {
+      send: (order) => {
+        child.stdin.write(`${JSON.stringify(order)}\n`);
+      },
+      end: () => {
+        child.stdin.end();
+      },
+    };
+  };
+}
+
+/** Zeichnet die Hülle in einem Fenster, das niemand sieht, und druckt es. */
+async function printSleeve(
+  discId: string,
+  target: 'printer' | 'pdf',
+): Promise<void> {
+  const page = new BrowserWindow({ show: false, webPreferences: SAFE_PAGE });
+  stayInside(page);
+  try {
+    const { webContents } = page;
+    // Die Seite nennt sich so, sobald alle Bilder da sind.
+    const isReady = new Promise<void>((resolve, reject) => {
+      webContents.on('page-title-updated', (_event, title) => {
+        if (title === 'Druckbereit') resolve();
+      });
+      setTimeout(() => {
+        reject(
+          new DesktopError('PRINT', 'Die Hülle ließ sich nicht zeichnen.'),
+        );
+      }, 20_000);
+    });
+    await Promise.all([
+      page.loadURL(`${ORIGIN}/print.html?cd=${encodeURIComponent(discId)}`),
+      isReady,
+    ]);
+    if (target === 'printer') {
+      await new Promise<void>((resolve, reject) => {
+        webContents.print(
+          {
+            printBackground: true,
+            pageSize: 'A4',
+            margins: { marginType: 'none' },
+          },
+          (isDone, reason) => {
+            if (isDone || /cancel/i.test(reason)) resolve();
+            else {
+              reject(new DesktopError('PRINT', 'Der Drucker antwortet nicht.'));
+            }
+          },
+        );
+      });
+      return;
+    }
+    const options: Electron.SaveDialogOptions = {
+      title: 'Hülle als PDF sichern',
+      defaultPath: path.join(app.getPath('documents'), 'CD-Hülle.pdf'),
+      filters: [{ name: 'PDF', extensions: ['pdf'] }],
+    };
+    // Tests können keinen Dialog bedienen und nennen den Ort vorher.
+    const file =
+      process.env.SONORA_PDF ??
+      (window
+        ? await dialog.showSaveDialog(window, options)
+        : await dialog.showSaveDialog(options)
+      ).filePath;
+    if (!file) return;
+    const pdf = await webContents.printToPDF({
+      preferCSSPageSize: true,
+      printBackground: true,
+    });
+    await fs.promises.writeFile(file, pdf);
+    if (!process.env.SONORA_PDF) shell.showItemInFolder(file);
+  } finally {
+    page.destroy();
+  }
+}
+
+/** Solange gebrannt wird, darf der Rechner nicht einschlafen. */
+let awake: number | null = null;
+function keepAwake(isNeeded: boolean): void {
+  if (isNeeded === (awake !== null)) return;
+  if (awake === null) {
+    awake = powerSaveBlocker.start('prevent-app-suspension');
+  } else {
+    powerSaveBlocker.stop(awake);
+    awake = null;
+  }
+}
 
 const installKind: InstallKind = PORTABLE_FILE ? 'portable' : 'setup';
 
@@ -469,6 +600,22 @@ function start(): void {
       return filePaths[0] ?? null;
     },
     launchEngine,
+    launchBurner: burnerFile ? launchBurnerFrom(burnerFile) : null,
+    ffmpeg: app.isPackaged
+      ? path.join(process.resourcesPath, 'ffmpeg/ffmpeg')
+      : 'ffmpeg',
+    printSleeve,
+    onDisc: (title, isLast) => {
+      if (window?.isFocused()) return;
+      const note = new Notification({
+        title: 'Deine CD ist fertig',
+        body: isLast
+          ? `„${title}“ steht jetzt in deinem Regal.`
+          : `„${title}“ ist gebrannt. Leg den nächsten Rohling ein.`,
+      });
+      note.on('click', openMain);
+      note.show();
+    },
     fetch: webFetch,
     update: updater && {
       get state() {
@@ -518,6 +665,8 @@ function start(): void {
       });
     },
     onState: (state) => {
+      const { job } = state.burner;
+      keepAwake(job !== null && !['done', 'failed'].includes(job.phase));
       const { waiting, paused } = state.transfer;
       const total = state.collections.reduce((sum, c) => sum + c.total, 0);
       const done = state.collections.reduce(
@@ -576,7 +725,23 @@ if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.on('second-instance', openMain);
-  app.on('before-quit', () => {
+  app.on('before-quit', (event) => {
+    if (desktop?.isBurning && !isWindowsEnding) {
+      const choice = dialog.showMessageBoxSync({
+        type: 'warning',
+        title: 'Sonora',
+        message: 'Gerade wird eine CD gebrannt.',
+        detail: 'Wenn du jetzt beendest, ist sie nicht mehr zu gebrauchen.',
+        buttons: ['Weiter brennen', 'Trotzdem beenden'],
+        defaultId: 0,
+        cancelId: 0,
+      });
+      if (choice === 0) {
+        event.preventDefault();
+        quitting = false;
+        return;
+      }
+    }
     quitting = true;
   });
   app.on('window-all-closed', () => {
