@@ -478,12 +478,14 @@ export class Desktop {
       case 'cds/watch':
         this.studio.watch(data.on === true);
         return json(this.state);
-      case 'cds/plan': {
-        const plan = await this.studio.plan(this.readDiscSource(data));
+      case 'cds/plan':
+        return json({
+          plan: await this.studio.plan(this.readDiscSource(data)),
+        });
+      case 'cds/show':
         // Die Oberfläche fragt, der Rahmen zeigt den Brenntisch.
-        if (data.show === true) this.emit({ type: 'burn', plan });
-        return json({ plan });
-      }
+        this.emit({ type: 'burn', plan: this.readPlan(data) });
+        return json({});
       case 'cds/save':
         return json({ disc: await this.studio.save(this.readPlan(data)) });
       case 'cds/burn':

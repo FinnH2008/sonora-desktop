@@ -3,7 +3,6 @@ import type {
   FavoritesResponse,
   PlaylistDetailResponse,
   SearchResponse,
-  Track,
 } from '@sonora/core';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
@@ -17,8 +16,8 @@ import {
   type DiscTrack,
   type DriveView,
   isBurning,
-  MP3_KBPS,
   splitTracks,
+  draftDisc,
   USUAL_SECTORS,
 } from '../../shared/disc.js';
 import { DesktopError, isDiskFull } from '../errors.js';
@@ -36,9 +35,9 @@ import { DiscShelf, SHELF_COVERS } from './shelf.js';
 /** Schneller brennt ungenauer; bei Musik zählt, dass jeder Player sie liest. */
 const SOUND_SPEED = 24;
 const PARALLEL_READS = 6;
-const COVER_SIZE = 512;
 /** Mehr Bilder zeigt keine Hülle. */
 const MAX_COVERS = 36;
+const LARGE_COVERS = 2;
 const SAME_LENGTH_MS = 3000;
 const MAX_LABEL = 16;
 
@@ -68,24 +67,6 @@ interface Running {
   abort: AbortController;
   /** Weckt den Vorgang, sobald der nächste Rohling liegt. */
   onDisc: (() => void) | null;
-}
-
-function toDiscTrack(track: Track): DiscTrack {
-  const seconds = track.durationMs / 1000;
-  return {
-    id: track.id,
-    title: track.title,
-    artist: track.artistName ?? '',
-    album: track.albumTitle ?? '',
-    durationMs: track.durationMs,
-    mp3Bytes:
-      track.codec === 'mp3'
-        ? track.fileSizeBytes
-        : Math.round((seconds * MP3_KBPS * 1000) / 8),
-    cover: track.coverArtPath
-      ? `/api/v1/cover/${encodeURIComponent(track.albumId ?? track.id)}?size=${String(COVER_SIZE)}`
-      : null,
-  };
 }
 
 function plain(text: string): string {
@@ -161,42 +142,29 @@ export class BurnStudio {
 
   /** Ein Entwurf aus einem Album, einer Playlist oder den Favoriten. */
   async plan(source: DiscSource): Promise<DiscPlan> {
-    const draft = (
-      title: string,
-      subtitle: string,
-      tracks: Track[],
-      isMixed: boolean,
-    ): DiscPlan => ({
-      id: null,
-      title,
-      subtitle,
-      format: 'audio',
-      style: isMixed ? 'mosaic' : 'cover',
-      isLevelled: isMixed,
-      tracks: tracks.map(toDiscTrack),
-    });
     if (source.kind === 'favorites') {
       const { tracks } =
         await this.readJson<FavoritesResponse>('/api/v1/favorites');
-      return draft('Favoriten', '', tracks, true);
+      return draftDisc('Favoriten', '', tracks);
     }
     const id = encodeURIComponent(source.id);
     if (source.kind === 'album') {
       const { album, artists, tracks } =
         await this.readJson<AlbumDetailResponse>(`/api/v1/albums/${id}`);
-      return draft(
+      return draftDisc(
         album.title,
         artists.map(({ artistName }) => artistName).join(', '),
         tracks,
-        false,
       );
     }
     const { playlist, entries } = await this.readJson<PlaylistDetailResponse>(
       `/api/v1/playlists/${id}`,
     );
-    const tracks = entries.map(({ track }) => track);
-    const albums = new Set(tracks.map(({ albumId }) => albumId));
-    return draft(playlist.name, '', tracks, albums.size > 1);
+    return draftDisc(
+      playlist.name,
+      '',
+      entries.map(({ track }) => track),
+    );
   }
 
   async save(plan: DiscPlan): Promise<Disc> {
@@ -315,6 +283,7 @@ export class BurnStudio {
     }
     signal.throwIfAborted();
     const disc = await this.save({ ...plan, tracks: found });
+    if (this.job) this.job = { ...this.job, plan: disc };
     let from = 0;
     for (const [part, { length }] of parts.entries()) {
       const tracks = found.slice(from, from + length);
@@ -555,9 +524,14 @@ export class BurnStudio {
     ];
     const kept = new Map<string, string>();
     const signal = AbortSignal.timeout(30_000);
+    // Wenige Bilder werden auf der Hülle groß, dann zählt jede Einzelheit.
+    const isLarge = addresses.length <= LARGE_COVERS;
     await inBatches(addresses.slice(0, MAX_COVERS), async (address) => {
       try {
-        const response = await this.options.read(address, signal);
+        const response = await this.options.read(
+          isLarge ? address.replace('size=512', 'size=original') : address,
+          signal,
+        );
         const type = /^image\/(jpeg|png|webp)/.exec(
           response.headers.get('content-type') ?? '',
         )?.[1];

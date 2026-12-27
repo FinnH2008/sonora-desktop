@@ -35,6 +35,7 @@ import {
   HeroRoundButton,
 } from '../../studio/CatalogParts.js';
 import { PlayIcon, ShuffleIcon } from '../../studio/icons.js';
+import { BurnMenuItem } from '../catalog/BurnMenuItem.js';
 import { useUpnpCast } from '../remote/UpnpCastContext.js';
 import { LiveCollage } from './LiveCollage.js';
 import {
@@ -367,6 +368,13 @@ export function PlaylistDetail({
             )}
           </>
         ) : null}
+        <BurnMenuItem
+          title={playlist.name}
+          tracks={tracks}
+          onOpened={() => {
+            setMoreOpen(false);
+          }}
+        />
         <SheetAction
           icon={<MusicNoteIcon className="h-5 w-5" />}
           label="Als M3U-Datei sichern"

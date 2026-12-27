@@ -1,0 +1,283 @@
+/* ------------------------------------------------ Die Hülle in echten Maßen */
+
+.sl-box {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  container-type: inline-size;
+  text-align: left;
+}
+
+.sl-face {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #16161a;
+  font-family: var(--st-font);
+  color: #fff;
+}
+
+.sl-fill {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.sl-fill img {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  object-fit: cover;
+}
+
+.sl-strip {
+  position: relative;
+  flex: 1;
+  overflow: hidden;
+}
+
+/* Jeder Streifen zeigt die Mitte seines Covers in voller Höhe. */
+.sl-strip img {
+  position: absolute;
+  inset: 0;
+}
+
+.sl-glow::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    circle at 50% 118%,
+    rgba(255, 255, 255, 0.55),
+    transparent 34%
+  );
+}
+
+.sl-words {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: calc(var(--mm) * 1.6);
+  padding: calc(var(--mm) * 8);
+}
+
+.sl-words strong,
+.sl-round strong {
+  font-family: var(--st-font-display);
+  font-weight: 700;
+  line-height: 0.96;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.sl-words span {
+  font-size: calc(var(--mm) * 4.4);
+  font-weight: 560;
+  opacity: 0.86;
+}
+
+.sl-words[data-style='mosaic'],
+.sl-words[data-style='strips'] {
+  background: linear-gradient(
+    180deg,
+    transparent 40%,
+    rgba(8, 8, 10, 0.55) 66%,
+    rgba(8, 8, 10, 0.92)
+  );
+}
+
+.sl-words[data-style='rings'] {
+  justify-content: flex-start;
+  background: linear-gradient(150deg, #0d0d10 26%, transparent 52%);
+}
+
+.sl-words[data-style='type'] {
+  justify-content: flex-start;
+}
+
+.sl-words[data-style='type'] strong {
+  font-weight: 800;
+  line-height: 0.88;
+}
+
+.sl-words small {
+  margin-top: auto;
+  max-height: calc(var(--mm) * 17);
+  overflow: hidden;
+  font-size: calc(var(--mm) * 2.7);
+  line-height: 1.45;
+  opacity: 0.78;
+}
+
+.sl-words[data-style='glow'] {
+  justify-content: flex-start;
+}
+
+/* ------------------------------------------------------------------- Rücken */
+
+.sl-spine {
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  width: 100%;
+  height: 100%;
+  padding: 0.9em 0;
+  writing-mode: vertical-rl;
+  font-family: var(--st-font);
+  font-size: calc(var(--mm) * 3.3);
+  line-height: 1;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.sl-spine strong {
+  overflow: hidden;
+  flex: 0 1 auto;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-overflow: ellipsis;
+}
+
+.sl-spine span {
+  overflow: hidden;
+  flex: 1 1 0;
+  font-weight: 480;
+  opacity: 0.78;
+  text-overflow: ellipsis;
+}
+
+/* Eine kleine Scheibe als Zeichen am unteren Ende. */
+.sl-spine i {
+  flex: none;
+  width: 1em;
+  height: 1em;
+  border: 0.14em solid currentcolor;
+  border-radius: 50%;
+  background: radial-gradient(circle, currentcolor 0 22%, transparent 26%);
+  opacity: 0.7;
+}
+
+/* ---------------------------------------------------------------- Rückseite */
+
+.sl-back {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--mm) * 5);
+  padding: calc(var(--mm) * 8) calc(var(--mm) * 9) calc(var(--mm) * 6);
+  background: #111114;
+}
+
+.sl-line {
+  position: absolute;
+  inset: 0 0 auto;
+  height: calc(var(--mm) * 1.6);
+}
+
+.sl-back header {
+  display: flex;
+  align-items: baseline;
+  gap: calc(var(--mm) * 3);
+}
+
+.sl-back header strong {
+  font-family: var(--st-font-display);
+  font-size: calc(var(--mm) * 6.4);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+.sl-back header span {
+  font-size: calc(var(--mm) * 3.4);
+  opacity: 0.7;
+}
+
+.sl-back ol {
+  margin: 0 0 auto;
+  padding: 0;
+  list-style: none;
+  column-fill: balance;
+}
+
+.sl-back li {
+  display: flex;
+  gap: 0.7em;
+  break-inside: avoid;
+  line-height: 1.62;
+}
+
+.sl-back li i {
+  flex: none;
+  width: 1.5em;
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.45;
+}
+
+.sl-back li span {
+  overflow: hidden;
+  flex: 1;
+  font-weight: 560;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sl-back li em {
+  margin-left: 0.6em;
+  font-style: normal;
+  font-weight: 420;
+  opacity: 0.6;
+}
+
+.sl-back li b {
+  font-weight: 420;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.6;
+}
+
+.sl-back footer {
+  display: flex;
+  justify-content: space-between;
+  font-size: calc(var(--mm) * 2.5);
+  opacity: 0.62;
+}
+
+/* --------------------------------------------------------------- Aufdruck */
+
+.sl-label {
+  border-radius: 50%;
+  mask: radial-gradient(circle, transparent 18.5%, #000 18.9%);
+}
+
+.sl-round {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: calc(var(--mm) * 1);
+  padding: calc(var(--mm) * 11) calc(var(--mm) * 28) 0;
+  text-align: center;
+}
+
+.sl-round span {
+  font-size: calc(var(--mm) * 3.4);
+  font-weight: 560;
+  opacity: 0.86;
+}
+
+.sl-round[data-style='mosaic'],
+.sl-round[data-style='strips'],
+.sl-round[data-style='rings'] {
+  background: radial-gradient(
+    60% 34% at 50% 15%,
+    rgba(8, 8, 10, 0.86) 30%,
+    transparent
+  );
+}

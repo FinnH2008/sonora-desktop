@@ -1,0 +1,217 @@
+/* ----------------------------------------------- Eine CD-Hülle zum Anfassen */
+
+.cs-case {
+  --w: calc(var(--mm) * 142);
+  --h: calc(var(--mm) * 125);
+  --d: calc(var(--mm) * 10.4);
+  --half: calc(var(--mm) * 5.2);
+
+  position: relative;
+  width: var(--w);
+  height: var(--h);
+  transform-style: preserve-3d;
+}
+
+.cs-case > * {
+  position: absolute;
+}
+
+/* Klarer Kunststoff: fast unsichtbar, an den Kanten hell. */
+.cs-side {
+  overflow: hidden;
+  background: rgba(210, 222, 232, 0.16);
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.42);
+  backface-visibility: hidden;
+}
+
+.cs-left,
+.cs-right {
+  top: 0;
+  left: calc(50% - var(--half));
+  width: var(--d);
+  height: var(--h);
+  padding: calc(var(--mm) * 3.5) calc(var(--mm) * 1.2);
+  background: linear-gradient(90deg, #77777f, #2c2c32 10% 88%, #4d4d55);
+}
+
+.cs-left {
+  transform: rotateY(-90deg) translateZ(calc(var(--w) / 2));
+}
+
+.cs-right {
+  transform: rotateY(90deg) translateZ(calc(var(--w) / 2));
+}
+
+/* Ein Streifen Licht läuft über jeden Rücken. */
+.cs-left::after,
+.cs-right::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.34),
+      transparent 16% 80%,
+      rgba(0, 0, 0, 0.34)
+    ),
+    linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.22),
+      transparent 14% 88%,
+      rgba(0, 0, 0, 0.3)
+    );
+}
+
+.cs-top,
+.cs-bottom {
+  left: 0;
+  top: calc(50% - var(--half));
+  width: var(--w);
+  height: var(--d);
+}
+
+.cs-top {
+  transform: rotateX(90deg) translateZ(calc(var(--h) / 2));
+}
+
+.cs-bottom {
+  transform: rotateX(-90deg) translateZ(calc(var(--h) / 2));
+}
+
+.cs-back {
+  inset: 0;
+  padding: calc(var(--mm) * 3.5) calc(var(--mm) * 2);
+  background: rgba(210, 222, 232, 0.14);
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.36);
+  transform: rotateY(180deg) translateZ(var(--half));
+  backface-visibility: hidden;
+}
+
+/* Die Schale mit dem Dorn in der Mitte */
+.cs-tray {
+  inset: 0;
+  border-radius: calc(var(--mm) * 1);
+  background:
+    radial-gradient(
+      circle calc(var(--mm) * 62) at calc(var(--mm) * 78) 50%,
+      #101013 98%,
+      rgba(255, 255, 255, 0.16) 99%,
+      transparent
+    ),
+    linear-gradient(135deg, #26262b, #151518);
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.2);
+  transform: translateZ(calc(var(--half) * -0.7));
+  backface-visibility: hidden;
+}
+
+.cs-disc {
+  position: absolute;
+  left: calc(var(--mm) * 18);
+  top: calc(var(--mm) * 2.5);
+  width: calc(var(--mm) * 120);
+  height: calc(var(--mm) * 120);
+  padding: calc(var(--mm) * 1);
+  border-radius: 50%;
+  background: conic-gradient(
+    from 40deg,
+    #8f979e,
+    #eef1f3 14%,
+    #99a2a9 28%,
+    #6f787f 50%,
+    #dfe4e7 64%,
+    #8f979e 78%,
+    #8f979e
+  );
+  box-shadow: 0 calc(var(--mm) * 1) calc(var(--mm) * 5) rgba(0, 0, 0, 0.6);
+  mask: radial-gradient(circle, transparent 12.4%, #000 12.8%);
+}
+
+.cs-hub {
+  position: absolute;
+  left: calc(var(--mm) * 71);
+  top: calc(var(--mm) * 55.5);
+  width: calc(var(--mm) * 14);
+  height: calc(var(--mm) * 14);
+  border-radius: 50%;
+  background:
+    repeating-conic-gradient(#3a3a41 0 24deg, #1a1a1e 24deg 30deg), #3a3a41;
+  box-shadow:
+    inset 0 0 0 calc(var(--mm) * 1.6) #1f1f24,
+    0 1px 4px rgba(0, 0, 0, 0.7);
+}
+
+/* Der Deckel hängt links und klappt zur Seite auf. */
+.cs-lid {
+  inset: 0;
+  transform-origin: 0 50% calc(var(--half) * -1);
+  transform: rotateY(calc(var(--lid, 0) * -152deg));
+  transform-style: preserve-3d;
+}
+
+.cs-front,
+.cs-inside {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: calc(var(--mm) * 0.8);
+  backface-visibility: hidden;
+}
+
+.cs-front {
+  background: rgba(214, 226, 236, 0.13);
+  box-shadow:
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.5),
+    inset 0 0 calc(var(--mm) * 4) rgba(255, 255, 255, 0.12);
+  transform: translateZ(var(--half));
+}
+
+.cs-inside {
+  background: rgba(214, 226, 236, 0.12);
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.4);
+  transform: rotateY(180deg) translateZ(calc(var(--half) * -0.82));
+}
+
+/* Geriffelte Leiste am Scharnier */
+.cs-hinge {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(var(--mm) * 13.5);
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.13) 0 calc(var(--mm) * 0.45),
+      transparent calc(var(--mm) * 0.45) calc(var(--mm) * 1.5)
+    ),
+    linear-gradient(90deg, #2d2d33, #17171b);
+}
+
+.cs-booklet {
+  position: absolute;
+  right: calc(var(--mm) * 4);
+  top: calc(var(--mm) * 2.5);
+  width: calc(var(--mm) * 120);
+  height: calc(var(--mm) * 120);
+  box-shadow: 0 0 calc(var(--mm) * 2) rgba(0, 0, 0, 0.5);
+}
+
+.cs-inside .cs-booklet {
+  right: auto;
+  left: calc(var(--mm) * 4);
+}
+
+/* Der Glanz wandert mit dem Zeiger über den Deckel. */
+.cs-gloss {
+  position: absolute;
+  inset: -40%;
+  background: linear-gradient(
+    112deg,
+    transparent 38%,
+    rgba(255, 255, 255, 0.2) 45%,
+    rgba(255, 255, 255, 0.05) 51%,
+    rgba(255, 255, 255, 0.13) 53%,
+    transparent 60%
+  );
+  transform: translate3d(calc(var(--gloss, 0) * 34%), 0, 0);
+  pointer-events: none;
+}

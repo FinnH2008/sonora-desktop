@@ -13,6 +13,7 @@ const REPLACED = new Map([
   ['player/offline-cache', 'src/web/offline-cache.ts'],
   ['utils/server-origin', 'src/web/server-origin.ts'],
   ['utils/pick-folder', 'src/web/pick-folder.ts'],
+  ['utils/burn-disc', 'src/web/burn-disc.ts'],
 ]);
 
 function desktopParts(): Plugin {
@@ -55,7 +56,12 @@ export default defineConfig({
     target: 'chrome140',
     modulePreload: { polyfill: false },
     rollupOptions: {
-      input: { index: 'index.html', ui: 'ui.html', mini: 'mini.html' },
+      input: {
+        index: 'index.html',
+        ui: 'ui.html',
+        mini: 'mini.html',
+        print: 'print.html',
+      },
     },
   },
 });

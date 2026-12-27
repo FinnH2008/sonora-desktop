@@ -6,6 +6,7 @@ export const SLEEVE_COLORS: Record<
   SleeveMotif,
   { paper: string; ink: string; label: string }
 > = {
+  disc: { paper: '#101114', ink: '#f4f1ea', label: '#ff6a3d' },
   lamp: { paper: '#0d211a', ink: '#f6ecd2', label: '#e8b34f' },
   cassette: { paper: '#f6c750', ink: '#1f1700', label: '#d9472f' },
   strings: { paper: '#1b0f0a', ink: '#f7ede6', label: '#ff6a3d' },
@@ -65,7 +66,41 @@ function star(radius: number): string {
   }).join(' ');
 }
 
+const DISC_RINGS = [
+  ['#ff5c93', 34, 9],
+  ['#ff6a3d', 43, 7],
+  ['#ffc14d', 50.5, 6],
+  ['#4fd1a5', 57, 5],
+  ['#4d8dff', 62.5, 4],
+] as const;
+
 const MOTIFS: Record<SleeveMotif, ReactNode> = {
+  disc: (
+    <g transform="translate(112 90)">
+      <circle r="84" fill="#2a2f35" />
+      <circle r="82" fill="none" stroke="#d6dde2" strokeWidth="2.4" />
+      {DISC_RINGS.map(([color, radius, width]) => (
+        <circle
+          key={color}
+          r={radius}
+          fill="none"
+          stroke={color}
+          strokeWidth={width - 1}
+        />
+      ))}
+      <g className="nw-reel">
+        <path
+          d="M0 0 82 -14A83 83 0 0 1 82 14Z M0 0-82 14A83 83 0 0 1-82-14Z"
+          fill="#fff"
+          opacity="0.2"
+        />
+      </g>
+      <circle r="66" fill="none" stroke="#ffb27a" strokeWidth="1.6" />
+      <circle className="nw-light" cx="46.7" cy="46.7" r="4.6" fill="#fff1df" />
+      <circle r="27" fill="#101114" stroke="#8b949b" strokeWidth="1.6" />
+      <circle r="10" fill="#101114" stroke="#d6dde2" strokeWidth="2" />
+    </g>
+  ),
   lamp: (
     <>
       <path className="nw-glow" d="M66 78h92l42 96H24Z" fill="#e8b34f" />

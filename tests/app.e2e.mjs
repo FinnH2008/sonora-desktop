@@ -26,12 +26,20 @@ async function launch(name) {
   const app = await _electron.launch({
     executablePath: packaged ?? createRequire(import.meta.url)('electron'),
     args: [
-      ...(process.platform === 'linux' ? ['--no-sandbox'] : []),
+      ...(process.platform === 'linux'
+        ? // Die Scheibe braucht WebGL, und das gibt es hier nur gerechnet.
+          ['--no-sandbox', '--enable-unsafe-swiftshader']
+        : []),
       // Verdeckte Fenster malt Chromium nicht, und darauf wartet jeder Schritt.
       '--disable-features=CalculateNativeWinOcclusion',
       ...(packaged ? [] : [root]),
     ],
-    env: { ...process.env, SONORA_DATA_DIR: path.join(work, name) },
+    env: {
+      ...process.env,
+      SONORA_DATA_DIR: path.join(work, name),
+      SONORA_BURNER: path.join(root, 'tests/burner/fake-drive.mjs'),
+      SONORA_PDF: path.join(work, 'huelle.pdf'),
+    },
     timeout: 60_000,
   });
   const page = await app.firstWindow();
@@ -434,6 +442,65 @@ try {
     await run.shot('10-zurueckgespult');
     assert.equal((await run.call('state')).local.broken, false);
   });
+
+  await step('brennt ein Album auf CD und stellt sie ins Regal', async () => {
+    const [album] = (await askSonora('/api/v1/albums?limit=5')).items;
+    await run.page.getByRole('button', { name: 'CDs', exact: true }).click();
+    await run.page.getByText('Brenn deine erste CD').waitFor();
+    await run.page.getByRole('button', { name: 'Musik aussuchen' }).click();
+    const pick = run.page
+      .getByRole('dialog')
+      .getByRole('button', { name: new RegExp(album.title) });
+    await pick.waitFor();
+    await run.page.waitForTimeout(700);
+    await run.shot('10b-musik-aussuchen');
+    await pick.click();
+    await run.page.getByText('Rohling liegt bereit').waitFor();
+    await run.page.getByLabel('Name der CD').fill('Für die Küche');
+    await run.page.waitForTimeout(1200);
+    await run.shot('11-brenntisch');
+    await run.page
+      .getByRole('button', { name: 'Brennen', exact: true })
+      .click();
+    await run.page.getByRole('button', { name: /^CDs/ }).first().waitFor();
+    await untilReady(
+      async () => (await run.call('state')).burner.job?.phase === 'burning',
+    );
+    await run.page.waitForTimeout(900);
+    await run.shot('12-brennt');
+    // Die Scheibe legt sich in ihre Hülle und gleitet ins Regal.
+    await run.page.getByRole('slider').waitFor();
+    await run.page.getByText(/^Gebrannt am \d+\. /).waitFor();
+    const { discs } = await run.call('cds');
+    assert.equal(discs.length, 1);
+    assert.equal(discs[0].title, 'Für die Küche');
+    assert.equal(discs[0].burns.length, 1);
+    await run.page.waitForTimeout(1200);
+    await run.shot('13-cd-regal');
+  });
+
+  await step(
+    'druckt die Hülle und macht aus der CD eine Playlist',
+    async () => {
+      await run.page.getByRole('button', { name: 'Hülle drucken' }).click();
+      await run.page.waitForTimeout(900);
+      await run.shot('14-huelle-drucken');
+      await run.page.getByRole('button', { name: 'Als PDF sichern' }).click();
+      const file = path.join(work, 'huelle.pdf');
+      await untilReady(() => fs.existsSync(file) && fs.statSync(file).size > 0);
+      fs.copyFileSync(file, path.join(shots, 'huelle.pdf'));
+      assert.equal(fs.readFileSync(file).subarray(0, 5).toString(), '%PDF-');
+      await run.page
+        .getByRole('button', { name: 'Als PDF sichern' })
+        .waitFor({ state: 'detached' });
+      await run.page
+        .getByRole('button', { name: 'Als Playlist sichern' })
+        .click();
+      await run.ui().getByText('Für die Küche').first().waitFor();
+      const { playlists } = await askSonora('/api/v1/playlists');
+      assert.ok(playlists.some(({ name }) => name === 'Für die Küche'));
+    },
+  );
 
   await step('findet nach dem Neustart alles wieder', async () => {
     assert.deepEqual(run.errors, []);

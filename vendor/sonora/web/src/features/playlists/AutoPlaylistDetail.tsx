@@ -23,6 +23,7 @@ import {
   HeroRoundButton,
 } from '../../studio/CatalogParts.js';
 import { PlayIcon, ShuffleIcon } from '../../studio/icons.js';
+import { BurnMenuItem } from '../catalog/BurnMenuItem.js';
 import { useUpnpCast } from '../remote/UpnpCastContext.js';
 import { LiveCollage } from './LiveCollage.js';
 import {
@@ -220,6 +221,13 @@ export function AutoPlaylistDetail({
               trackIds: tracks.map((track) => track.id),
               label: smartPlaylist.name,
             });
+          }}
+        />
+        <BurnMenuItem
+          title={smartPlaylist.name}
+          tracks={tracks}
+          onOpened={() => {
+            setMoreOpen(false);
           }}
         />
         {isOwner ? (

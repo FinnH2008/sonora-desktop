@@ -1,0 +1,47 @@
+@page {
+  size: A4;
+  margin: 0;
+}
+
+html,
+body {
+  overflow: visible;
+  background: #fff;
+}
+
+.pr-page {
+  --mm: 1mm;
+
+  position: relative;
+  width: 210mm;
+  height: 297mm;
+  overflow: hidden;
+  background: #fff;
+  color: #1b1b1f;
+  break-after: page;
+  print-color-adjust: exact;
+}
+
+.pr-page:last-child {
+  break-after: auto;
+}
+
+.pr-piece {
+  position: absolute;
+  display: flex;
+}
+
+.pr-marks {
+  position: absolute;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.pr-hint {
+  position: absolute;
+  inset: auto 20mm 12mm;
+  margin: 0;
+  font: 400 3.2mm/1.5 var(--st-font);
+  text-align: center;
+  color: #6b6b72;
+}

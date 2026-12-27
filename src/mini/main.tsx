@@ -70,7 +70,7 @@ function MiniGrip() {
 
 /** Der Plattenspieler auf dem Schreibtisch. */
 function Mini() {
-  const player = useDesktopState()?.player ?? SILENCE;
+  const player = useDesktopState(() => undefined)?.player ?? SILENCE;
   const { title, artist, cover, playing } = player;
   const palette = useCoverPalette(cover, title ?? 'Sonora');
   useAccentTheme('dark');

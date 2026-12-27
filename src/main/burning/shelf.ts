@@ -20,10 +20,12 @@ export class DiscShelf {
     this.file = path.join(directory, 'regal.json');
     this.coverDirectory = path.join(directory, 'cover');
     fs.mkdirSync(this.coverDirectory, { recursive: true });
+    if (!fs.existsSync(this.file)) return;
     try {
       this.discs = JSON.parse(fs.readFileSync(this.file, 'utf8')) as Disc[];
     } catch {
-      // Noch keine CD oder beschädigte Datei: ein leeres Regal.
+      // Beschädigt: Das Regal beginnt leer, die Datei bleibt zum Retten da.
+      fs.renameSync(this.file, `${this.file}.kaputt`);
     }
   }
 

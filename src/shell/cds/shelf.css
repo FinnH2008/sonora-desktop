@@ -1,0 +1,202 @@
+/* ------------------------------------------------------------------ CD-Regal */
+
+.sf-layout {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.sf-scene {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  perspective: calc(var(--mm) * 640);
+  perspective-origin: 50% 40%;
+  outline: none;
+  touch-action: pan-y;
+}
+
+/* Der Nullpunkt: Mitte der ausgewählten Hülle, Vorderkante des Bretts. */
+.sf-row {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--mm) * 26);
+  width: 0;
+  height: calc(var(--mm) * 125);
+  transform-style: preserve-3d;
+}
+
+.sf-place,
+.sf-turn {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-style: preserve-3d;
+}
+
+.sf-turn {
+  width: calc(var(--mm) * 142);
+  height: calc(var(--mm) * 125);
+  margin-left: calc(var(--mm) * -71);
+  will-change: transform;
+}
+
+/* Das Brett: oben matt mit einem Hauch Licht, vorn eine schmale Kante. */
+.sf-top {
+  position: absolute;
+  left: -75vw;
+  bottom: 0;
+  width: 150vw;
+  height: calc(var(--mm) * 190);
+  transform-origin: 50% 100%;
+  transform: translateZ(calc(var(--mm) * 92)) rotateX(90deg);
+  background:
+    radial-gradient(closest-side, rgba(0, 0, 0, 0.5), transparent 88%) 50% 60% /
+      calc(var(--mm) * 230) calc(var(--mm) * 90) no-repeat,
+    linear-gradient(
+      0deg,
+      var(--sf-near) 0,
+      var(--sf-far) 46%,
+      rgba(0, 0, 0, 0.3)
+    ),
+    var(--sf-far);
+}
+
+.sf-edge {
+  position: absolute;
+  left: 0;
+  right: 0;
+  /* Hier endet das Brett: 92 mm vor der Mitte, durch die Perspektive gesehen. */
+  top: calc(110.07% - var(--mm) * 30.4);
+  height: calc(var(--mm) * 7);
+  background: linear-gradient(
+    180deg,
+    var(--sf-shine),
+    var(--sf-near) 14%,
+    var(--sf-under)
+  );
+  box-shadow: 0 calc(var(--mm) * 10) calc(var(--mm) * 20) var(--sf-shadow);
+}
+
+.cd-stage {
+  --sf-near: #34343a;
+  --sf-far: #1b1b1f;
+  --sf-shine: #8b8b94;
+  --sf-under: #17171a;
+  --sf-shadow: rgba(0, 0, 0, 0.5);
+}
+
+[data-theme='light'] .cd-stage {
+  --sf-near: #fbfaf7;
+  --sf-far: #dcd8cf;
+  --sf-shine: #ffffff;
+  --sf-under: #c9c4b9;
+  --sf-shadow: rgba(60, 50, 30, 0.14);
+}
+
+.sf-words {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 20px 32px;
+  padding: 18px 48px 34px;
+}
+
+@media (max-width: 760px) {
+  .sf-words {
+    padding: 14px 24px 22px;
+  }
+}
+
+.cd-view {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.cd-tools {
+  position: relative;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 2px 48px 0;
+}
+
+.cd-search,
+.cd-new {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 44px;
+  padding: 0 18px;
+  border-radius: 22px;
+  background: var(--st-fill);
+  font-size: 15px;
+}
+
+.cd-search {
+  width: min(320px, 50vw);
+  color: var(--st-text-2);
+}
+
+.cd-search input {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  color: var(--st-text);
+  outline: none;
+}
+
+.cd-search input::placeholder {
+  color: var(--st-text-2);
+}
+
+.cd-new {
+  font-weight: 600;
+  transition: background-color 200ms ease;
+}
+
+.cd-new:hover {
+  background: var(--st-hairline-strong);
+}
+
+.cd-empty {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 5vw;
+  min-height: 0;
+  padding: 0 6vw 40px 0;
+  overflow: hidden;
+}
+
+/* Die Scheibe ragt links aus dem Bild, wie halb aus der Hülle gezogen. */
+.cd-empty-disc {
+  width: min(62vw, 118vh);
+  margin-left: -14vw;
+}
+
+@media (max-width: 760px) {
+  .cd-tools {
+    padding: 2px 24px 0;
+  }
+
+  .cd-empty {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: center;
+    gap: 28px;
+    padding: 0 24px 24px;
+  }
+
+  .cd-empty-disc {
+    width: 100%;
+    margin-left: -30vw;
+  }
+}

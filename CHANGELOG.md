@@ -1,5 +1,15 @@
 # Änderungen
 
+## 1.10.0
+
+- CDs brennen: Oben in der Leiste steht jetzt „CDs“. Such eine Playlist oder ein Album aus und leg einen Rohling ein. Jeder Titel ist ein Ring auf der Scheibe, und beim Brennen wandert der Laser von innen nach außen. Die Musik darf dabei weiterlaufen.
+- Audio-CD für jeden Player oder MP3-CD mit viel mehr Platz. Passt nicht alles auf eine CD, macht Sonora zwei daraus.
+- Übergänge auf Live-Alben bleiben lückenlos. Titel und Künstler stehen als CD-Text auf der Scheibe, gemischte Musik wird auf Wunsch gleich laut.
+- Hüllen in sechs Stilen aus deinen Covern: Vorderseite, Rückseite mit allen Titeln und ein runder Aufkleber, in Originalgröße zum Drucken oder als PDF.
+- Ein Regal für alle deine CDs: herausziehen, aufklappen, noch einmal brennen, bearbeiten oder eine Playlist daraus machen.
+- „Auf CD brennen“ steht auch im Menü jedes Albums und jeder Playlist.
+- Ein CD-Brenner am USB-Anschluss reicht. Ohne Brenner kannst du CDs trotzdem zusammenstellen und Hüllen drucken.
+
 ## 1.9.0
 
 - Kopfkino, ein zweiter Raum in der App: Unter „Mehr“ liegt hinter einer neuen Tür alles Gesprochene, mit eigener Leiste und eigenem Player. „Zur Musik“ bringt dich zurück, genau dahin, wo du warst.

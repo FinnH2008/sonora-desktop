@@ -38,6 +38,18 @@ Ohne Server gilt:
 - **Gehörte Titel** aus der Zeit ohne Verbindung trägt die App später nach. Der Server vermerkt sie mit dem Zeitpunkt, zu dem die Verbindung zurückkam.
 - **Offline-Modus** in den Einstellungen: Die App fragt den Server dann gar nicht erst.
 
+## CDs brennen
+
+Oben rechts auf **CDs** klicken oder im Menü eines Albums oder einer Playlist „Auf CD brennen“ wählen. Es reicht jeder CD-Brenner, den Windows kennt, auch einer am USB-Anschluss. Zusätzliche Programme braucht es nicht.
+
+- **Audio-CD** mit bis zu 80 Minuten für jeden CD-Player, ohne Lücken zwischen den Titeln und mit CD-Text. Kann ein älterer Brenner das nicht, brennt die App Titel für Titel, dann liegen zwei Sekunden Pause dazwischen.
+- **MP3-CD** mit rund 700 MB für Player, die MP3 können.
+- Was nicht auf eine CD passt, verteilt die App auf mehrere und fragt nach dem nächsten Rohling.
+- **Hüllen** entstehen aus den Covern deiner Musik. „Hülle drucken“ gibt zwei Seiten A4 je CD in Originalgröße aus. Im Druckfenster muss „Tatsächliche Größe“ oder 100 % eingestellt sein.
+- **Das CD-Regal** merkt sich jede CD samt Titelliste und Hülle, auf diesem Rechner. Die Musik selbst liegt dort nicht: Zum erneuten Brennen muss sie noch auf dem Server oder im Musikordner sein.
+
+Geprüft wird das bei jeder Änderung auf Windows mit einem nachgebauten Laufwerk, das jeden Befehl prüft und die CD danach wieder ausliest.
+
 ## AirPlay
 
 Oben rechts auf **Lautsprecher** klicken, dann auf ein Gerät im Heimnetz, gern auch auf mehrere zugleich. Zu hören ist genau das, was sonst aus dem Rechner käme, also auch Filter und Equalizer.
@@ -75,6 +87,8 @@ pnpm run dist       # Installer und tragbare Fassung; unter Linux braucht es Win
 | `src/engine` | Startet den Sonora-Kern für den Betrieb ohne Server, in einem eigenen Prozess  |
 | `src/shell`  | Rahmen: Titelleiste, erster Start, Koffer, Einstellungen                       |
 | `src/mini`   | Der kleine Plattenspieler auf dem Schreibtisch                                 |
+| `src/print`  | Die Druckseite für CD-Hüllen                                                   |
+| `burner`     | Kleiner Helfer in C#, über den Windows CDs brennt                              |
 | `src/web`    | Die Stellen, an denen die Oberfläche in der App anders arbeitet als im Browser |
 | `vendor/`    | Oberfläche und Kern aus dem Sonora-Repository, nie von Hand ändern             |
 

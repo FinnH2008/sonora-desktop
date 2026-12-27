@@ -65,6 +65,7 @@ import { CatalogToolbar, FilterChips } from '../../studio/CatalogToolbar.js';
 import { localizeCatalogLabel } from '../../utils/i18n.js';
 import { fetchAllPaginated } from '../../utils/pagination.js';
 import { AlbumCheckNotice, AlbumCheckSheet } from './AlbumCheckSheet.js';
+import { BurnMenuItem } from './BurnMenuItem.js';
 import type { CatalogSharedProps } from './catalogTypes.js';
 import { useCatalogLookup } from './useCatalogLookup.js';
 import { isStandalone } from '../../utils/app-features.js';
@@ -557,6 +558,14 @@ export function AlbumsView(
                 }}
               />
             ) : null}
+            <BurnMenuItem
+              title={displayAlbumTitle}
+              subtitle={artistNames}
+              tracks={tracks}
+              onOpened={() => {
+                setIsAlbumMenuOpen(false);
+              }}
+            />
             {isStandalone() ? null : (
               <SheetAction
                 icon={<CheckCircleIcon className="h-5 w-5" />}

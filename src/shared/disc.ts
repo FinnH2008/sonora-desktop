@@ -1,3 +1,4 @@
+import type { Track } from '@sonora/core';
 import { z } from 'zod';
 
 /** Alles über eine CD, was Hauptprozess und Oberfläche gemeinsam wissen. */
@@ -61,6 +62,44 @@ const DATA_SECTOR_BYTES = 2048;
 /** Platz für das Verzeichnis und den Abschluss einer Daten-CD. */
 const DATA_RESERVE_BYTES = 4_000_000;
 export const MP3_KBPS = 256;
+const COVER_SIZE = 512;
+
+export function toDiscTrack(track: Track): DiscTrack {
+  const seconds = track.durationMs / 1000;
+  return {
+    id: track.id,
+    title: track.title,
+    artist: track.artistName ?? '',
+    album: track.albumTitle ?? '',
+    durationMs: track.durationMs,
+    mp3Bytes:
+      track.codec === 'mp3'
+        ? track.fileSizeBytes
+        : Math.round((seconds * MP3_KBPS * 1000) / 8),
+    cover: track.coverArtPath
+      ? `/api/v1/cover/${encodeURIComponent(track.albumId ?? track.id)}?size=${String(COVER_SIZE)}`
+      : null,
+  };
+}
+
+/** Ein Entwurf für eine CD; gemischte Musik bekommt Mosaik und Lautheit. */
+export function draftDisc(
+  title: string,
+  subtitle: string,
+  tracks: readonly Track[],
+): DiscPlan {
+  const isMixed = new Set(tracks.map(({ albumId }) => albumId)).size > 1;
+  return {
+    id: null,
+    title: title.slice(0, 120),
+    subtitle: subtitle.slice(0, 200),
+    format: 'audio',
+    style: isMixed ? 'mosaic' : 'cover',
+    isLevelled: isMixed,
+    tracks: tracks.map(toDiscTrack),
+  };
+}
+
 const MAX_TRACKS: Record<DiscFormat, number> = { audio: 99, mp3: 255 };
 
 /** Wie viel Platz ein Titel braucht: Sektoren oder Bytes. */

@@ -3,6 +3,7 @@ import type { RoomRoute } from '../spoken/route.js';
 
 /** Worum es auf einer Platte geht; danach richtet sich ihre Hülle. */
 export type SleeveMotif =
+  | 'disc'
   | 'lamp'
   | 'cassette'
   | 'strings'
@@ -52,6 +53,58 @@ export interface NewsRecord {
  * fehl.
  */
 export const NEWS: readonly NewsRecord[] = [
+  {
+    version: '1.10',
+    title: 'Selbst gebrannt',
+    date: '2026-12-27',
+    motif: 'disc',
+    sideA: [
+      {
+        since: '1.10.0',
+        title: 'Brenn deine eigene CD',
+        text: 'Oben in der Leiste steht jetzt „CDs“. Such eine Playlist oder ein Album aus, leg einen Rohling ein und schau zu, wie der Laser Titel für Titel nach außen wandert. Du kannst dabei weiter Musik hören.',
+        only: 'desktop',
+      },
+      {
+        since: '1.10.0',
+        title: 'Jeder Titel ein Ring',
+        text: 'Auf der Scheibe siehst du, was wo landet und wie voll die CD wird. Passt nicht alles drauf, macht Sonora zwei daraus. Als MP3-CD geht viel mehr auf eine Scheibe.',
+        only: 'desktop',
+      },
+      {
+        since: '1.10.0',
+        title: 'Dein CD-Regal',
+        text: 'Jede gebrannte CD stellt sich von selbst ins Regal. Zieh eine heraus und klapp sie auf. Ist eine zerkratzt, brennst du sie mit einem Klick noch einmal, änderst sie vorher oder machst eine Playlist daraus.',
+        only: 'desktop',
+      },
+      {
+        since: '1.10.0',
+        title: 'CDs brennen am Rechner',
+        text: 'In der Windows-App brennst du Alben und Playlists jetzt auf CD, mit eigener Hülle und einem Regal für alle deine CDs. Du bekommst sie auf GitHub unter „sonora-desktop“.',
+        only: 'web',
+      },
+    ],
+    sideB: [
+      {
+        since: '1.10.0',
+        title: 'Hüllen aus deinen Covern',
+        text: 'Mosaik, Ringe, Streifen oder nur große Schrift: Sechs Stile stehen bereit. Vorderseite, Rückseite mit allen Titeln und der runde Aufkleber kommen in Originalgröße aus dem Drucker oder als PDF.',
+        only: 'desktop',
+      },
+      {
+        since: '1.10.0',
+        title: 'Auch im Auto lückenlos',
+        text: 'Übergänge auf Live-Alben bleiben ohne Pause, und wenn dein CD-Player es kann, zeigt er Titel und Künstler an. Gemischte Musik wird auf Wunsch gleich laut.',
+        only: 'desktop',
+      },
+      {
+        since: '1.10.0',
+        title: 'Ein Klick beim Album',
+        text: '„Auf CD brennen“ steht im Menü jedes Albums und jeder Playlist.',
+        only: 'desktop',
+      },
+    ],
+  },
   {
     version: '1.9',
     title: 'Kopfkino',

@@ -4,11 +4,12 @@ import {
   logoDataUrl,
 } from '../../vendor/sonora/web/src/components/BrandLogo.js';
 import { SPRING } from '../../vendor/sonora/web/src/studio/motion.js';
+import type { BurnJob } from '../shared/disc.js';
 import type { Connection, DesktopState } from '../shared/state.js';
 import { overallProgress } from './format.js';
 import { NowPlaying } from './NowPlaying.js';
 
-export type Panel = 'case' | 'speakers' | 'settings';
+export type Panel = 'case' | 'cds' | 'speakers' | 'settings';
 
 const DOT: Record<Connection, string> = {
   online: 'var(--sn-success)',
@@ -17,6 +18,74 @@ const DOT: Record<Connection, string> = {
 };
 
 const RING = 2 * Math.PI * 7;
+
+/** Eine kleine CD; beim Brennen läuft außen der Fortschritt mit. */
+function CdIcon({ progress }: { progress: number | null }) {
+  return (
+    <svg
+      width="18"
+      height="18"
+      viewBox="0 0 18 18"
+      fill="none"
+      aria-hidden="true"
+    >
+      <circle
+        cx="9"
+        cy="9"
+        r="7"
+        stroke={
+          progress === null ? 'currentColor' : 'var(--st-hairline-strong)'
+        }
+        strokeWidth={progress === null ? 1.5 : 2.2}
+      />
+      <motion.g
+        animate={{ rotate: progress === null ? 0 : 360 }}
+        transition={
+          progress === null
+            ? SPRING.soft
+            : { duration: 1.8, repeat: Infinity, ease: 'linear' }
+        }
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+      >
+        <circle cx="9" cy="9" r="1.8" />
+        <path d="M9 4.6A4.4 4.4 0 0 1 13.4 9" opacity="0.7" />
+      </motion.g>
+      {progress === null ? null : (
+        <motion.circle
+          cx="9"
+          cy="9"
+          r="7"
+          stroke="#ff6a3d"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+          transform="rotate(-90 9 9)"
+          strokeDasharray={RING}
+          initial={false}
+          animate={{ strokeDashoffset: RING * (1 - progress) }}
+          transition={SPRING.soft}
+        />
+      )}
+    </svg>
+  );
+}
+
+/** Der Fortschritt über alle Schritte und CDs; `null`, wenn nichts brennt. */
+function burnProgress(job: BurnJob | null): number | null {
+  if (!job || job.phase === 'failed') return null;
+  const inPart =
+    job.phase === 'burning'
+      ? 0.1 + job.progress * 0.85
+      : job.phase === 'closing'
+        ? 0.95
+        : job.phase === 'loading'
+          ? job.progress * 0.08
+          : job.phase === 'done' || job.phase === 'waiting'
+            ? 1
+            : 0.08;
+  return (job.part + inPart) / job.parts;
+}
 
 function CaseIcon({ progress }: { progress: number | null }) {
   return (
@@ -130,6 +199,7 @@ export function TitleBar({
     : state
       ? overallProgress(state.collections)
       : null;
+  const burning = burnProgress(state?.burner.job ?? null);
   const playing = (state?.speakers.found ?? []).filter(
     ({ status }) => status === 'playing',
   );
@@ -213,6 +283,24 @@ export function TitleBar({
           >
             <SpeakerIcon isOn={state.speakers.active} />
             <span className="sh-label">{speakerLabel}</span>
+          </button>
+          <button
+            type="button"
+            className="sh-pill"
+            aria-label="CDs"
+            aria-expanded={panel === 'cds'}
+            onClick={() => {
+              onPanel('cds');
+            }}
+          >
+            <CdIcon progress={burning} />
+            <span className="sh-label st-tabular">
+              {burning === null
+                ? 'CDs'
+                : state.burner.job?.phase === 'done'
+                  ? 'CD ist fertig'
+                  : `Brennt, ${String(Math.floor(burning * 100))} %`}
+            </span>
           </button>
           <button
             type="button"

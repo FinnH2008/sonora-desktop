@@ -15,7 +15,9 @@ import { useCoverPalette } from '../../vendor/sonora/web/src/studio/CatalogParts
 import { SPRING } from '../../vendor/sonora/web/src/studio/motion.js';
 import { callDesktop } from '../shared/desktop-client.js';
 import type { CollectionView, Connection } from '../shared/state.js';
+import type { DiscPlan } from '../shared/disc.js';
 import { CaseStage } from './CaseStage.js';
+import { CdStage } from './cds/CdStage.js';
 import { ConnectStage } from './ConnectStage.js';
 import { collectionHash } from './format.js';
 import { SettingsStage } from './SettingsStage.js';
@@ -98,10 +100,14 @@ function useSignInWaiting(isSignedOut: boolean): boolean {
 }
 
 function Shell() {
-  const state = useDesktopState();
+  const [burnRequest, setBurnRequest] = useState<DiscPlan | null>(null);
+  const [panel, setPanel] = useState<Panel | null>(null);
+  const state = useDesktopState((plan) => {
+    setBurnRequest(plan);
+    setPanel('cds');
+  });
   const prefs = useUiPrefs();
   useSpeakerSound(state);
-  const [panel, setPanel] = useState<Panel | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const frameRef = useRef<HTMLIFrameElement>(null);
   // Mit Server oder ohne: Erst wenn die Musik einen Ort hat, geht es los.
@@ -134,6 +140,11 @@ function Shell() {
     };
   }, [panel]);
 
+  // Wer den Brenntisch verlässt, findet dort beim nächsten Mal das Regal.
+  useEffect(() => {
+    if (panel !== 'cds') setBurnRequest(null);
+  }, [panel]);
+
   useEffect(() => {
     if (!problem) return;
     const timer = setTimeout(() => {
@@ -161,11 +172,17 @@ function Shell() {
     });
   }, []);
 
-  const open = useCallback((view: CollectionView) => {
+  const openPage = useCallback((hash: string) => {
     const frame = frameRef.current?.contentWindow;
-    if (frame) frame.location.hash = collectionHash(view);
+    if (frame) frame.location.hash = hash;
     setPanel(null);
   }, []);
+  const open = useCallback(
+    (view: CollectionView) => {
+      openPage(collectionHash(view));
+    },
+    [openPage],
+  );
 
   const showNews = useCallback(() => {
     setPanel(null);
@@ -267,9 +284,11 @@ function Shell() {
                 ? state.local
                   ? 'Regal'
                   : 'Koffer'
-                : panel === 'speakers'
-                  ? 'Lautsprecher'
-                  : 'Einstellungen der App'
+                : panel === 'cds'
+                  ? 'CDs'
+                  : panel === 'speakers'
+                    ? 'Lautsprecher'
+                    : 'Einstellungen der App'
             }
             className="sh-stage flex flex-col bg-[var(--st-bg)]"
             initial={{ y: '100%' }}
@@ -281,6 +300,7 @@ function Shell() {
               {(
                 [
                   ['case', state.local ? 'Regal' : 'Koffer'],
+                  ['cds', 'CDs'],
                   ['speakers', 'Lautsprecher'],
                   ['settings', 'Einstellungen'],
                 ] as const
@@ -321,6 +341,16 @@ function Shell() {
             </div>
             {panel === 'case' ? (
               <CaseStage state={state} onAction={act} onOpen={open} />
+            ) : panel === 'cds' ? (
+              <CdStage
+                burner={state.burner}
+                request={burnRequest}
+                onProblem={setProblem}
+                onOpen={openPage}
+                onLeave={() => {
+                  setPanel(null);
+                }}
+              />
             ) : panel === 'speakers' ? (
               <SpeakerStage state={state} onAction={act} />
             ) : (
