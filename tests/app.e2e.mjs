@@ -342,7 +342,8 @@ try {
     await run.ui().getByRole('button', { name: 'Ordner wählen' }).click();
     await run.ui().getByRole('button', { name: /^Momo/ }).click();
     await run.ui().getByRole('button', { name: 'Anfangen' }).click();
-    assert.match(await playing(run), /Momo/);
+    // Bis das Buch beginnt, klingt die Musik noch einen Moment weiter.
+    await untilReady(async () => /Momo/.test((await playing(run)) ?? ''));
     // Ohne nächsten Titel springt „Weiter“ 30 Sekunden.
     await run.call('command', { command: 'next' });
     const { player } = await untilReady(async () => {
