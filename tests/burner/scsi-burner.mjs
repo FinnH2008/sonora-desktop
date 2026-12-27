@@ -122,7 +122,11 @@ export class ScsiBurner {
         if (cdb[0] === 0x35 && this.media?.writes.length > 0) this.settle();
         return answer();
       case 0xbb:
-        this.speed = Math.round(cdb.readUInt16BE(4) / KB_PER_SPEED);
+        // 0xffff heißt: so schnell es geht.
+        this.speed = Math.min(
+          SPEEDS[0],
+          Math.round(cdb.readUInt16BE(4) / KB_PER_SPEED),
+        );
         return answer();
       case 0x25:
         return this.readCapacity();
