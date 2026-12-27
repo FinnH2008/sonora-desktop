@@ -25,9 +25,9 @@ export function NowPlaying({
       {title === null ? null : (
         <motion.div
           className="np"
-          initial={{ y: -40, x: '-50%', scale: 0.7 }}
-          animate={{ y: 0, x: '-50%', scale: 1 }}
-          exit={{ y: -40, x: '-50%', scale: 0.7 }}
+          initial={{ y: -40, scale: 0.7 }}
+          animate={{ y: 0, scale: 1 }}
+          exit={{ y: -40, scale: 0.7 }}
           transition={SPRING.bouncy}
         >
           <Record cover={cover} playing={playing} className="np-record" />

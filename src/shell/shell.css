@@ -26,18 +26,35 @@ body {
   position: fixed;
   inset: 0 0 auto;
   z-index: 60;
-  display: flex;
+  display: grid;
+  /* Der Titel steht in der Mitte des Fensters und weicht aus, wenn es eng wird. */
+  grid-template-columns:
+    minmax(max-content, 1fr) minmax(0, auto)
+    minmax(max-content, 1fr);
   align-items: center;
   gap: 8px;
   height: var(--sh-bar);
-  /* Rechts sitzen die Fensterknöpfe von Windows. */
-  padding: 0 calc(100vw - env(titlebar-area-width, 100vw) + 8px) 0 12px;
   background: var(--st-bg);
   -webkit-app-region: drag;
 }
 
 .sh-bar button {
   -webkit-app-region: no-drag;
+}
+
+.sh-side {
+  grid-row: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: 12px;
+}
+
+.sh-tools {
+  grid-column: 3;
+  justify-content: flex-end;
+  /* Rechts sitzen die Fensterknöpfe von Windows. */
+  padding: 0 calc(100vw - env(titlebar-area-width, 100vw) + 8px) 0 0;
 }
 
 .sh-pill {
@@ -650,9 +667,9 @@ body {
 }
 
 .np {
-  position: absolute;
-  left: 50%;
-  top: 5px;
+  position: relative;
+  grid-column: 2;
+  grid-row: 1;
   display: flex;
   align-items: center;
   gap: 7px;

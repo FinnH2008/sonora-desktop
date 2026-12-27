@@ -574,34 +574,21 @@ try {
   });
 
   await step('schrumpft zum kleinen Plattenspieler und zurück', async () => {
-    const opening = run.app.waitForEvent('window');
-    const isOpen = () =>
-      run.app.evaluate(
-        ({ BrowserWindow }) => BrowserWindow.getAllWindows().length > 1,
-      );
-    // Wechselt gerade der Titel, rückt der Knopf unter der Maus weg.
-    for (let tries = 0; tries < 4 && !(await isOpen()); tries += 1) {
-      await run.page
-        .getByRole('button', { name: 'Kleiner Plattenspieler' })
-        .click();
-      for (let waits = 0; waits < 30 && !(await isOpen()); waits += 1) {
-        await run.page.waitForTimeout(100);
-      }
-    }
-    const mini = await opening.catch(async (error) => {
-      const windows = await run.app.evaluate(({ BrowserWindow }) =>
-        BrowserWindow.getAllWindows().map((item) => ({
-          url: item.webContents.getURL(),
-          isVisible: item.isVisible(),
-          isLoading: item.webContents.isLoading(),
-          isCrashed: item.webContents.isCrashed(),
-          bounds: item.getBounds(),
-        })),
-      );
-      const pages = run.app.windows().map((page) => page.url());
-      console.log('Fenster:', JSON.stringify({ windows, pages }, null, 2));
-      throw error;
+    // So schmal ist das Fenster auf einem kleinen Notebook mit Fensterknöpfen.
+    const before = await run.app.evaluate(({ BrowserWindow }) => {
+      const [main] = BrowserWindow.getAllWindows();
+      const size = main.getSize();
+      main.setSize(900, 700);
+      return size;
     });
+    await run.shot('10-schmal');
+    const opening = run.app.waitForEvent('window');
+    // Klappt schon der Klick nicht, soll der Test das sagen und nicht das Warten.
+    opening.catch(() => undefined);
+    await run.page
+      .getByRole('button', { name: 'Kleiner Plattenspieler' })
+      .click({ timeout: 8000 });
+    const mini = await opening;
     await mini.getByRole('button', { name: 'Abspielen' }).click();
     await mini.getByRole('button', { name: 'Pause' }).click();
     await mini
@@ -611,6 +598,9 @@ try {
       mini.waitForEvent('close'),
       mini.getByRole('button', { name: 'Zurück zum großen Fenster' }).click(),
     ]);
+    await run.app.evaluate(({ BrowserWindow }, size) => {
+      BrowserWindow.getAllWindows()[0].setSize(...size);
+    }, before);
   });
 
   await step('wechselt den Server und findet zurück', async () => {

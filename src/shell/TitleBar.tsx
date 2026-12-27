@@ -224,14 +224,14 @@ export function TitleBar({
         className="sh-glow"
         style={{ opacity: state?.player.playing ? 1 : 0 }}
       />
-      <img
-        src={logoDataUrl(logo)}
-        alt="Sonora"
-        draggable={false}
-        className="relative h-[20px] w-[20px] rounded-[5px]"
-      />
-      {name && state ? (
-        <>
+      <div className="sh-side">
+        <img
+          src={logoDataUrl(logo)}
+          alt="Sonora"
+          draggable={false}
+          className="relative h-[20px] w-[20px] rounded-[5px]"
+        />
+        {name && state ? (
           <button
             type="button"
             className="sh-pill"
@@ -256,78 +256,83 @@ export function TitleBar({
               </motion.span>
             </AnimatePresence>
           </button>
+        ) : null}
+      </div>
+      {name && state ? (
+        <>
           <NowPlaying player={state.player} onAction={onAction} />
-          <span className="flex-1" />
-          {state.update?.status === 'ready' ? (
-            <motion.button
+          <div className="sh-side sh-tools">
+            {state.update?.status === 'ready' ? (
+              <motion.button
+                type="button"
+                className="sh-pill sh-new"
+                initial={{ scale: 0 }}
+                animate={{ scale: 1 }}
+                transition={SPRING.bouncy}
+                onClick={() => {
+                  onPanel('settings');
+                }}
+              >
+                Update bereit
+              </motion.button>
+            ) : null}
+            <button
               type="button"
-              className="sh-pill sh-new"
-              initial={{ scale: 0 }}
-              animate={{ scale: 1 }}
-              transition={SPRING.bouncy}
+              className="sh-pill"
+              aria-label={speakerLabel ?? 'Lautsprecher'}
+              aria-expanded={panel === 'speakers'}
               onClick={() => {
-                onPanel('settings');
+                onPanel('speakers');
               }}
             >
-              Update bereit
-            </motion.button>
-          ) : null}
-          <button
-            type="button"
-            className="sh-pill"
-            aria-label={speakerLabel ?? 'Lautsprecher'}
-            aria-expanded={panel === 'speakers'}
-            onClick={() => {
-              onPanel('speakers');
-            }}
-          >
-            <SpeakerIcon isOn={state.speakers.active} />
-            <span className="sh-label">{speakerLabel}</span>
-          </button>
-          <button
-            type="button"
-            className="sh-pill"
-            aria-label="CDs"
-            aria-expanded={panel === 'cds'}
-            onClick={() => {
-              onPanel('cds');
-            }}
-          >
-            <CdIcon progress={burning} />
-            <span className="sh-label st-tabular">
-              {burning === null
-                ? 'CDs'
-                : state.burner.job?.phase === 'done'
-                  ? 'CD ist fertig'
-                  : `Brennt, ${String(Math.floor(burning * 100))} %`}
-            </span>
-          </button>
-          <button
-            type="button"
-            className="sh-pill"
-            aria-label={`${isLocal ? 'Regal' : 'Koffer'}${count > 0 ? ` ${String(count)}` : ''}`}
-            aria-expanded={panel === 'case'}
-            onClick={() => {
-              onPanel('case');
-            }}
-          >
-            <CaseIcon progress={progress} />
-            <span className="sh-label">{isLocal ? 'Regal' : 'Koffer'}</span>
-            <AnimatePresence mode="popLayout" initial={false}>
-              {count > 0 ? (
-                <motion.span
-                  key={count}
-                  initial={{ scale: 0, opacity: 0 }}
-                  animate={{ scale: 1, opacity: 1 }}
-                  exit={{ scale: 0, opacity: 0 }}
-                  transition={SPRING.bouncy}
-                  className="st-tabular text-[var(--st-accent)]"
-                >
-                  {count}
-                </motion.span>
-              ) : null}
-            </AnimatePresence>
-          </button>
+              <SpeakerIcon isOn={state.speakers.active} />
+              <span className="sh-label">{speakerLabel}</span>
+            </button>
+            <button
+              type="button"
+              className="sh-pill"
+              aria-label="CDs"
+              aria-expanded={panel === 'cds'}
+              onClick={() => {
+                onPanel('cds');
+              }}
+            >
+              <CdIcon progress={burning} />
+              <span className="sh-label st-tabular">
+                {burning === null
+                  ? 'CDs'
+                  : state.burner.job?.phase === 'done'
+                    ? 'CD ist fertig'
+                    : `Brennt, ${String(Math.floor(burning * 100))} %`}
+              </span>
+            </button>
+            <button
+              type="button"
+              className="sh-pill"
+              aria-label={`${isLocal ? 'Regal' : 'Koffer'}${count > 0 ? ` ${String(count)}` : ''}`}
+              aria-expanded={panel === 'case'}
+              onClick={() => {
+                onPanel('case');
+              }}
+            >
+              <CaseIcon progress={progress} />
+              <span className="sh-label">{isLocal ? 'Regal' : 'Koffer'}</span>
+              <AnimatePresence mode="popLayout" initial={false}>
+                {count > 0 ? (
+                  <motion.span
+                    key={count}
+                    initial={{ scale: 0, opacity: 0 }}
+                    animate={{ scale: 1, opacity: 1 }}
+                    exit={{ scale: 0, opacity: 0 }}
+                    transition={SPRING.bouncy}
+                    className="st-tabular text-[var(--st-accent)]"
+                  >
+                    {count}
+                  </motion.span>
+                ) : null}
+              </AnimatePresence>
+            </button>
+          </div>
           <motion.span
             key={connection}
             aria-hidden="true"
