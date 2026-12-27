@@ -535,7 +535,7 @@ export class ScsiBurner {
     const size = data.length / count;
     media.isBlank = false;
     media.writes.push({ lba, count, size, mode: this.writeMode, data });
-    if (this.writeMode.type === 1) {
+    if (this.writeMode.type === 1 && size === 2352) {
       media.openTrack ??= { start: lba, size: 0 };
       media.openTrack.size += count;
     }
