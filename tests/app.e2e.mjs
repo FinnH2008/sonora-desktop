@@ -574,10 +574,21 @@ try {
   });
 
   await step('schrumpft zum kleinen Plattenspieler und zurück', async () => {
-    const [mini] = await Promise.all([
-      run.app.waitForEvent('window'),
-      run.page.getByRole('button', { name: 'Kleiner Plattenspieler' }).click(),
-    ]);
+    const opening = run.app.waitForEvent('window');
+    const isOpen = () =>
+      run.app.evaluate(
+        ({ BrowserWindow }) => BrowserWindow.getAllWindows().length > 1,
+      );
+    // Wechselt gerade der Titel, rückt der Knopf unter der Maus weg.
+    for (let tries = 0; tries < 4 && !(await isOpen()); tries += 1) {
+      await run.page
+        .getByRole('button', { name: 'Kleiner Plattenspieler' })
+        .click();
+      for (let waits = 0; waits < 30 && !(await isOpen()); waits += 1) {
+        await run.page.waitForTimeout(100);
+      }
+    }
+    const mini = await opening;
     await mini.getByRole('button', { name: 'Abspielen' }).click();
     await mini.getByRole('button', { name: 'Pause' }).click();
     await mini
