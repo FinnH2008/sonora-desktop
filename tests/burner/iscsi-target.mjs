@@ -241,7 +241,9 @@ class Session {
       return;
     }
     this.pending.delete(task.tag);
-    this.finish(task, task.data);
+    setTimeout(() => {
+      this.finish(task, task.data);
+    }, this.device.writeDelayMs);
   }
 
   finish({ header, cdb, length }, dataOut) {

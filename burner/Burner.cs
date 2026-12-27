@@ -16,6 +16,8 @@ namespace Sonora.Burner
         private const int SubcodeRaw = 3;
         /// Das Abbild beginnt bei 95:00:00, der Ton bei 100:00:00.
         private const int LeadInSectors = 5 * 60 * Imapi.SectorsPerSecond;
+        private const int Pregap = 2 * Imapi.SectorsPerSecond;
+        private const int PqSectorSize = SectorSize + 16;
         private const int IsoAndJoliet = 3;
 
         private readonly Action<string, double> report;
@@ -40,8 +42,71 @@ namespace Sonora.Burner
             }
         }
 
+        /// Brennt den Ton lückenlos, wenn das Laufwerk es kann. Gibt zurück, ob
+        /// zwischen den Titeln Pausen entstanden sind.
+        public bool BurnSound(string drive, string pcm, int[] tracks, string textFile, int speed)
+        {
+            dynamic recorder = Imapi.Open(drive);
+            dynamic format = Imapi.Create("IMAPI2.MsftDiscFormat2RawCD");
+            bool inOneGo;
+            try
+            {
+                inOneGo = format.IsRecorderSupported(recorder) && format.IsCurrentMediaSupported(recorder);
+            }
+            finally
+            {
+                Imapi.Release(format);
+                Imapi.Release(recorder);
+            }
+            if (inOneGo) BurnInOneGo(drive, pcm, tracks, textFile, speed);
+            else BurnTrackByTrack(drive, pcm, tracks, speed);
+            return !inOneGo;
+        }
+
+        /// Ältere Laufwerke setzen nach jedem Titel neu an und lassen dabei
+        /// zwei Sekunden Stille.
+        private void BurnTrackByTrack(string drive, string pcm, int[] tracks, int speed)
+        {
+            dynamic recorder = Imapi.Open(drive);
+            dynamic format = Imapi.Format("IMAPI2.MsftDiscFormat2TrackAtOnce", recorder);
+            var file = new FileStream(pcm, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 20);
+            bool isPrepared = false;
+            try
+            {
+                report("prepare", 0);
+                format.PrepareMedia();
+                isPrepared = true;
+                SetSpeed(format, speed);
+                long sound = tracks.Sum(sectors => (long)sectors);
+                long start = 0;
+                foreach (int sectors in tracks)
+                {
+                    long before = start;
+                    var stream = new CountedStream(
+                        new FilePart(file, start * SectorSize, (long)sectors * SectorSize),
+                        (done, total) => report("write", (double)(before + done / SectorSize) / sound));
+                    Run(format, new Action(() => format.AddAudioTrack(stream)));
+                    start += sectors;
+                }
+                report("finish", 1);
+                format.ReleaseMedia();
+                isPrepared = false;
+            }
+            finally
+            {
+                if (isPrepared)
+                {
+                    try { format.ReleaseMedia(); }
+                    catch (COMException) { }
+                }
+                file.Dispose();
+                Imapi.Release(format);
+                Imapi.Release(recorder);
+            }
+        }
+
         /// Alle Titel in einem Zug, ohne Pause dazwischen.
-        public void BurnSound(string drive, string pcm, int[] tracks, string textFile, int speed)
+        private void BurnInOneGo(string drive, string pcm, int[] tracks, string textFile, int speed)
         {
             dynamic recorder = Imapi.Open(drive);
             dynamic creator = Imapi.Create("IMAPI2.MsftRawCDImageCreator");
@@ -69,9 +134,12 @@ namespace Sonora.Burner
                     start += length;
                 }
                 var image = (IStream)creator.CreateResultImage();
+                long sound = start / SectorSize;
+                int size = type == SubcodePqOnly ? PqSectorSize : TitledStream.SectorSize;
+                Action<long, long> count = (done, total) => Count(done / size - LeadInSectors - Pregap, sound);
                 CountedStream stream = hasText
-                    ? new TitledStream(image, File.ReadAllBytes(textFile), LeadInSectors, Count)
-                    : new CountedStream(image, Count);
+                    ? new TitledStream(image, File.ReadAllBytes(textFile), LeadInSectors, count)
+                    : new CountedStream(image, count);
                 Run(format, new Action(() => format.WriteMedia(stream)));
             }
             finally
@@ -162,9 +230,11 @@ namespace Sonora.Burner
             }
         }
 
+        /// Davor entsteht der Vorspann, danach der Abspann.
         private void Count(long done, long total)
         {
-            if (done >= total) report("finish", 1);
+            if (done < 0) report("prepare", 0);
+            else if (done >= total) report("finish", 1);
             else report("write", (double)done / total);
         }
 

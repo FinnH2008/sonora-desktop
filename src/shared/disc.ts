@@ -1,0 +1,179 @@
+/** Alles über eine CD, was Hauptprozess und Oberfläche gemeinsam wissen. */
+
+/** `audio` spielt jeder Player, auf `mp3` passt ein Vielfaches. */
+export type DiscFormat = 'audio' | 'mp3';
+
+export const SLEEVE_STYLES = [
+  'mosaic',
+  'rings',
+  'cover',
+  'strips',
+  'type',
+  'glow',
+] as const;
+export type SleeveStyle = (typeof SLEEVE_STYLES)[number];
+
+export interface DiscTrack {
+  id: string;
+  title: string;
+  artist: string;
+  album: string;
+  durationMs: number;
+  /** So groß wird der Titel auf einer MP3-CD. */
+  mp3Bytes: number;
+  /** Adresse des Covers innerhalb der App. */
+  cover: string | null;
+}
+
+export interface DiscPlan {
+  /** Kennung im Regal; `null`, solange die CD dort nicht steht. */
+  id: string | null;
+  title: string;
+  subtitle: string;
+  format: DiscFormat;
+  style: SleeveStyle;
+  /** Alle Titel gleich laut, sinnvoll bei gemischter Musik. */
+  isLevelled: boolean;
+  tracks: DiscTrack[];
+}
+
+/** Eine CD im Regal. */
+export interface Disc extends DiscPlan {
+  id: string;
+  /** Wo die Titel herkommen: ein Server oder dieser Rechner. */
+  home: string;
+  createdAt: string;
+  /** Wann sie gebrannt wurde, die jüngste zuletzt. Leer: noch nie. */
+  burns: string[];
+}
+
+export const SECTORS_PER_SECOND = 75;
+/** Kürzere Titel erlaubt die CD-Norm nicht. */
+export const MIN_TRACK_SECTORS = 4 * SECTORS_PER_SECOND;
+/** Was auf einen gewöhnlichen Rohling mit 80 Minuten sicher passt. */
+export const USUAL_SECTORS = 359_625;
+const DATA_SECTOR_BYTES = 2048;
+/** Platz für das Verzeichnis und den Abschluss einer Daten-CD. */
+const DATA_RESERVE_BYTES = 4_000_000;
+export const MP3_KBPS = 256;
+const MAX_TRACKS: Record<DiscFormat, number> = { audio: 99, mp3: 255 };
+
+/** Wie viel Platz ein Titel braucht: Sektoren oder Bytes. */
+export function trackSize(track: DiscTrack, format: DiscFormat): number {
+  if (format === 'mp3') {
+    return Math.ceil(track.mp3Bytes / DATA_SECTOR_BYTES) * DATA_SECTOR_BYTES;
+  }
+  return Math.max(
+    MIN_TRACK_SECTORS,
+    Math.ceil((track.durationMs / 1000) * SECTORS_PER_SECOND),
+  );
+}
+
+export function discCapacity(format: DiscFormat, sectors: number): number {
+  return format === 'mp3'
+    ? sectors * DATA_SECTOR_BYTES - DATA_RESERVE_BYTES
+    : sectors;
+}
+
+/**
+ * Verteilt die Titel der Reihe nach auf so viele CDs wie nötig. Was allein
+ * schon zu lang ist, passt nirgends und steht gesondert.
+ */
+export function splitTracks(
+  tracks: readonly DiscTrack[],
+  format: DiscFormat,
+  sectors = USUAL_SECTORS,
+): { parts: DiscTrack[][]; tooLong: DiscTrack[] } {
+  const capacity = discCapacity(format, sectors);
+  const parts: DiscTrack[][] = [];
+  const tooLong: DiscTrack[] = [];
+  let part: DiscTrack[] = [];
+  let used = 0;
+  for (const track of tracks) {
+    const size = trackSize(track, format);
+    if (size > capacity) {
+      tooLong.push(track);
+      continue;
+    }
+    if (used + size > capacity || part.length >= MAX_TRACKS[format]) {
+      parts.push(part);
+      part = [];
+      used = 0;
+    }
+    part.push(track);
+    used += size;
+  }
+  if (part.length > 0) parts.push(part);
+  return { parts, tooLong };
+}
+
+/** Dieselbe Musik in derselben Form? Dann ist es dieselbe CD. */
+export function isSameMusic(a: DiscPlan, b: DiscPlan): boolean {
+  return (
+    a.format === b.format &&
+    a.isLevelled === b.isLevelled &&
+    a.tracks.length === b.tracks.length &&
+    a.tracks.every((track, index) => track.id === b.tracks[index]?.id)
+  );
+}
+
+/** Was in einem Laufwerk liegt. */
+export type DiscInDrive =
+  | 'empty'
+  | 'blank'
+  | 'rewritable'
+  | 'used'
+  /** Eine DVD oder Blu-ray, damit kann kein CD-Spieler etwas anfangen. */
+  | 'other'
+  /** Das Laufwerk ist gerade mit sich beschäftigt. */
+  | 'busy';
+
+export interface DriveView {
+  id: string;
+  name: string;
+  /** Etwa `E:`; leer, wenn Windows keinen Buchstaben vergeben hat. */
+  letter: string;
+  disc: DiscInDrive;
+  /** Platz auf dem Rohling, sonst 0. */
+  sectors: number;
+}
+
+export type BurnPhase =
+  | 'loading'
+  | 'erasing'
+  | 'starting'
+  | 'burning'
+  | 'closing'
+  /** Diese CD ist fertig, die nächste fehlt noch. */
+  | 'waiting'
+  | 'done'
+  | 'failed';
+
+export interface BurnJob {
+  plan: DiscPlan;
+  /** Die wievielte CD gerade entsteht, ab 0. */
+  part: number;
+  parts: number;
+  phase: BurnPhase;
+  /** 0 bis 1 innerhalb der Phase. */
+  progress: number;
+  /** Ein Satz, wenn es schiefging. */
+  problem: string | null;
+}
+
+/** Läuft gerade etwas, das man nicht einfach abbrechen sollte? */
+export function isBurning(job: BurnJob | null): boolean {
+  return (
+    job !== null &&
+    ['erasing', 'starting', 'burning', 'closing'].includes(job.phase)
+  );
+}
+
+export interface BurnerState {
+  /** Kann diese Fassung überhaupt brennen? */
+  isSupported: boolean;
+  /** `null`: noch nicht nachgesehen. */
+  drives: DriveView[] | null;
+  job: BurnJob | null;
+  shelf: { count: number; revision: number };
+}

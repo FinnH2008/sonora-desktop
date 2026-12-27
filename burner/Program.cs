@@ -100,10 +100,11 @@ namespace Sonora.Burner
             try
             {
                 string drive = Text(order, "drive");
+                bool hasPauses = false;
                 switch (Text(order, "do"))
                 {
                     case "sound":
-                        active.BurnSound(
+                        hasPauses = active.BurnSound(
                             drive,
                             Text(order, "pcm"),
                             Json.ConvertToType<int[]>(order["tracks"]),
@@ -122,7 +123,11 @@ namespace Sonora.Burner
                     default:
                         throw new BurnException("unknown", Text(order, "do"));
                 }
-                Output.WriteLine(Json.Serialize(new Dictionary<string, object> { { "type", "done" } }));
+                Output.WriteLine(Json.Serialize(new Dictionary<string, object>
+                {
+                    { "type", "done" },
+                    { "hasPauses", hasPauses },
+                }));
             }
             catch (Exception error)
             {

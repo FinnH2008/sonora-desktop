@@ -112,7 +112,11 @@ await step('erkennt einen Rohling', async () => {
 
 const seconds = [10, 5, 7];
 const tracks = seconds.map((value) => value * 75);
-const pcm = Buffer.alloc(tracks.reduce((a, b) => a + b, 0) * 2352);
+const starts = tracks.map((_, index) =>
+  tracks.slice(0, index).reduce((a, b) => a + b, 0),
+);
+const total = tracks.reduce((a, b) => a + b, 0);
+const pcm = Buffer.alloc(total * 2352);
 for (let at = 0; at < pcm.length; at += 4) {
   pcm.writeInt16LE(Math.round(Math.sin(at / 900) * 20000), at);
   pcm.writeInt16LE((at / 4) % 32768, at + 2);
@@ -122,36 +126,211 @@ const packs = makeCdText({
   artist: 'Verschiedene',
   tracks: seconds.map((value) => ({ title: `Größe ${value}`, artist: 'Ich' })),
 });
+const pcmFile = path.join(work, 'ton.pcm');
+const textFile = path.join(work, 'text.bin');
+fs.writeFileSync(pcmFile, pcm);
+fs.writeFileSync(textFile, packs);
+const soundOrder = {
+  do: 'sound',
+  pcm: pcmFile,
+  tracks,
+  text: textFile,
+  speed: 24,
+};
 
-await step('brennt eine Audio-CD', async () => {
-  const file = path.join(work, 'ton.pcm');
-  const text = path.join(work, 'text.bin');
-  fs.writeFileSync(file, pcm);
-  fs.writeFileSync(text, packs);
-  order({ do: 'sound', drive, pcm: file, tracks, text, speed: 24 });
+/** Alles Geschriebene am Stück, samt der Stelle des ersten Sektors. */
+function burnt({ writes }) {
+  let next = writes[0].lba;
+  for (const { lba, count } of writes) {
+    assert.equal(lba, next, 'Lücke beim Schreiben');
+    next = lba + count;
+  }
+  return {
+    first: writes[0].lba,
+    end: next,
+    data: Buffer.concat(writes.map(({ data }) => data)),
+  };
+}
+
+/** Der Kanal Q eines Sektors: zwölf Bytes, je ein Bit neben dem Ton. */
+function readQ(data, index) {
+  const q = Buffer.alloc(12);
+  const start = index * 2448 + 2352;
+  for (let bit = 0; bit < 96; bit += 1) {
+    if (data[start + bit] & 0x40) q[bit >> 3] |= 0x80 >> (bit & 7);
+  }
+  return q;
+}
+const bcd = (value) => (value >> 4) * 10 + (value & 15);
+
+await step('brennt eine Audio-CD in einem Zug', async () => {
+  order({ ...soundOrder, drive });
   const end = await until(isOver, 120);
   assert.equal(end.type, 'done', JSON.stringify(end));
+  assert.equal(end.hasPauses, false);
+  assert.ok(device.media.isClosed);
 });
-const { writes } = device.media ?? { writes: [] };
+
+const image = burnt(device.media);
+await step('der Ton liegt lückenlos auf der CD', () => {
+  const start = -image.first;
+  const sound = Buffer.concat(
+    Array.from({ length: total }, (_, index) => {
+      const at = (start + index) * 2448;
+      return image.data.subarray(at, at + 2352);
+    }),
+  );
+  const wrong =
+    sound.compare(pcm) === 0 ? -1 : sound.findIndex((v, i) => v !== pcm[i]);
+  assert.equal(wrong, -1, `Erster falscher Wert bei ${wrong}`);
+});
+
+await step('jeder Titel beginnt an seiner Stelle', () => {
+  const found = [];
+  let last = '';
+  for (let lba = 0; lba < image.end; lba += 1) {
+    const q = readQ(image.data, lba - image.first);
+    if ((q[0] & 15) !== 1) continue;
+    const mark = `${q[1].toString(16)}.${bcd(q[2])}`;
+    if (mark !== last) found.push([mark, lba]);
+    last = mark;
+  }
+  assert.deepEqual(found, [
+    ...starts.map((lba, index) => [`${index + 1}.1`, lba]),
+    ['aa.1', total],
+  ]);
+});
+
+await step('das Inhaltsverzeichnis stimmt', () => {
+  const toc = new Map();
+  for (let lba = image.first; lba < -150; lba += 1) {
+    const q = readQ(image.data, lba - image.first);
+    if ((q[0] & 15) === 1 && q[1] === 0) {
+      toc.set(q[2].toString(16), [bcd(q[7]), bcd(q[8]), bcd(q[9])]);
+    }
+  }
+  const msf = (lba) => {
+    const at = lba + 150;
+    return [Math.floor(at / 4500), Math.floor(at / 75) % 60, at % 75];
+  };
+  assert.deepEqual(toc.get('a0')?.[0], 1);
+  assert.deepEqual(toc.get('a1')?.[0], 3);
+  assert.deepEqual(toc.get('a2'), msf(total));
+  starts.forEach((lba, index) => {
+    assert.deepEqual(toc.get(String(index + 1)), msf(lba));
+  });
+});
+
+await step('Titel und Künstler stehen im Vorspann', () => {
+  const symbols = [];
+  for (let lba = image.first; lba < -150; lba += 1) {
+    const at = (lba - image.first) * 2448 + 2352;
+    for (let i = 0; i < 96; i += 1) symbols.push(image.data[at + i] & 0x3f);
+  }
+  const bytes = Buffer.alloc((symbols.length / 4) * 3);
+  for (let i = 0, to = 0; i < symbols.length; i += 4, to += 3) {
+    const [a, b, c, d] = symbols.slice(i, i + 4);
+    bytes.writeUIntBE((a << 18) | (b << 12) | (c << 6) | d, to, 3);
+  }
+  const start = bytes.indexOf(packs);
+  assert.ok(start >= 0, 'kein vollständiger Satz gefunden');
+  const again = bytes.subarray(start + packs.length, start + 2 * packs.length);
+  assert.ok(again.equals(Buffer.from(packs)), 'der Satz wiederholt sich nicht');
+});
+
+await step('erkennt, dass die CD jetzt voll ist', async () => {
+  await until(hasDisc('used'), 30);
+});
+
+await step('brennt eine MP3-CD, die Windows lesen kann', async () => {
+  const folder = path.join(work, 'mp3');
+  fs.mkdirSync(folder);
+  const name =
+    '01 Größer als wir, ein ziemlich langer Dateiname zum Prüfen.mp3';
+  const content = Buffer.alloc(3_000_123, 'Sonora klingt ');
+  fs.writeFileSync(path.join(folder, name), content);
+  fs.writeFileSync(path.join(folder, '02 Kurz.mp3'), 'kurz');
+  device.insert('cdr');
+  await until(hasDisc('blank'), 30);
+  order({ do: 'files', drive, folder, label: 'SOMMER AM SEE' });
+  const end = await until(isOver, 120);
+  assert.equal(end.type, 'done', JSON.stringify(end));
+  assert.ok(device.media.isClosed, 'nicht abgeschlossen');
+  const copy = path.join(work, 'kopie');
+  fs.mkdirSync(copy);
+  const listing = await powershellAside(
+    `$ErrorActionPreference='Stop'; Start-Sleep 2; (Get-Volume E).FileSystemLabel; Get-ChildItem E:\\ | ForEach-Object Name; Copy-Item E:\\* '${copy}'`,
+  );
+  console.log(listing);
+  assert.match(listing, /SOMMER AM SEE/);
+  assert.ok(fs.readFileSync(path.join(copy, name)).equals(content));
+});
+
+await step('leert eine CD-RW und brennt sie neu', async () => {
+  device.insert('cdrw');
+  await until(hasDisc('blank'), 30);
+  order({ ...soundOrder, drive });
+  assert.equal((await until(isOver, 60)).type, 'done');
+  await until(hasDisc('rewritable'), 30);
+  order({ do: 'erase', drive });
+  const end = await until(isOver, 60);
+  assert.equal(end.type, 'done', JSON.stringify(end));
+  await until(hasDisc('blank'), 30);
+});
+
+await step('ein älteres Laufwerk brennt Titel für Titel', async () => {
+  device.canMaster = false;
+  device.insert('cdr');
+  await until(hasDisc('blank'), 30);
+  order({ ...soundOrder, drive });
+  const end = await until(isOver, 60);
+  device.canMaster = true;
+  assert.equal(end.type, 'done', JSON.stringify(end));
+  assert.equal(end.hasPauses, true);
+  const sound = Buffer.concat(
+    device.media.writes
+      .filter(({ size }) => size === 2352)
+      .map(({ data }) => data),
+  );
+  console.log(
+    device.media.writes.length,
+    device.media.writes
+      .slice(0, 2)
+      .map(({ lba, count, size, mode }) => ({ lba, count, size, mode })),
+  );
+  assert.ok(sound.equals(pcm), 'anderer Ton');
+});
+
+await step('bricht auf Wunsch ab', async () => {
+  device.insert('cdr');
+  await until(hasDisc('blank'), 30);
+  device.writeDelayMs = 40;
+  order({ ...soundOrder, drive });
+  await until(({ step: name }) => name === 'write', 60);
+  order({ do: 'cancel' });
+  const end = await until(isOver, 60);
+  device.writeDelayMs = 0;
+  assert.equal(end.problem?.code, 'cancelled', JSON.stringify(end));
+});
+
+await step('wirft die CD aus', async () => {
+  order({ do: 'eject', drive });
+  assert.equal((await until(isOver, 60)).type, 'done');
+  assert.equal(device.media, null);
+  await until(hasDisc('empty'), 30);
+});
+
 console.log(
-  'Geschrieben:',
-  writes.length,
-  writes
-    .slice(0, 2)
-    .map(({ lba, count, size, mode }) => ({ lba, count, size, mode })),
-  writes.slice(-1).map(({ lba, count }) => ({ lba, count })),
-  device.media?.cueSheet?.toString('hex'),
-);
-console.log(
-  'Unbekannt:',
+  'Unbekannte Befehle:',
   [...device.unknown].map((code) => code.toString(16)),
 );
-if (writes.length > 0) {
-  const all = Buffer.concat(writes.map(({ data }) => data));
-  fs.writeFileSync(
-    path.join(results, 'abbild.bin'),
-    all.subarray(0, 60_000_000),
-  );
-}
 helper.stdin.end();
-setTimeout(() => process.exit(), 3000);
+await step('der Helfer endet, wenn die App geht', () =>
+  Promise.race([
+    new Promise((resolve) => helper.once('exit', resolve)),
+    new Promise((_, reject) =>
+      setTimeout(() => reject(new Error('läuft noch')), 10_000),
+    ),
+  ]),
+);
+process.exit();

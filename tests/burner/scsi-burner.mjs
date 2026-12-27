@@ -51,6 +51,10 @@ export class ScsiBurner {
     this.hasChanged = false;
     this.unknown = new Set();
     this.speed = 48;
+    /** So lange braucht das Laufwerk für jedes Stück. */
+    this.writeDelayMs = 0;
+    /** Ältere Laufwerke können nur Titel für Titel brennen. */
+    this.canMaster = true;
     this.page5 = this.defaultPage5();
   }
 
@@ -293,7 +297,9 @@ export class ScsiBurner {
       feature(0x001e, 2, false, Boolean(kind), [0x03, 0, 0, 0]),
       feature(0x0021, 1, false, canWrite, [0, 0x3f, 1, 0, 0, 0, 0, 0]),
       feature(0x002d, 2, false, canWrite, [0x5f, 0, 0x3f, 0xff]),
-      feature(0x002e, 0, false, canWrite, [0x7f, 0, 0x0c, 0]),
+      ...(this.canMaster
+        ? [feature(0x002e, 0, false, canWrite, [0x7f, 0, 0x0c, 0])]
+        : []),
       feature(0x0100, 0, true, true),
       feature(0x0105, 1, true, true, [0, 0, 0, 0]),
       feature(0x0107, 4, false, Boolean(kind), [0x1e, 0, 0, 0]),
