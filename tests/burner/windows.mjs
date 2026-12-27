@@ -89,6 +89,14 @@ const hasDisc = (disc) => (message) =>
   message.type === 'drives' &&
   message.drives.some((drive) => drive.disc === disc);
 
+/** Legt eine neue leere CD ein und wartet, bis Windows sie sieht. */
+async function insert(kind) {
+  device.insert(null);
+  await until(hasDisc('empty'), 30);
+  device.insert(kind);
+  return until(hasDisc('blank'), 30);
+}
+
 async function step(name, run) {
   try {
     await run();
@@ -250,8 +258,7 @@ await step('brennt eine MP3-CD, die Windows lesen kann', async () => {
   const content = Buffer.alloc(3_000_123, 'Sonora klingt ');
   fs.writeFileSync(path.join(folder, name), content);
   fs.writeFileSync(path.join(folder, '02 Kurz.mp3'), 'kurz');
-  device.insert('cdr');
-  await until(hasDisc('blank'), 30);
+  await insert('cdr');
   order({ do: 'files', drive, folder, label: 'SOMMER AM SEE' });
   const end = await until(isOver, 120);
   assert.equal(end.type, 'done', JSON.stringify(end));
@@ -267,8 +274,7 @@ await step('brennt eine MP3-CD, die Windows lesen kann', async () => {
 });
 
 await step('leert eine CD-RW und brennt sie neu', async () => {
-  device.insert('cdrw');
-  await until(hasDisc('blank'), 30);
+  await insert('cdrw');
   order({ ...soundOrder, drive });
   assert.equal((await until(isOver, 60)).type, 'done');
   await until(hasDisc('rewritable'), 30);
@@ -280,8 +286,7 @@ await step('leert eine CD-RW und brennt sie neu', async () => {
 
 await step('ein älteres Laufwerk brennt Titel für Titel', async () => {
   device.canMaster = false;
-  device.insert('cdr');
-  await until(hasDisc('blank'), 30);
+  await insert('cdr');
   order({ ...soundOrder, drive });
   const end = await until(isOver, 60);
   device.canMaster = true;
@@ -302,8 +307,7 @@ await step('ein älteres Laufwerk brennt Titel für Titel', async () => {
 });
 
 await step('bricht auf Wunsch ab', async () => {
-  device.insert('cdr');
-  await until(hasDisc('blank'), 30);
+  await insert('cdr');
   device.writeDelayMs = 40;
   order({ ...soundOrder, drive });
   await until(({ step: name }) => name === 'write', 60);
