@@ -588,7 +588,20 @@ try {
         await run.page.waitForTimeout(100);
       }
     }
-    const mini = await opening;
+    const mini = await opening.catch(async (error) => {
+      const windows = await run.app.evaluate(({ BrowserWindow }) =>
+        BrowserWindow.getAllWindows().map((item) => ({
+          url: item.webContents.getURL(),
+          isVisible: item.isVisible(),
+          isLoading: item.webContents.isLoading(),
+          isCrashed: item.webContents.isCrashed(),
+          bounds: item.getBounds(),
+        })),
+      );
+      const pages = run.app.windows().map((page) => page.url());
+      console.log('Fenster:', JSON.stringify({ windows, pages }, null, 2));
+      throw error;
+    });
     await mini.getByRole('button', { name: 'Abspielen' }).click();
     await mini.getByRole('button', { name: 'Pause' }).click();
     await mini
