@@ -9,6 +9,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { _electron } from 'playwright-core';
 import { runnerImport } from 'vite';
 import { writeSong } from './audio-fixture.ts';
@@ -36,13 +37,43 @@ async function checkPins() {
   }
 }
 
+// Am Ende: Energie, Tanzbarkeit, Stimmung, akustisch
 const GENRES = [
-  ['Klassik', 'Clara Beispiel', 'Nocturne', '1998'],
-  ['Techno', 'Maschinenraum', 'Schaltkreis', '2014'],
-  ['Rock', 'Die Verstärker', 'Vollgas', '1987'],
-  ['Jazz', 'Trio Halbdunkel', 'Spätschicht', '1964'],
-  ['Pop', 'Lina Muster', 'Sommerkleid', '2021'],
+  ['Klassik', 'Clara Beispiel', 'Nocturne', '1998', 0.12, 0.2, 0.3, 0.95],
+  ['Techno', 'Maschinenraum', 'Schaltkreis', '2014', 0.9, 0.9, 0.4, 0.03],
+  ['Rock', 'Die Verstärker', 'Vollgas', '1987', 0.88, 0.5, 0.6, 0.06],
+  ['Jazz', 'Trio Halbdunkel', 'Spätschicht', '1964', 0.25, 0.4, 0.45, 0.88],
+  ['Pop', 'Lina Muster', 'Sommerkleid', '2021', 0.65, 0.75, 0.85, 0.3],
 ];
+
+/**
+ * Die Testlieder sind nur Töne, gemessen klingen sie nach nichts. Damit die
+ * Auswahl etwas zu hören hat, bekommen sie die Werte echter Musik.
+ */
+async function pretendSound(databaseFile) {
+  const database = new DatabaseSync(databaseFile);
+  const count = GENRES.length * 8;
+  const measured = database.prepare(
+    "SELECT count(*) AS n FROM track_audio_features WHERE status = 'completed'",
+  );
+  const end = Date.now() + 90_000;
+  while (measured.get().n < count) {
+    assert.ok(Date.now() < end, 'Die Messung wird nicht fertig.');
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  const write = database.prepare(
+    `UPDATE track_audio_features
+     SET energy = ?, danceability = ?, valence = ?, acousticness = ?
+     WHERE track_id IN (
+       SELECT t.id FROM tracks t
+       JOIN artists a ON a.id = t.primary_artist_id WHERE a.name = ?
+     )`,
+  );
+  for (const [, artist, , , ...sound] of GENRES) {
+    assert.equal(Number(write.run(...sound, artist).changes), 8, artist);
+  }
+  database.close();
+}
 const music = path.join(work, 'Musik');
 for (const [index, [genre, artist, title, year]] of GENRES.entries()) {
   for (let number = 1; number <= 8; number += 1) {
@@ -113,6 +144,11 @@ try {
   };
   const names = (tracks) =>
     tracks.map(({ title, artistName }) => `${artistName}: ${title}`);
+
+  const [database] = fs
+    .readdirSync(path.join(work, 'daten'), { recursive: true })
+    .filter((file) => path.basename(file) === 'sonora.db');
+  await pretendSound(path.join(work, 'daten', database));
 
   for (const model of wanted) {
     console.log(`\n${model}`);
