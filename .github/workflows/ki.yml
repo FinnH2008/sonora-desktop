@@ -28,7 +28,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $release = gh api repos/ggml-org/llama.cpp/releases/latest | ConvertFrom-Json
+          $releases = gh api 'repos/ggml-org/llama.cpp/releases?per_page=40' | ConvertFrom-Json
+          $releases | Select-Object -First 12 | ForEach-Object { Write-Output "$($_.tag_name) $($_.published_at) $($_.prerelease) $($_.assets.Count)" }
+          $release = $releases | Where-Object { $_.assets.name -match 'win-vulkan-x64\.zip$' } | Select-Object -First 1
           Write-Output "Fassung: $($release.tag_name) vom $($release.published_at)"
           $release.assets | Where-Object { $_.name -match 'win' } | ForEach-Object {
             Write-Output "$($_.name) $($_.size) $($_.digest)"
