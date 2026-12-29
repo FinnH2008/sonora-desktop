@@ -1,6 +1,7 @@
 import { motion } from 'motion/react';
 import { useMemo } from 'react';
 import { SPRING } from '../../../vendor/sonora/web/src/studio/motion.js';
+import { AskTube } from './AskTube.js';
 import { DATA_END } from './disc-geometry.js';
 import { type DiscLook, DiscSurface } from './DiscSurface.js';
 
@@ -83,16 +84,7 @@ export function EmptyShelf({
             className="cd-ask"
             onClick={onAskAi}
           >
-            <svg
-              viewBox="0 0 20 28"
-              aria-hidden="true"
-              className="cd-ask__tube"
-            >
-              <circle className="cd-ask__glow" cx="10" cy="14" r="9" />
-              <path d="M4 22V9C4 5 8 5 9 3q1-1.6 1-2 0 .4 1 2c1 2 5 2 5 6v13Z" />
-              <path className="cd-ask__wire" d="M8 21v-9q2-3 4 0v9" />
-              <path d="M3 25h14" />
-            </svg>
+            <AskTube />
             Von der KI zusammenstellen
           </motion.button>
         </div>

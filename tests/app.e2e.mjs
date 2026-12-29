@@ -523,6 +523,10 @@ try {
     await pick.waitFor();
     await run.page.waitForTimeout(700);
     await run.shot('10b-musik-aussuchen');
+    await run.page
+      .getByRole('dialog')
+      .getByRole('button', { name: /Von der KI zusammenstellen/ })
+      .waitFor();
     await pick.click();
     await run.page.getByText('Rohling liegt bereit').waitFor();
     await run.page.getByLabel('Name der CD').fill('Für die Küche');

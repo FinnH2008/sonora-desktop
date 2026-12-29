@@ -62,6 +62,11 @@ export const NEWS: readonly NewsRecord[] = [
     motif: 'signal',
     sideA: [
       {
+        since: '1.12.2',
+        title: 'Die KI überall beim Brennen',
+        text: 'Auch im CD-Regal neben „Neue CD“ und oben in „Was soll auf die CD?“ fragst du jetzt die KI. Sie stellt dir die Playlist zusammen, du brennst sie.',
+      },
+      {
         since: '1.12.1',
         title: 'Von der CD direkt zur KI',
         text: 'In der Windows-App steht auf der leeren CD-Seite jetzt „Von der KI zusammenstellen“. Sag ihr, was auf die Scheibe soll, und brenn die Playlist gleich aus dem Gespräch.',

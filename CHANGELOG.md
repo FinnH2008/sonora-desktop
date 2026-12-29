@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.12.2
+
+- Die KI ist jetzt auch im CD-Regal und bei „Was soll auf die CD?“ zu finden: ein Klick, und sie stellt dir die Playlist zum Brennen zusammen.
+
 ## 1.12.1
 
 - Auf der leeren CD-Seite führt ein zweiter Knopf direkt zur KI: Sag ihr, was auf die Scheibe soll, und brenn die Playlist danach gleich aus dem Gespräch.

@@ -11,6 +11,7 @@ import {
 } from '../../shared/disc.js';
 import { formatTracks } from '../format.js';
 import { BurnTable } from './BurnTable.js';
+import { AskTube } from './AskTube.js';
 import { EmptyShelf } from './EmptyShelf.js';
 import { MusicPicker } from './MusicPicker.js';
 import { PrintSheet } from './PrintSheet.js';
@@ -95,6 +96,11 @@ export function CdStage({
   const [printing, setPrinting] = useState<Disc | null>(null);
   const [query, setQuery] = useState('');
   const { job } = burner;
+  /** Zur KI: Aus dem Gespräch dort lässt sich die Playlist brennen. */
+  const askAi = () => {
+    setPicking(false);
+    onOpen('#/playlists/neu-beschreiben');
+  };
 
   useEffect(() => {
     if (request) setDraft(request);
@@ -214,9 +220,7 @@ export function CdStage({
                 onStart={() => {
                   setPicking(true);
                 }}
-                onAskAi={() => {
-                  onOpen('#/playlists/neu-beschreiben');
-                }}
+                onAskAi={askAi}
               />
             ) : (
               <>
@@ -236,6 +240,15 @@ export function CdStage({
                     </label>
                   ) : null}
                   <span className="flex-1" />
+                  <motion.button
+                    type="button"
+                    whileTap={{ scale: 0.95 }}
+                    className="cd-new"
+                    onClick={askAi}
+                  >
+                    <AskTube />
+                    Von der KI
+                  </motion.button>
                   <motion.button
                     type="button"
                     whileTap={{ scale: 0.95 }}
@@ -300,6 +313,7 @@ export function CdStage({
         title={draft ? 'Musik dazulegen' : 'Was soll auf die CD?'}
         taken={taken}
         onProblem={onProblem}
+        onAskAi={draft ? undefined : askAi}
         onClose={() => {
           setPicking(false);
         }}

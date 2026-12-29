@@ -21,6 +21,7 @@ import {
   toDiscTrack,
 } from '../../shared/disc.js';
 import { callDesktop } from '../../shared/desktop-client.js';
+import { AskTube } from './AskTube.js';
 
 interface Pick {
   key: string;
@@ -131,6 +132,7 @@ export function MusicPicker({
   onTrack,
   onClose,
   onProblem,
+  onAskAi,
 }: {
   open: boolean;
   title: string;
@@ -140,6 +142,8 @@ export function MusicPicker({
   onTrack: (track: DiscTrack) => void;
   onClose: () => void;
   onProblem: (message: string) => void;
+  /** Fehlt beim Dazulegen: Die KI stellt eine neue Playlist zusammen. */
+  onAskAi?: (() => void) | undefined;
 }) {
   const [query, setQuery] = useState('');
   const [picks, setPicks] = useState<Pick[] | null>(null);
@@ -201,6 +205,29 @@ export function MusicPicker({
           }}
         />
       </label>
+      {onAskAi && !query ? (
+        <motion.button
+          type="button"
+          initial={{ opacity: 0, y: -8 }}
+          animate={{ opacity: 1, y: 0 }}
+          whileTap={{ scale: 0.98 }}
+          transition={SPRING.soft}
+          className="cd-ask-row st-focus"
+          onClick={onAskAi}
+        >
+          <span className="cd-ask-row__lamp">
+            <AskTube />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[15px] font-semibold">
+              Von der KI zusammenstellen
+            </span>
+            <span className="block text-[13.5px] text-[var(--st-text-2)]">
+              Sag ihr, was auf die Scheibe soll
+            </span>
+          </span>
+        </motion.button>
+      ) : null}
       {picks?.length === 0 ? (
         <p className="py-10 text-center text-[15px] text-[var(--st-text-2)]">
           Dazu finde ich nichts.
