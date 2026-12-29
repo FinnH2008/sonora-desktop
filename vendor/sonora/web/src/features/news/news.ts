@@ -109,6 +109,13 @@ export const NEWS: readonly NewsRecord[] = [
         only: 'desktop',
         needsServer: true,
       },
+      {
+        since: '1.12.0',
+        title: 'Die richtige Adresse',
+        text: 'Bei den App-Zugängen und beim Radio auf Lautsprechern kennt die App unter Windows jetzt verlässlich die Adresse deines Servers.',
+        only: 'desktop',
+        needsServer: true,
+      },
     ],
   },
   {

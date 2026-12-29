@@ -7,6 +7,7 @@
 - In der Geräteliste steht der PC so, wie er in Windows heißt. Aus Namen wie „DESKTOP-4F7K2“ wird „PC von“ und dein Name.
 - Wer das nicht möchte, schaltet „Vom Handy steuern“ in den Einstellungen der App aus.
 - Dafür braucht der Server Sonora 1.12.0.
+- Behoben: Die App kennt unter Windows jetzt überall die Adresse deines Servers, etwa bei den App-Zugängen und beim Radio auf Lautsprechern.
 
 ## 1.11.0
 

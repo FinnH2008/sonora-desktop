@@ -32,7 +32,9 @@ function desktopParts(): Plugin {
       const own = REPLACED.get(target);
       if (!own) return null;
       missing.delete(target);
-      return path.join(root, own);
+      // Genauso geschrieben wie bei jedem anderen Import. Mit `\` lüde Windows
+      // das Modul ein zweites Mal, und beide wüssten nichts voneinander.
+      return normalizePath(path.join(root, own));
     },
     // Ohne sie liefe die App, aber mit den Eigenheiten eines Browsers.
     buildEnd(error) {
