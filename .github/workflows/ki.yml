@@ -34,7 +34,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm ffmpeg
       - run: pnpm burner
-      - run: pnpm runtime
+      - run: pnpm vcruntime
       - run: pnpm build
       - run: pnpm exec electron-builder --win dir --x64 --publish never
       - name: Echte Modelle, echte Playlists
