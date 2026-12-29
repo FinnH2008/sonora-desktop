@@ -90,6 +90,7 @@ import {
   PlayIcon,
   PreviousIcon,
   QueueIcon,
+  ComputerIcon,
   RemoteIcon,
   RepeatIcon,
   ShareIcon,
@@ -142,6 +143,8 @@ export interface FullscreenPlayerProps {
   customPresets: readonly CustomAudioPreset[];
   effectIntensityPercent: number;
   isEffectBypassed: boolean;
+  /** Wirken Filter dort, wo die Musik gerade spielt? */
+  hasEffects: boolean;
   resolvedEffectSpec: ResolvedAudioGraphSpec;
   platformCaps: PlatformAudioCapabilities;
   sampleSpectrumBars: (barCount?: number) => Float32Array;
@@ -320,6 +323,7 @@ export function FullscreenPlayer({
   customPresets,
   effectIntensityPercent,
   isEffectBypassed,
+  hasEffects,
   resolvedEffectSpec,
   platformCaps,
   sampleSpectrumBars,
@@ -354,7 +358,7 @@ export function FullscreenPlayer({
 }: FullscreenPlayerProps) {
   // Filter und Equalizer rechnet dieses Gerät, am Lautsprecher gibt es sie nicht.
   const sheetTab =
-    speaker && requestedTab === 'effects' ? 'now-playing' : requestedTab;
+    !hasEffects && requestedTab === 'effects' ? 'now-playing' : requestedTab;
   const playerLinks = resolvePlayerLinkHandlers(
     currentItem.track,
     onOpenAlbum,
@@ -763,7 +767,7 @@ export function FullscreenPlayer({
     { id: 'queue', label: 'Als Nächstes', icon: <QueueIcon size={21} /> },
   ];
   const leadingTabs = panelTabs.filter(
-    ({ id }) => id === 'lyrics' || (id === 'effects' && !speaker),
+    ({ id }) => id === 'lyrics' || (id === 'effects' && hasEffects),
   );
 
   const renderPanelTab = (tab: (typeof panelTabs)[number]) => {
@@ -1698,7 +1702,11 @@ export function FullscreenPlayer({
             color: speaker ? 'var(--st-accent)' : 'rgba(244,244,242,0.72)',
           }}
         >
-          <RemoteIcon size={21} />
+          {speaker?.profile === 'sonora-app' ? (
+            <ComputerIcon size={21} />
+          ) : (
+            <RemoteIcon size={21} />
+          )}
           <span className="max-w-full truncate px-1">
             {speaker ? outputName : 'Gerät'}
           </span>

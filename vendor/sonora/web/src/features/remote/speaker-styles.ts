@@ -61,10 +61,19 @@ export const SPEAKER_STYLES: Record<UpnpRendererProfile, SpeakerStyle> = {
     wall: '#26171a',
     floor: '#50282a',
   },
+  'sonora-app': {
+    profile: 'sonora-app',
+    name: 'Computer',
+    light: '#ff9e6b',
+    wall: '#1c1a20',
+    floor: '#41313a',
+  },
 };
 
-export const SPEAKER_STYLE_LIST: readonly SpeakerStyle[] =
-  Object.values(SPEAKER_STYLES);
+/** Zur Wahl für Lautsprecher. Ein Computer ist einer und bleibt es. */
+export const SPEAKER_STYLE_LIST: readonly SpeakerStyle[] = Object.values(
+  SPEAKER_STYLES,
+).filter(({ profile }) => profile !== 'sonora-app');
 
 const STORAGE_KEY = 'sonora_speaker_styles';
 

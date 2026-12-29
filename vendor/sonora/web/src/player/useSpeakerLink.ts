@@ -37,6 +37,8 @@ import {
 const START_GRACE_MS = 4000;
 /** So oft darf ein Gerät schweigen, bevor die Verbindung als verloren gilt. */
 const LOST_AFTER_MISSES = 8;
+/** Ein PC wird öfter gefragt und ist nach einem Server-Neustart gleich zurück. */
+const APP_LOST_AFTER_MISSES = 10;
 const TICK_MS = 250;
 
 export interface SpeakerEvents {
@@ -247,6 +249,31 @@ export function useSpeakerLink({
     [runOnSpeaker],
   );
 
+  /** Steigt ein, wenn dort schon etwas läuft. `false` = da ist es still. */
+  const joinIn = useCallback(
+    async (device: UpnpRendererDevice, there: UpnpRendererStatus) => {
+      if (!isSpeakerBusy(there)) return false;
+      if (there.queueRevision) {
+        if (isRemoteRef.current) release();
+        attach(device);
+        await adopt(device.id);
+        return true;
+      }
+      if (!there.radioStationId) return false;
+      const { items } = await sonoraApi.listRadioStations();
+      const found = items.find(({ id }) => id === there.radioStationId);
+      if (!found) return false;
+      if (isRemoteRef.current) release();
+      events.current?.onTakeOver();
+      attach(device);
+      dutyRef.current = { kind: 'radio', stationId: found.id };
+      setStation(found);
+      setIsPlaying(there.transportState === 'PLAYING');
+      return true;
+    },
+    [adopt, attach, events, release, setIsPlaying, setStation],
+  );
+
   const playOn = useCallback(
     async (device: UpnpRendererDevice, target?: PendingCastTarget | null) => {
       if (speakerRef.current?.id === device.id && !target) return;
@@ -279,12 +306,7 @@ export function useSpeakerLink({
         const there = await sonoraApi
           .getUpnpRendererStatus(device.id)
           .catch(() => null);
-        if (there?.queueRevision && isSpeakerBusy(there)) {
-          if (isRemoteRef.current) release();
-          attach(device);
-          await adopt(device.id);
-          return;
-        }
+        if (there && (await joinIn(device, there))) return;
       }
       if (isRemoteRef.current) {
         playHere();
@@ -306,6 +328,7 @@ export function useSpeakerLink({
       detach,
       events,
       isPlayingRef,
+      joinIn,
       pendingSeekSecRef,
       playHere,
       readLocalPosition,
@@ -329,35 +352,18 @@ export function useSpeakerLink({
     void sonoraApi.getUpnpRendererStatus(lastId).then(
       async (there) => {
         if (isRemoteRef.current || isPlayingRef.current) return;
-        if (there.queueRevision && isSpeakerBusy(there)) {
-          attach(device);
-          await adopt(device.id);
-          return;
-        }
-        if (there.radioStationId && isSpeakerBusy(there)) {
-          const { items } = await sonoraApi.listRadioStations();
-          const found = items.find(({ id }) => id === there.radioStationId);
-          if (!found || isRemoteRef.current || isPlayingRef.current) return;
-          attach(device);
-          dutyRef.current = { kind: 'radio', stationId: found.id };
-          setStation(found);
-          setIsPlaying(true);
-          return;
-        }
+        if (await joinIn(device, there)) return;
         detachSpeaker();
       },
       () => undefined,
     );
   }, [
-    adopt,
-    attach,
     detachSpeaker,
     isPlayingRef,
     isReady,
+    joinIn,
     readLastSpeakerId,
     renderers,
-    setIsPlaying,
-    setStation,
   ]);
 
   const send = useCallback(
@@ -490,7 +496,11 @@ export function useSpeakerLink({
 
       if (next.transportState === 'UNKNOWN') {
         missesRef.current += 1;
-        if (missesRef.current >= LOST_AFTER_MISSES) {
+        const patience =
+          device.profile === 'sonora-app'
+            ? APP_LOST_AFTER_MISSES
+            : LOST_AFTER_MISSES;
+        if (missesRef.current >= patience) {
           giveUp(`${device.friendlyName} antwortet nicht mehr`);
         }
         return;

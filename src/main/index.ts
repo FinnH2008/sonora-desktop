@@ -25,6 +25,7 @@ import { type PlayerReport, SILENCE } from '../shared/state.js';
 import { type AiSources, AI_SOURCES } from './ai/sources.js';
 import type { BurnerMessage, LaunchBurner } from './burning/burner.js';
 import { Desktop, type Host } from './desktop.js';
+import { nameDevice } from './device-name.js';
 import { DesktopError } from './errors.js';
 import type { LaunchEngine } from './local-engine.js';
 import { serveStatic } from './static-files.js';
@@ -667,6 +668,7 @@ function start(): void {
   const active = new Desktop(directory, store, {
     version: app.getVersion(),
     userName: os.userInfo().username,
+    deviceName: nameDevice(os.hostname(), os.userInfo().username),
     pickFolder: async (purpose) => {
       const options: Electron.OpenDialogOptions = {
         title:

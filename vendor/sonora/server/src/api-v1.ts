@@ -12,6 +12,10 @@ import { registerCatalogAndCoverRoutes } from './api-v1/catalog-routes.js';
 import { registerCollectionsRoutes } from './api-v1/collections-routes.js';
 import { registerJamAndPartyRoutes } from './api-v1/jam-routes.js';
 import { registerPlaylistsAndDiscoveryRoutes } from './api-v1/playlists-routes.js';
+import {
+  createRemotePlayerCatalog,
+  registerRemotePlayerRoutes,
+} from './api-v1/remote-player-routes.js';
 import { registerRadioRoutes } from './api-v1/radio-routes.js';
 import { registerSpokenRoutes } from './api-v1/spoken-routes.js';
 import {
@@ -28,6 +32,7 @@ import {
   buildRendererQueue,
   registerUpnpRemoteRoutes,
 } from './api-v1/upnp-remote-routes.js';
+import { RemotePlayerHub } from './remote-players.js';
 import { createUpnpControlPoint } from './upnp-control-point.js';
 import { registerUserMediaRoutes } from './api-v1/user-media-routes.js';
 import { JamSessionManager } from './jam.js';
@@ -157,6 +162,13 @@ export function registerApiV1Routes(
   const upnpControlPoint =
     options.upnpControlPoint ?? createUpnpControlPoint({ logger: app.log });
 
+  const remotePlayers = new RemotePlayerHub({
+    catalog: createRemotePlayerCatalog(repos),
+  });
+  app.addHook('preClose', async () => {
+    remotePlayers.close();
+  });
+
   const ctx: ApiV1RouteContext = {
     app,
     config,
@@ -177,6 +189,7 @@ export function registerApiV1Routes(
       : {}),
     radioRelayManager,
     upnpControlPoint,
+    remotePlayers,
     lanHttps: options.lanHttps,
     onlineMetadataClient: options.onlineMetadataClient,
     ensureCatalogAnalyzedIfIdle,
@@ -190,6 +203,7 @@ export function registerApiV1Routes(
   registerJamAndPartyRoutes(ctx);
   registerRadioRoutes(ctx);
   registerUpnpRemoteRoutes(ctx);
+  registerRemotePlayerRoutes(ctx);
   if (options.backups) registerBackupRoutes(ctx, options.backups);
 
   const spoken = new SpokenService({

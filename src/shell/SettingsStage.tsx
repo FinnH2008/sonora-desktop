@@ -149,6 +149,16 @@ export function SettingsStage({
           <>
             <Row index={0}>
               <Switch
+                label="Vom Handy steuern"
+                description={`Öffnest du Sonora am Handy, steht „${state.deviceName}“ dort als Lautsprecher zur Wahl. Das gilt für alle Geräte, auf denen du mit deinem Konto angemeldet bist.`}
+                checked={settings.asSpeaker}
+                onChange={(asSpeaker) => {
+                  onAction('settings', { asSpeaker });
+                }}
+              />
+            </Row>
+            <Row index={0}>
+              <Switch
                 label="Offline-Modus"
                 description="Die App fragt den Server nicht und zeigt nur, was im Koffer liegt."
                 checked={state.connection === 'chosen'}

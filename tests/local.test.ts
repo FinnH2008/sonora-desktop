@@ -87,6 +87,7 @@ function start(): Desktop {
     {
       version: '1.0.0',
       userName: 'Mia',
+      deviceName: 'Arbeitszimmer',
       fetch,
       seal: () => null,
       unseal: () => null,

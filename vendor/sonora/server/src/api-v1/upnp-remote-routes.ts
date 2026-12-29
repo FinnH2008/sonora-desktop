@@ -12,6 +12,7 @@ import {
   type User,
   ValidationError,
 } from '@sonora/core';
+import type { FastifyRequest } from 'fastify';
 import { detectLanIpv4ForPeer } from '../dlna.js';
 import {
   resolveRadioContentType,
@@ -25,6 +26,10 @@ import {
   resolveOutboundLanIpv4,
   type UpnpCastMediaPayload,
 } from '../upnp-control-point.js';
+import {
+  createRemotePlayerRemote,
+  isRemotePlayer,
+} from './remote-player-routes.js';
 import {
   type ApiV1RouteContext,
   assertTrackLibraryAccess,
@@ -257,22 +262,36 @@ export function registerUpnpRemoteRoutes(ctx: ApiV1RouteContext): void {
     requireAuth,
     requireAdmin,
     upnpControlPoint,
+    remotePlayers,
   } = ctx;
+  const ownApps = createRemotePlayerRemote(ctx);
+  const withOwnApps = (
+    request: FastifyRequest,
+    found: ReturnType<typeof upnpControlPoint.listRenderers>,
+  ) => ({
+    ...found,
+    renderers: [
+      ...remotePlayers.list(authenticateRequest(request).user.id),
+      ...found.renderers,
+    ],
+  });
 
   app.get(
     '/api/v1/upnp/renderers',
     { preHandler: requireAuth },
-    async (_request, reply) => {
-      return reply.status(200).send(upnpControlPoint.listRenderers());
+    async (request, reply) => {
+      return reply
+        .status(200)
+        .send(withOwnApps(request, upnpControlPoint.listRenderers()));
     },
   );
 
   app.post(
     '/api/v1/upnp/renderers/discover',
     { preHandler: requireAuth },
-    async (_request, reply) => {
+    async (request, reply) => {
       const discovered = await upnpControlPoint.discoverRenderers();
-      return reply.status(200).send(discovered);
+      return reply.status(200).send(withOwnApps(request, discovered));
     },
   );
 
@@ -305,7 +324,10 @@ export function registerUpnpRemoteRoutes(ctx: ApiV1RouteContext): void {
     '/api/v1/upnp/renderers/:id/status',
     { preHandler: requireAuth },
     async (request, reply) => {
-      const status = await upnpControlPoint.getStatus(request.params.id);
+      const { id } = request.params;
+      const status = isRemotePlayer(id)
+        ? remotePlayers.getStatus(authenticateRequest(request).user.id, id)
+        : await upnpControlPoint.getStatus(id);
       return reply.status(200).send(status);
     },
   );
@@ -320,6 +342,16 @@ export function registerUpnpRemoteRoutes(ctx: ApiV1RouteContext): void {
         throw new ValidationError(
           parsed.error.issues[0]?.message ?? 'Ungültige Cast-Anfrage',
         );
+      }
+      const { id } = request.params;
+      if (isRemotePlayer(id)) {
+        const status = await ownApps.cast(
+          request,
+          authCtx.user,
+          id,
+          parsed.data,
+        );
+        return reply.status(200).send(status);
       }
 
       const targetRenderer = upnpControlPoint
@@ -402,6 +434,20 @@ export function registerUpnpRemoteRoutes(ctx: ApiV1RouteContext): void {
           parsed.error.issues[0]?.message ?? 'Ungültige Queue-Cast-Anfrage',
         );
       }
+      const { id } = request.params;
+      if (isRemotePlayer(id)) {
+        const status = await ownApps.castQueue(
+          request,
+          authCtx.user,
+          id,
+          parsed.data,
+        );
+        return reply.status(200).send({
+          status,
+          queuedCount: parsed.data.trackIds.length,
+          nextQueued: true,
+        });
+      }
 
       const targetRenderer = upnpControlPoint
         .listRenderers()
@@ -429,7 +475,10 @@ export function registerUpnpRemoteRoutes(ctx: ApiV1RouteContext): void {
     { preHandler: requireAuth },
     async (request, reply) => {
       const authCtx = authenticateRequest(request);
-      const queue = upnpControlPoint.getQueue(request.params.id);
+      const { id } = request.params;
+      const queue = isRemotePlayer(id)
+        ? remotePlayers.getQueue(authCtx.user.id, id)
+        : upnpControlPoint.getQueue(id);
       if (!queue) {
         throw new NotFoundError('Auf diesem Gerät liegt keine Warteschlange');
       }
@@ -463,6 +512,16 @@ export function registerUpnpRemoteRoutes(ctx: ApiV1RouteContext): void {
           parsed.error.issues[0]?.message ?? 'Ungültige Warteschlange',
         );
       }
+      const { id } = request.params;
+      if (isRemotePlayer(id)) {
+        const status = await ownApps.updateQueue(
+          request,
+          authCtx.user,
+          id,
+          parsed.data,
+        );
+        return reply.status(200).send(status);
+      }
       const targetRenderer = upnpControlPoint
         .listRenderers()
         .renderers.find((r) => r.id === request.params.id);
@@ -492,10 +551,15 @@ export function registerUpnpRemoteRoutes(ctx: ApiV1RouteContext): void {
           parsed.error.issues[0]?.message ?? 'Ungültiger UPnP-Befehl',
         );
       }
-      const status = await upnpControlPoint.sendCommand(
-        request.params.id,
-        parsed.data,
-      );
+      const { id } = request.params;
+      const status = isRemotePlayer(id)
+        ? await ownApps.command(
+            request,
+            authenticateRequest(request).user,
+            id,
+            parsed.data,
+          )
+        : await upnpControlPoint.sendCommand(id, parsed.data);
       return reply.status(200).send(status);
     },
   );

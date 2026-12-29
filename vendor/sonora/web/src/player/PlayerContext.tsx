@@ -10,6 +10,7 @@ import {
   getBuiltInAudioPresetEntry,
   type JamDriftCorrectionResult,
   normalizeAudioPresetDefinition,
+  type SoundSettings,
   type TenBandEqState,
   type Track,
   type TrackAudioFeatures,
@@ -97,6 +98,13 @@ import {
   type StreamFormatProfile,
 } from './queue.js';
 import type { JamPlaybackRemote } from './jam-remote.js';
+import {
+  type RemoteActions,
+  type RemoteSender,
+  useRemoteOrders,
+} from './useRemoteOrders.js';
+import { isSonoraApp, useRemoteSound } from './useRemoteSound.js';
+import { type PlayerSnapshot, withModes } from './remote-orders.js';
 import { type SpeakerEvents, useSpeakerLink } from './useSpeakerLink.js';
 
 export {
@@ -196,6 +204,10 @@ export interface PlayerContextValue {
   activeCustomPresetId: string | null;
   effectIntensityPercent: number;
   isEffectBypassed: boolean;
+  /** Wirken Filter dort, wo die Musik gerade spielt? */
+  hasEffects: boolean;
+  /** Das Gerät, das diesen Player gerade fernsteuert. */
+  remoteSender: RemoteSender | null;
   resolvedEffectSpec: ResolvedAudioGraphSpec;
   customPresets: CustomAudioPreset[];
   selectBuiltInPreset: (presetId: BuiltInAudioPresetId) => void;
@@ -435,6 +447,8 @@ export function PlayerProvider({
     events: speakerEventsRef,
   });
   const { isRemote, isRemoteRef } = link;
+  /** Lautsprecher im Regal kennen keine Filter, ein anderes Sonora schon. */
+  const hasEffects = !isRemote || isSonoraApp(link.speaker);
 
   const getPositionSec = useCallback(
     () => (isRemoteRef.current ? link.readPosition() : readLocalPosition()),
@@ -1306,7 +1320,7 @@ export function PlayerProvider({
     (sheetTab === 'lyrics' ||
       (activePreset.presetId === 'mono-karaoke' &&
         !isEffectBypassed &&
-        !isRemote));
+        hasEffects));
   needsLyricsRef.current = needsLyrics;
 
   // Lazy-fetch synchronized/plain lyrics only while they are visible
@@ -1425,7 +1439,7 @@ export function PlayerProvider({
 
   // Sleep timer countdown interval
   const setSleepTimer = useCallback(
-    (option: SleepTimerOption) => {
+    (option: number | 'off' | 'end-of-track') => {
       if (isRemoteRef.current) {
         if (typeof option === 'number') link.setSleepTimer('timed', option);
         else link.setSleepTimer(option, null);
@@ -1452,7 +1466,7 @@ export function PlayerProvider({
       setSleepTimerEndsAtMs(endsAt);
       setSleepTimerSnapshotSec(initialSec);
       setSleepTimerRemainingSec(initialSec);
-      pushToast(`Schlaf-Timer: ${String(option)} Minuten`, 'info');
+      pushToast(`Schlaf-Timer: ${String(Math.round(option))} Minuten`, 'info');
     },
     [isRemoteRef, link, pushToast],
   );
@@ -2386,36 +2400,51 @@ export function PlayerProvider({
 
   const activeCustomPresetIdRef = useRef(activeCustomPresetId);
   activeCustomPresetIdRef.current = activeCustomPresetId;
+  const applySound = useCallback((next: SoundSettings) => {
+    activePresetRef.current = next.definition;
+    isEffectBypassedRef.current = next.isBypassed;
+    effectIntensityPercentRef.current = next.intensityPercent;
+    setActivePreset(next.definition);
+    setActiveCustomPresetId(next.customPresetId);
+    setEffectIntensityPercentState(next.intensityPercent);
+    setIsEffectBypassed(next.isBypassed);
+  }, []);
   const borrowSound = useCallback(
     (definition: AudioEffectPresetDefinition) => {
-      const apply = (
-        preset: AudioEffectPresetDefinition,
-        customId: string | null,
-        intensity: number,
-        isBypassed: boolean,
-      ) => {
-        activePresetRef.current = preset;
-        isEffectBypassedRef.current = isBypassed;
-        effectIntensityPercentRef.current = intensity;
-        setActivePreset(preset);
-        setActiveCustomPresetId(customId);
-        setEffectIntensityPercentState(intensity);
-        setIsEffectBypassed(isBypassed);
+      const before: SoundSettings = {
+        definition: activePresetRef.current,
+        customPresetId: activeCustomPresetIdRef.current,
+        intensityPercent: effectIntensityPercentRef.current,
+        isBypassed: isEffectBypassedRef.current,
       };
-      const before = [
-        activePresetRef.current,
-        activeCustomPresetIdRef.current,
-        effectIntensityPercentRef.current,
-        isEffectBypassedRef.current,
-      ] as const;
       primeDspGraphOnGesture(definition.presetId !== 'off');
-      apply(normalizeAudioPresetDefinition(definition), null, 100, false);
+      applySound({
+        definition: normalizeAudioPresetDefinition(definition),
+        customPresetId: null,
+        intensityPercent: 100,
+        isBypassed: false,
+      });
       return () => {
-        apply(...before);
+        applySound(before);
       };
     },
-    [primeDspGraphOnGesture],
+    [applySound, primeDspGraphOnGesture],
   );
+  const sound = useMemo<SoundSettings>(
+    () => ({
+      definition: activePreset,
+      customPresetId: activeCustomPresetId,
+      intensityPercent: effectIntensityPercent,
+      isBypassed: isEffectBypassed,
+    }),
+    [
+      activeCustomPresetId,
+      activePreset,
+      effectIntensityPercent,
+      isEffectBypassed,
+    ],
+  );
+  useRemoteSound(sound, applySound);
 
   const applyEqStageNorm = useCallback(
     (normX: number, normY: number) => {
@@ -3439,10 +3468,12 @@ export function PlayerProvider({
     ],
   );
 
+  /** Ein anderes Sonora zählt selbst mit, was dort gehört wird. */
+  const countsThere = isSonoraApp(link.speaker);
   speakerEventsRef.current = {
     onTick: (seconds) => {
       const cur = currentItemRef.current;
-      if (!cur || activeRadioStationRef.current) return;
+      if (countsThere || !cur || activeRadioStationRef.current) return;
       if (
         listenMeterRef.current.isHeard(
           cur.queueItemId,
@@ -3460,6 +3491,7 @@ export function PlayerProvider({
       }
     },
     onTitleEnded: (item) => {
+      if (countsThere) return;
       recordScrobble(item, true, item.track.durationMs);
       flushPlaybackProgress(item, item.track.durationMs, true);
     },
@@ -3496,6 +3528,102 @@ export function PlayerProvider({
       hasHydratedPlayerStateRef.current = true;
     },
   };
+
+  const readPlayerRef = useRef<(() => PlayerSnapshot) | null>(null);
+  readPlayerRef.current = () => ({
+    queue: queueRef.current,
+    stationId: activeRadioStationRef.current?.id ?? null,
+    isPlaying,
+    hasRunOut: isRunOut,
+    positionSec: getPositionSec(),
+    speed: isRemote ? 1 : (getActiveAudioElement()?.playbackRate ?? 1),
+    volumePercent: isRemote ? link.volumePercent : volumePercent,
+    isMuted: isRemote ? link.isMuted : isMuted,
+    sleepMode: sleepTimerMode,
+    sleepRemainingSec:
+      sleepTimerEndsAtMs === null
+        ? null
+        : (sleepTimerEndsAtMs - Date.now()) / 1000,
+    sound,
+  });
+  const remoteActionsRef = useRef<RemoteActions | null>(null);
+  remoteActionsRef.current = {
+    start: (music) => {
+      cancelActiveCrossfade();
+      void effectsControllerRef.current?.resumeOnGesture();
+      queueStartedByUserRef.current = true;
+      hasHydratedPlayerStateRef.current = true;
+      leaveJamSync();
+      setStation(null);
+      pendingSeekSecRef.current =
+        music.positionSec > 0.5 ? music.positionSec : null;
+      setPositionSec(Math.floor(music.positionSec));
+      queueRef.current = music.queue;
+      setQueue(music.queue);
+      setIsPlaying(music.autoPlay);
+    },
+    setQueue: (next) => {
+      queueRef.current = next;
+      setQueue(next);
+    },
+    playStation: playRadioStation,
+    play: () => {
+      if (!isPlaying) togglePlayPause();
+    },
+    pause: () => {
+      if (isPlaying) togglePlayPause();
+    },
+    next: nextTrack,
+    previous: prevTrack,
+    jump: selectQueueIndex,
+    seek: seekToSeconds,
+    setVolume: setVolumePercent,
+    setMuted: (next) => {
+      if (next !== (isRemote ? link.isMuted : isMuted)) toggleMute();
+    },
+    sleep: setSleepTimer,
+    setSound: (next) => {
+      primeDspGraphOnGesture(
+        next.definition.presetId !== 'off' && !next.isBypassed,
+      );
+      applySound({
+        ...next,
+        definition: normalizeAudioPresetDefinition(next.definition),
+      });
+    },
+    toQueue: (tracks, index, modes) =>
+      withModes(
+        setQueueTracks(queueRef.current, [...tracks], index),
+        modes.repeat,
+        modes.shuffle,
+      ),
+  };
+  const { sender: remoteSender, tellOthers } = useRemoteOrders({
+    isBlocked: isSonoraApp(link.speaker),
+    readPlayer: readPlayerRef,
+    actions: remoteActionsRef,
+  });
+  // Wer zum ersten Mal mitsteuert, stellt sich kurz vor.
+  const senderName = remoteSender?.name ?? null;
+  useEffect(() => {
+    if (senderName) {
+      pushToast(`${senderName} steuert mit`, 'info', { icon: 'remote' });
+    }
+  }, [pushToast, senderName]);
+  useEffect(tellOthers, [
+    activeRadioStation,
+    isMuted,
+    isPlaying,
+    isRunOut,
+    link.isMuted,
+    link.volumePercent,
+    queue,
+    sleepTimerEndsAtMs,
+    sleepTimerMode,
+    sound,
+    tellOthers,
+    volumePercent,
+  ]);
 
   const renderDeckElement = (deckIndex: 0 | 1) => (
     <audio
@@ -3702,7 +3830,9 @@ export function PlayerProvider({
       activePreset,
       activeCustomPresetId,
       effectIntensityPercent,
-      isEffectBypassed: isEffectBypassed || isRemote,
+      isEffectBypassed: isEffectBypassed || !hasEffects,
+      hasEffects,
+      remoteSender,
       resolvedEffectSpec,
       customPresets,
       selectBuiltInPreset,
@@ -3876,7 +4006,8 @@ export function PlayerProvider({
               activeCustomPresetId={activeCustomPresetId}
               customPresets={customPresets}
               effectIntensityPercent={effectIntensityPercent}
-              isEffectBypassed={isEffectBypassed || isRemote}
+              isEffectBypassed={isEffectBypassed || !hasEffects}
+              hasEffects={hasEffects}
               resolvedEffectSpec={resolvedEffectSpec}
               platformCaps={platformCaps}
               sampleSpectrumBars={sampleSpectrumBars}

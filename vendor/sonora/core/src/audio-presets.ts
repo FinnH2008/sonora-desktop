@@ -48,6 +48,34 @@ export type AudioEffectPresetDefinition = z.infer<
   typeof AudioEffectPresetDefinitionSchema
 >;
 
+/** The sound as shaped in a player, with every control where it stands. */
+export const SoundSettingsSchema = z.object({
+  definition: AudioEffectPresetDefinitionSchema,
+  customPresetId: z.string().max(100).nullable(),
+  intensityPercent: z.number().min(0).max(100),
+  isBypassed: z.boolean(),
+});
+export type SoundSettings = z.infer<typeof SoundSettingsSchema>;
+
+export function areSoundsEqual(
+  a: SoundSettings | null,
+  b: SoundSettings | null,
+): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  const before = a.definition.parameters;
+  const after = b.definition.parameters;
+  const names = Object.keys(before);
+  return (
+    a.customPresetId === b.customPresetId &&
+    a.isBypassed === b.isBypassed &&
+    a.intensityPercent === b.intensityPercent &&
+    a.definition.presetId === b.definition.presetId &&
+    names.length === Object.keys(after).length &&
+    names.every((name) => before[name] === after[name])
+  );
+}
+
 export interface BuiltInAudioPresetCatalogEntry {
   presetId: BuiltInAudioPresetId;
   name: string;

@@ -63,6 +63,14 @@ Oben rechts auf **CDs** klicken oder im Menü eines Albums oder einer Playlist �
 
 Geprüft wird das bei jeder Änderung auf Windows mit einem nachgebauten Laufwerk, das jeden Befehl prüft und die CD danach wieder ausliest.
 
+## Vom Handy steuern
+
+Ist die App mit deinem Server verbunden, steht dieser PC auf dem Handy unter „Wo spielt die Musik?“. Von dort steuerst du Titel, Lautstärke, Warteschlange, Schlaf-Timer und Filter, oder du schickst die Musik vom Handy hierher und wieder zurück.
+
+- Beide Geräte müssen mit demselben Konto angemeldet sein, andere Konten sehen den PC nicht.
+- Der Server braucht dafür Sonora 1.12.0. Ports am PC sind nicht nötig, alles läuft über den Server.
+- Ausschalten lässt es sich in den Einstellungen der App unter „Vom Handy steuern“.
+
 ## AirPlay
 
 Oben rechts auf **Lautsprecher** klicken, dann auf ein Gerät im Heimnetz, gern auch auf mehrere zugleich. Zu hören ist genau das, was sonst aus dem Rechner käme, also auch Filter und Equalizer.

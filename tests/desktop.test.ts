@@ -2,7 +2,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { RemotePlayerIdSchema } from '@sonora/core';
 import { Desktop } from '../src/main/desktop.js';
+import { nameDevice } from '../src/main/device-name.js';
 import { SettingsStore } from '../src/main/settings.js';
 import type { DesktopState } from '../src/shared/state.js';
 import { FakeSonora } from './fake-sonora.js';
@@ -18,6 +20,7 @@ function start(): Desktop {
     {
       version: '1.0.0',
       userName: 'Mia',
+      deviceName: 'Arbeitszimmer',
       pickFolder: () => Promise.resolve(null),
       launchEngine: () => {
         throw new Error('Hier gibt es einen Server.');
@@ -109,6 +112,42 @@ describe('Anmelden', () => {
     const response = await post('/__desktop/connect', { address: 'weg.test' });
     expect(response.status).toBe(400);
     expect(await response.text()).toContain('antwortet niemand');
+  });
+});
+
+describe('Lautsprecher für das Handy', () => {
+  it('bietet sich erst nach der Anmeldung an und bleibt derselbe', async () => {
+    expect(desktop.state.speakerOffer).toBeNull();
+    await signIn();
+    const offer = desktop.state.speakerOffer;
+    expect(offer?.name).toBe('Arbeitszimmer');
+    expect(RemotePlayerIdSchema.safeParse(offer?.id).success).toBe(true);
+    await desktop.close();
+    expect(server.requests.at(-1)).toMatchObject({
+      method: 'DELETE',
+      path: `/api/v1/remote-players/${offer?.id ?? ''}`,
+    });
+    desktop = start();
+    expect(desktop.state.speakerOffer).toEqual(offer);
+  });
+
+  it('verschwindet auf Wunsch und ohne Verbindung', async () => {
+    await signIn();
+    await post('/__desktop/settings', { asSpeaker: false });
+    expect(desktop.state.speakerOffer).toBeNull();
+    await post('/__desktop/settings', { asSpeaker: true });
+    expect(desktop.state.speakerOffer).not.toBeNull();
+    await goOffline();
+    expect(desktop.state.speakerOffer).toBeNull();
+  });
+
+  it('klingt nicht nach einem Namen, den sich Windows ausgedacht hat', () => {
+    expect(nameDevice('Arbeitszimmer', 'Mia')).toBe('Arbeitszimmer');
+    expect(nameDevice('mia-pc.fritz.box', 'Mia')).toBe('mia-pc');
+    expect(nameDevice('DESKTOP-4F2K19Q', 'Mia')).toBe('PC von Mia');
+    expect(nameDevice('LAPTOP-QX81', 'Mia')).toBe('Laptop von Mia');
+    expect(nameDevice('localhost', '')).toBe('PC');
+    expect(nameDevice('x'.repeat(90), 'Mia')).toHaveLength(60);
   });
 });
 

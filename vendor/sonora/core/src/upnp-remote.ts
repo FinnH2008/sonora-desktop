@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { SoundSettingsSchema } from './audio-presets.js';
 import type { Track } from './domain.js';
 
 export const UpnpRendererProfileSchema = z.enum([
@@ -9,6 +10,8 @@ export const UpnpRendererProfileSchema = z.enum([
   'denon-heos',
   'sonos-speaker',
   'generic-hifi',
+  /** Another Sonora app of the same account, see remote-player.ts. */
+  'sonora-app',
 ]);
 export type UpnpRendererProfile = z.infer<typeof UpnpRendererProfileSchema>;
 
@@ -88,6 +91,8 @@ export const UpnpRendererStatusSchema = z.object({
   radioStationId: z.string().nullable(),
   sleepMode: UpnpSleepModeSchema,
   sleepRemainingSec: z.number().int().min(0).nullable(),
+  /** The filter that shapes the sound there (null = this speaker has none). */
+  sound: SoundSettingsSchema.nullable(),
   updatedAt: z.string(),
 });
 export type UpnpRendererStatus = z.infer<typeof UpnpRendererStatusSchema>;
@@ -174,6 +179,8 @@ export const UpnpCommandRequestSchema = z.discriminatedUnion('command', [
     mode: UpnpSleepModeSchema,
     minutes: z.number().min(1).max(720).optional(),
   }),
+  /** Only for renderers that report a `sound`. */
+  z.object({ command: z.literal('sound'), sound: SoundSettingsSchema }),
   /** Stops the renderer and forgets its Sonora queue. */
   z.object({ command: z.literal('release') }),
 ]);
@@ -196,6 +203,7 @@ const PROFILE_LABELS: Record<UpnpRendererProfile, string> = {
   'denon-heos': 'Denon / Marantz HEOS',
   'sonos-speaker': 'Sonos',
   'generic-hifi': 'UPnP Hi-Fi Renderer',
+  'sonora-app': 'Sonora für Windows',
 };
 
 export function getUpnpRendererProfileLabel(

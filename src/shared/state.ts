@@ -31,6 +31,8 @@ export interface DesktopSettings {
   quality: DownloadQuality;
   closeToTray: boolean;
   autostart: boolean;
+  /** Andere Geräte des Kontos dürfen diesen PC als Lautsprecher wählen. */
+  asSpeaker: boolean;
   /** Neue Fassungen von selbst laden und beim Beenden einspielen. */
   autoUpdate: boolean;
 }
@@ -100,6 +102,10 @@ export interface DesktopState {
   update: UpdateState | null;
   connection: Connection;
   userName: string | null;
+  /** So heißt dieser PC auf den anderen Geräten. */
+  deviceName: string;
+  /** `null`, solange ihn dort niemand wählen kann. */
+  speakerOffer: { id: string; name: string } | null;
   collections: CollectionView[];
   transfer: {
     waiting: number;

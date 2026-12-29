@@ -18,6 +18,8 @@ import {
   launchCoverFlight,
   PLAYER_COVER_FLIGHT,
 } from '../components/CoverFlight.js';
+import { ElsewhereStrip } from '../features/remote/ElsewhereStrip.js';
+import { RemoteSenderMark } from '../features/remote/RemoteSenderMark.js';
 import { usePlayer, usePlayerTime } from '../player/PlayerContext.js';
 import {
   NextIcon,
@@ -217,6 +219,7 @@ export function GlassDock({ tabs, worldTint }: GlassDockProps) {
         boxShadow: '0 20px 44px rgba(0,0,0,0.5)',
       }}
     >
+      <ElsewhereStrip />
       <AnimatePresence initial={false}>
         {hasNowPlaying ? (
           <motion.div
@@ -320,6 +323,7 @@ export function GlassDock({ tabs, worldTint }: GlassDockProps) {
                 </div>
               </button>
 
+              <RemoteSenderMark sender={player.remoteSender} />
               <DockVolume />
               <motion.button
                 type="button"
@@ -424,7 +428,7 @@ export function GlassDock({ tabs, worldTint }: GlassDockProps) {
             >
               {tab.icon}
               {tab.badge ? (
-                <span className="absolute -right-2 -top-1 rounded-full bg-[var(--st-accent)] px-1 text-[9px] leading-[14px] text-[#1a0d06]">
+                <span className="absolute -right-2 -top-1 rounded-full bg-[var(--st-accent)] px-1 text-[9px] leading-[14px] text-[var(--sn-accent-contrast)]">
                   {tab.badge}
                 </span>
               ) : null}

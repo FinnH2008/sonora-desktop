@@ -3,6 +3,7 @@ import type { RoomRoute } from '../spoken/route.js';
 
 /** Worum es auf einer Platte geht; danach richtet sich ihre Hülle. */
 export type SleeveMotif =
+  | 'signal'
   | 'tube'
   | 'disc'
   | 'lamp'
@@ -54,6 +55,62 @@ export interface NewsRecord {
  * fehl.
  */
 export const NEWS: readonly NewsRecord[] = [
+  {
+    version: '1.12',
+    title: 'Vom Sofa aus',
+    date: '2026-12-29',
+    motif: 'signal',
+    sideA: [
+      {
+        since: '1.12.0',
+        title: 'Dein PC steht jetzt mit in der Liste',
+        text: 'Läuft auf dem Rechner die Windows-App, findest du ihn unter „Wo spielt die Musik?“ bei den Lautsprechern. Schick die Musik hin oder hol sie zurück, sie läuft an derselben Stelle weiter.',
+        only: 'web',
+        needsServer: true,
+      },
+      {
+        since: '1.12.0',
+        title: 'Hier übernehmen',
+        text: 'Spielt drüben schon etwas, fährt über dem Player ein kleiner Streifen mit deinem PC heraus. Ein Tipp auf „Steuern“, und dein Handy hat Titel, Lautstärke und Warteschlange in der Hand.',
+        only: 'web',
+        needsServer: true,
+      },
+      {
+        since: '1.12.0',
+        title: 'Steuer diesen PC mit dem Handy',
+        text: 'Öffne Sonora auf dem Handy, und dieser Rechner steht dort in der Geräteliste. Weiter, lauter, anderer Filter: Alles passiert hier, ohne dass du aufstehst. Die beiden finden sich über deinen Sonora-Server.',
+        only: 'desktop',
+      },
+      {
+        since: '1.12.0',
+        title: 'Du siehst, wer mitsteuert',
+        text: 'Hat ein Handy die Hand am Regler, leuchtet neben der Lautstärke ein kleines Zeichen. Wenn du das nicht möchtest, schalte „Vom Handy steuern“ in den Einstellungen der App aus.',
+        only: 'desktop',
+        needsServer: true,
+      },
+    ],
+    sideB: [
+      {
+        since: '1.12.0',
+        title: 'Filter wirken dort, wo die Musik spielt',
+        text: 'Steuerst du einen PC, stellt das Klang-Labor den Filter am PC ein. Kommt die Musik zurück, ist dein eigener Filter wieder da.',
+        needsServer: true,
+      },
+      {
+        since: '1.12.0',
+        title: 'Radio läuft weiter',
+        text: 'Verbindest du dich mit einem Lautsprecher, auf dem schon Radio läuft, bleibt der Sender an.',
+        needsServer: true,
+      },
+      {
+        since: '1.12.0',
+        title: 'Ein Name, den man erkennt',
+        text: 'Auf dem Handy heißt dieser Rechner so wie in Windows. Steht dort nur etwas wie „DESKTOP-4F7K2“, macht Sonora daraus „PC von“ und deinen Namen.',
+        only: 'desktop',
+        needsServer: true,
+      },
+    ],
+  },
   {
     version: '1.11',
     title: 'Im Gespräch',

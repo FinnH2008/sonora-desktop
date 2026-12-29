@@ -12,6 +12,7 @@ import {
 import { Button, Disclosure, Sheet } from '../../design-system/components.js';
 import { SheetAction } from '../../design-system/Sheet.js';
 import { usePlayer } from '../../player/PlayerContext.js';
+import { isSonoraApp } from '../../player/useRemoteSound.js';
 import { SPRING, staggerDelay } from '../../studio/motion.js';
 import { triggerHapticFeedback } from '../../utils/gestures.js';
 import { SpeakerBody } from './SpeakerBody.js';
@@ -143,6 +144,14 @@ function CastPanel({
                   profile={styleOf(speaker)}
                   isPlaying={player.isPlaying && !player.isMuted}
                   volume={player.volumePercent}
+                  coverSrc={
+                    player.currentItem?.track.coverArtPath
+                      ? sonoraApi.getCoverUrl(
+                          player.currentItem.track.id,
+                          '256',
+                        )
+                      : null
+                  }
                   className="w-full"
                 />
               </VolumeRing>
@@ -221,7 +230,7 @@ function CastPanel({
         </div>
       </div>
 
-      {speaker ? (
+      {speaker && !isSonoraApp(speaker) ? (
         <Disclosure title="Aussehen des Lautsprechers">
           <div
             role="group"

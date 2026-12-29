@@ -529,6 +529,129 @@ function Standard({ id, light }: BodyProps) {
   );
 }
 
+/** Ein Bildschirm auf seinem Fuß, darauf dreht sich die Platte. */
+function Computer({ id, light, coverSrc }: BodyProps) {
+  return (
+    <>
+      <defs>
+        <linearGradient id={`${id}-frame`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#6c6870" />
+          <stop offset="0.4" stopColor="#2f2c33" />
+          <stop offset="1" stopColor="#141217" />
+        </linearGradient>
+        <radialGradient id={`${id}-room`} cx="0.3" cy="0.45" r="0.95">
+          <stop offset="0" stopColor={light} stopOpacity="0.72" />
+          <stop offset="0.5" stopColor="#6b2f3f" />
+          <stop offset="1" stopColor="#1a1220" />
+        </radialGradient>
+        <linearGradient id={`${id}-foot`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#1b191e" />
+          <stop offset="1" stopColor="#5c5860" />
+        </linearGradient>
+        <radialGradient id={`${id}-shine`} cx="0.5" cy="0.5" r="0.5">
+          <stop offset="0" stopColor={light} stopOpacity="0.55" />
+          <stop offset="1" stopColor={light} stopOpacity="0" />
+        </radialGradient>
+        <clipPath id={`${id}-label`}>
+          <circle cx="86" cy="87" r="19" />
+        </clipPath>
+        <clipPath id={`${id}-screen`}>
+          <rect x="21" y="29" width="198" height="116" rx="7" />
+        </clipPath>
+      </defs>
+      <ellipse
+        className="spk-led"
+        cx="120"
+        cy="198"
+        rx="96"
+        ry="14"
+        fill={`url(#${id}-shine)`}
+      />
+      <path d="M103 150h34l5 42h-44z" fill={`url(#${id}-foot)`} />
+      <rect x="72" y="189" width="96" height="9" rx="4.5" fill="#37343b" />
+      <rect x="74" y="189" width="92" height="2" rx="1" fill="#8d8892" />
+      <rect
+        x="14"
+        y="22"
+        width="212"
+        height="134"
+        rx="13"
+        fill={`url(#${id}-frame)`}
+      />
+      <rect
+        x="15"
+        y="23"
+        width="210"
+        height="132"
+        rx="12"
+        fill="none"
+        stroke="#fff"
+        strokeOpacity="0.2"
+        strokeWidth="1.5"
+      />
+      <g clipPath={`url(#${id}-screen)`}>
+        <rect x="21" y="29" width="198" height="116" fill="#0d0b10" />
+        <g className="spk-screen">
+          <rect
+            x="21"
+            y="29"
+            width="198"
+            height="116"
+            fill={`url(#${id}-room)`}
+          />
+          <circle cx="86" cy="89" r="47" fill="#000" opacity="0.35" />
+          <g className="spk-disc">
+            <circle cx="86" cy="87" r="46" fill="#121014" />
+            {[40, 34, 28].map((radius) => (
+              <circle
+                key={radius}
+                cx="86"
+                cy="87"
+                r={radius}
+                fill="none"
+                stroke="#fff"
+                strokeOpacity="0.13"
+              />
+            ))}
+            {/* Der Lichtstreif auf den Rillen macht die Drehung sichtbar. */}
+            <path
+              d="M86 87 62 48a46 46 0 0 1 24-7zM86 87l24 39a46 46 0 0 1-24 7z"
+              fill="#fff"
+              opacity="0.12"
+            />
+            <circle cx="86" cy="87" r="19" fill={light} />
+            {coverSrc ? (
+              <image
+                href={coverSrc}
+                x="67"
+                y="68"
+                width="38"
+                height="38"
+                preserveAspectRatio="xMidYMid slice"
+                clipPath={`url(#${id}-label)`}
+              />
+            ) : null}
+            <circle cx="86" cy="87" r="2.6" fill="#121014" />
+          </g>
+          <Bars x={148} y={62} width={58} height={40} color="#fff" />
+          <rect
+            x="148"
+            y="112"
+            width="56"
+            height="4"
+            rx="2"
+            fill="#fff"
+            opacity="0.3"
+          />
+          <rect x="148" y="112" width="24" height="4" rx="2" fill="#fff" />
+        </g>
+        <path d="M21 29h92l-56 116h-36z" fill="#fff" opacity="0.06" />
+      </g>
+      <circle className="spk-led" cx="120" cy="150.5" r="1.8" fill={light} />
+    </>
+  );
+}
+
 function drawBody(profile: UpnpRendererProfile, props: BodyProps): ReactNode {
   switch (profile) {
     case 'devialet-phantom':
@@ -545,6 +668,8 @@ function drawBody(profile: UpnpRendererProfile, props: BodyProps): ReactNode {
       return <Stein {...props} />;
     case 'generic-hifi':
       return <Standard {...props} />;
+    case 'sonora-app':
+      return <Computer {...props} />;
   }
 }
 

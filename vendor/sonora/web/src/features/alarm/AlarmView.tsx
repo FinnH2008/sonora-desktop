@@ -23,6 +23,7 @@ import { type ChoiceOption, Select } from '../../design-system/Sheet.js';
 import { SPRING, staggerDelay } from '../../studio/motion.js';
 import { triggerHapticFeedback } from '../../utils/gestures.js';
 import { AddressForm, ScanNote } from '../remote/SpeakerParts.js';
+import { isSonoraApp } from '../../player/useRemoteSound.js';
 import { useUpnpCast } from '../remote/UpnpCastContext.js';
 import { AlarmSky } from './AlarmSky.js';
 import {
@@ -244,7 +245,10 @@ function AlarmEditor({
     useUpnpCast();
   useEffect(() => watch(), [watch]);
 
-  const speakers = renderers.filter((device) => device.supportsVolume);
+  // Ein Computer schläft nachts, wecken kann nur ein Lautsprecher.
+  const speakers = renderers.filter(
+    (device) => device.supportsVolume && !isSonoraApp(device),
+  );
   const rendererId =
     draft.rendererId ||
     (speakers.find((device) => device.id === speaker?.id) ?? speakers[0])?.id ||

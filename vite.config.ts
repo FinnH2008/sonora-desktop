@@ -12,6 +12,7 @@ const REPLACED = new Map([
   ['utils/app-features', 'src/web/app-features.ts'],
   ['player/offline-cache', 'src/web/offline-cache.ts'],
   ['utils/server-origin', 'src/web/server-origin.ts'],
+  ['utils/speaker-offer', 'src/web/speaker-offer.ts'],
   ['utils/pick-folder', 'src/web/pick-folder.ts'],
   ['utils/burn-disc', 'src/web/burn-disc.ts'],
   ['utils/own-ai', 'src/web/own-ai.ts'],

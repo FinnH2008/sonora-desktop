@@ -1,5 +1,13 @@
 # Änderungen
 
+## 1.12.0
+
+- Vom Handy steuern: Läuft hier Musik, zeigt Sonora auf dem Handy diesen PC an. Ein Tipp auf „Steuern“, und du hast Titel, Lautstärke, Warteschlange und Filter in der Hand. Umgekehrt schickst du Musik vom Handy hierher, sie läuft an derselben Stelle weiter.
+- Ein kleines Zeichen neben der Lautstärke zeigt, wenn ein Handy mitsteuert.
+- In der Geräteliste steht der PC so, wie er in Windows heißt. Aus Namen wie „DESKTOP-4F7K2“ wird „PC von“ und dein Name.
+- Wer das nicht möchte, schaltet „Vom Handy steuern“ in den Einstellungen der App aus.
+- Dafür braucht der Server Sonora 1.12.0.
+
 ## 1.11.0
 
 - Eine KI nur für diesen PC: In den Einstellungen der App stehen vier Röhren, von „Leicht“ bis „Sehr stark“. Such dir eine aus, Sonora lädt alles Nötige von selbst, und danach denkt die KI nur noch auf diesem Rechner, ohne Konto und ohne Cloud. Oder du lässt weiter den Server denken.

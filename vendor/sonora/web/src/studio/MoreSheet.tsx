@@ -269,7 +269,7 @@ export function MoreSheet({
                 {d.icon}
                 {(d.id === 'radio' && radioLive) ||
                 (d.id === 'jam' && partyLive) ? (
-                  <span className="rounded-full bg-[var(--st-accent)] px-1.5 text-[10px] font-bold leading-[16px] text-[#1a0d06]">
+                  <span className="rounded-full bg-[var(--st-accent)] px-1.5 text-[10px] font-bold leading-[16px] text-[var(--sn-accent-contrast)]">
                     Live
                   </span>
                 ) : null}

@@ -1,5 +1,6 @@
 import {
   MAX_UPNP_QUEUE_TRACKS,
+  type SoundSettings,
   type UpnpRendererStatus,
   type UpnpRepeatMode,
 } from '@sonora/core';
@@ -148,4 +149,24 @@ export function isSpeakerBusy(status: UpnpRendererStatus): boolean {
     status.transportState === 'PAUSED_PLAYBACK' ||
     status.transportState === 'TRANSITIONING'
   );
+}
+
+/**
+ * Merkt sich den eigenen Klang beim Wechsel auf ein anderes Sonora und gibt ihn
+ * erst zurück, wenn keines mehr spielt. Von PC zu PC bleibt er liegen.
+ */
+export function createOwnSoundKeeper() {
+  let own: SoundSettings | null = null;
+  return (
+    remoteId: string | null,
+    sound: SoundSettings,
+  ): SoundSettings | null => {
+    if (remoteId) {
+      own ??= sound;
+      return null;
+    }
+    const back = own;
+    own = null;
+    return back;
+  };
 }

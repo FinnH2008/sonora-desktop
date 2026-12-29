@@ -3066,7 +3066,7 @@ export function buildOpenApiV1Spec(
         get: {
           operationId: 'listUpnpRenderers',
           summary:
-            'List discovered LAN UPnP/DLNA MediaRenderers with detected hardware UI profile (Devialet Phantom, Teufel Radio, Yamaha Receiver, WiiM Streamer, Denon/Marantz HEOS, Sonos, Generic Hi-Fi)',
+            'List discovered LAN UPnP/DLNA MediaRenderers with detected hardware UI profile (Devialet Phantom, Teufel Radio, Yamaha Receiver, WiiM Streamer, Denon/Marantz HEOS, Sonos, Generic Hi-Fi), preceded by the Sonora apps of the same account that are running (profile sonora-app); all endpoints below accept both',
           security: [{ sessionCookie: [] }, { bearerApiKey: [] }],
           responses: {
             '200': { description: 'Discovered LAN UPnP renderers' },
@@ -3204,7 +3204,7 @@ export function buildOpenApiV1Spec(
         post: {
           operationId: 'sendUpnpRendererCommand',
           summary:
-            'Send a remote control command (play, pause, stop, next, previous, seek, volume, mute, jump, mode, sleep, release) to a LAN UPnP MediaRenderer; jump plays a queue position, mode sets repeat and shuffle, sleep pauses after minutes or at the end of the title, release stops and forgets the queue; next/previous move through the Sonora queue when one is active (previous restarts the title after 5 s)',
+            'Send a remote control command (play, pause, stop, next, previous, seek, volume, mute, jump, mode, sleep, sound, release) to a LAN UPnP MediaRenderer; sound sets the filter of a Sonora app; jump plays a queue position, mode sets repeat and shuffle, sleep pauses after minutes or at the end of the title, release stops and forgets the queue; next/previous move through the Sonora queue when one is active (previous restarts the title after 5 s)',
           security: [{ sessionCookie: [] }, { bearerApiKey: [] }],
           parameters: [
             {
@@ -3219,6 +3219,74 @@ export function buildOpenApiV1Spec(
             '404': { description: 'Renderer not found' },
             '502': { description: 'The renderer refused or did not answer' },
           },
+        },
+      },
+      '/api/v1/remote-players/{id}/orders': {
+        get: {
+          operationId: 'openRemotePlayer',
+          summary:
+            'Offer this Sonora app as a speaker to the other devices of the same account: an event stream that carries orders (event "order" with id, sender and what to play or do). The app is listed as long as the stream is open',
+          security: [{ sessionCookie: [] }, { bearerApiKey: [] }],
+          parameters: [
+            {
+              name: 'id',
+              in: 'path',
+              required: true,
+              schema: {
+                type: 'string',
+                pattern: '^sonora-app-[a-z0-9-]{8,64}$',
+              },
+            },
+            {
+              name: 'name',
+              in: 'query',
+              required: true,
+              schema: { type: 'string', maxLength: 60 },
+            },
+          ],
+          responses: {
+            '200': { description: 'Event stream with orders' },
+            '400': { description: 'Invalid id or missing name' },
+          },
+        },
+      },
+      '/api/v1/remote-players/{id}/report': {
+        put: {
+          operationId: 'reportRemotePlayer',
+          summary:
+            'Report what the app plays (state, position, volume, queue of up to 500 titles, filter). `answers` names the order this report confirms',
+          security: [{ sessionCookie: [] }, { bearerApiKey: [] }],
+          parameters: [
+            {
+              name: 'id',
+              in: 'path',
+              required: true,
+              schema: { type: 'string' },
+            },
+          ],
+          responses: {
+            '200': {
+              description:
+                'needsQueue is true when the report has to be repeated together with its titles',
+            },
+            '404': { description: 'The app has no open event stream' },
+          },
+        },
+      },
+      '/api/v1/remote-players/{id}': {
+        delete: {
+          operationId: 'closeRemotePlayer',
+          summary: 'Stop offering this app as a speaker',
+          security: [{ sessionCookie: [] }, { bearerApiKey: [] }],
+          parameters: [
+            {
+              name: 'id',
+              in: 'path',
+              required: true,
+              schema: { type: 'string' },
+            },
+          ],
+          responses: { '200': { description: 'No longer listed' } },
         },
       },
       '/api/v1/albums/{id}/artwork': {

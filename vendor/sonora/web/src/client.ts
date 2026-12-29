@@ -131,6 +131,7 @@ import type {
   LibraryInspectorResponse,
   OnlineMetadataSearchRequest,
   OnlineMetadataSearchResponse,
+  RemotePlayerReport,
   UpnpCastQueueRequest,
   UpnpCastRequest,
   UpnpCommandRequest,
@@ -2262,6 +2263,33 @@ export function createSonoraApiClient(options: SonoraClientOptions = {}) {
           method: 'POST',
           body: JSON.stringify(body),
         },
+      );
+    },
+
+    /** Ereignis-Strom, auf dem andere Geräte diesem hier Aufträge geben. */
+    getRemoteOrdersUrl(offer: { id: string; name: string }): string {
+      const qs = buildQuery({
+        name: offer.name,
+        apiKey: options.apiKey,
+        sessionToken: getActiveSessionToken(),
+      });
+      return `${baseUrl}/api/v1/remote-players/${encodeURIComponent(offer.id)}/orders${qs}`;
+    },
+
+    reportRemotePlayer(
+      id: string,
+      report: RemotePlayerReport,
+    ): Promise<{ needsQueue: boolean }> {
+      return requestJson<{ needsQueue: boolean }>(
+        `/api/v1/remote-players/${encodeURIComponent(id)}/report`,
+        { method: 'PUT', body: JSON.stringify(report) },
+      );
+    },
+
+    closeRemotePlayer(id: string): Promise<{ closed: boolean }> {
+      return requestJson<{ closed: boolean }>(
+        `/api/v1/remote-players/${encodeURIComponent(id)}`,
+        { method: 'DELETE' },
       );
     },
 

@@ -35,6 +35,8 @@ export interface Host {
   version: string;
   /** Name des Windows-Kontos, für die Begrüßung ohne Server. */
   userName: string;
+  /** Name des Rechners, für die Geräteauswahl am Handy. */
+  deviceName: string;
   pickFolder: (purpose: 'music' | 'audiobooks') => Promise<string | null>;
   launchEngine: LaunchEngine;
   /** `null`, wo es keinen Helfer zum Brennen gibt. */
@@ -255,7 +257,10 @@ export class Desktop {
       closeToTray,
       autostart,
       autoUpdate,
+      asSpeaker,
     } = this.settings.current;
+    const connection = this.local ? 'online' : this.link.connection;
+    const { deviceName } = this.host;
     return {
       version: this.host.version,
       local: this.local?.status.local ?? null,
@@ -268,8 +273,13 @@ export class Desktop {
       hasLocalMusic: this.hasLocalMusic,
       visible: this.isVisible,
       update: this.host.update?.state ?? null,
-      connection: this.local ? 'online' : this.link.connection,
+      connection,
       userName: this.local ? this.host.userName : (user?.name ?? null),
+      deviceName,
+      speakerOffer:
+        asSpeaker && !this.local && user && connection === 'online'
+          ? { id: this.settings.deviceId, name: deviceName }
+          : null,
       collections:
         this.local?.status.collections ?? this.downloads?.views() ?? [],
       transfer: this.downloads?.transfer ?? {
@@ -284,7 +294,7 @@ export class Desktop {
         freeBytes: this.freeBytes,
       },
       unsent: this.library?.outboxSize ?? 0,
-      settings: { quality, closeToTray, autostart, autoUpdate },
+      settings: { quality, closeToTray, autostart, autoUpdate, asSpeaker },
       speakers: {
         found: this.speakers.views(),
         searching: this.speakers.isSearching,
@@ -307,9 +317,22 @@ export class Desktop {
     if (this.stateTimer) clearTimeout(this.stateTimer);
     this.studio.close();
     this.ownAi?.close();
+    await this.leaveSpeakerList();
     this.link.dispose();
     await this.speakers.turnAllOff();
     await this.closeLibrary();
+  }
+
+  /** Dem Server Bescheid geben, damit kein Handy auf diesen PC wartet. */
+  private async leaveSpeakerList(): Promise<void> {
+    const offer = this.state.speakerOffer;
+    if (!offer) return;
+    await this.link
+      .request(`/api/v1/remote-players/${encodeURIComponent(offer.id)}`, {
+        method: 'DELETE',
+        signal: AbortSignal.timeout(1000),
+      })
+      .catch(() => undefined);
   }
 
   /** Von außen: Etwas am Zustand hat sich geändert. */
@@ -690,12 +713,13 @@ export class Desktop {
   }
 
   private updateSettings(data: Record<string, unknown>): void {
-    const { quality, closeToTray, autostart, autoUpdate } = data;
+    const { quality, closeToTray, autostart, autoUpdate, asSpeaker } = data;
     this.settings.update({
       ...(quality === 'original' || quality === 'compact' ? { quality } : {}),
       ...(typeof closeToTray === 'boolean' ? { closeToTray } : {}),
       ...(typeof autostart === 'boolean' ? { autostart } : {}),
       ...(typeof autoUpdate === 'boolean' ? { autoUpdate } : {}),
+      ...(typeof asSpeaker === 'boolean' ? { asSpeaker } : {}),
     });
     if (autoUpdate === true) this.host.update?.look();
     this.host.applySettings(this.state.settings);

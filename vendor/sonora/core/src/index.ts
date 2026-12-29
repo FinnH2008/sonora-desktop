@@ -344,6 +344,9 @@ export {
   TenBandEqStateSchema,
   type UpdateCustomAudioPresetRequest,
   UpdateCustomAudioPresetRequestSchema,
+  areSoundsEqual,
+  type SoundSettings,
+  SoundSettingsSchema,
 } from './audio-presets.js';
 export {
   DEFAULT_AI_LLM_MODEL,
@@ -599,6 +602,15 @@ export {
   type UpnpRendererTransportState,
   UpnpRendererTransportStateSchema,
 } from './upnp-remote.js';
+export {
+  REMOTE_PLAYER_ID_PREFIX,
+  RemotePlayerIdSchema,
+  RemotePlayerNameSchema,
+  type RemotePlayerOrder,
+  type RemotePlayerOrderMessage,
+  type RemotePlayerReport,
+  RemotePlayerReportSchema,
+} from './remote-player.js';
 export {
   isCloudMetadataHost,
   isPrivateOrReservedIpAddress,

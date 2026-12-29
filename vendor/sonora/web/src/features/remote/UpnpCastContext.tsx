@@ -12,9 +12,11 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from 'react';
 import { sonoraApi, SonoraApiClientError } from '../../client.js';
 import { useToast } from '../../design-system/components.js';
+import { speakerOffer } from '../../utils/speaker-offer.js';
 import { createLatestValueSender } from './remote-actions.js';
 
 /** Musik aus einem Menü, die auf einem Lautsprecher starten soll. */
@@ -63,8 +65,12 @@ const UpnpCastContext = createContext<UpnpCastContextValue | null>(null);
 
 const STORAGE_KEY = 'sonora_connected_speaker_id';
 const POLL_MS = 2000;
+/** Ein anderes Sonora meldet sich von selbst, da kostet Nachfragen nichts. */
+const APP_POLL_MS = 1000;
 /** So lange gilt die eigene Lautstärke mehr als eine ältere Meldung. */
 const VOLUME_HOLD_MS = 2500;
+
+const readOwnId = () => speakerOffer.read()?.id ?? null;
 
 function rememberSpeaker(id: string | null): void {
   try {
@@ -91,7 +97,17 @@ export function UpnpCastProvider({
   children: ReactNode;
 }) {
   const { pushToast } = useToast();
-  const [renderers, setRenderers] = useState<UpnpRendererDevice[]>([]);
+  const [found, setFound] = useState<UpnpRendererDevice[]>([]);
+  /** Dieses Gerät steht als „Dieses Gerät“ in der Liste und nicht zweimal. */
+  const ownId = useSyncExternalStore(
+    speakerOffer.subscribe,
+    readOwnId,
+    readOwnId,
+  );
+  const renderers = useMemo(
+    () => found.filter(({ id }) => id !== ownId),
+    [found, ownId],
+  );
   const [isReady, setIsReady] = useState(false);
   const [speaker, setSpeaker] = useState<UpnpRendererDevice | null>(null);
   const [status, setStatus] = useState<UpnpRendererStatus | null>(null);
@@ -109,6 +125,7 @@ export function UpnpCastProvider({
   const volumeHoldRef = useRef(0);
 
   const speakerId = speaker?.id ?? null;
+  const pollMs = speaker?.profile === 'sonora-app' ? APP_POLL_MS : POLL_MS;
   const speakerIdRef = useRef<string | null>(null);
   // Meldungen, die vor einem Auftrag losgingen, zeigen einen alten Stand.
   const orderCountRef = useRef(0);
@@ -138,8 +155,9 @@ export function UpnpCastProvider({
     setScanOutcome(null);
     try {
       const result = await sonoraApi.discoverUpnpRenderers();
-      setRenderers(result.renderers);
-      setScanOutcome(result.renderers.length > 0 ? 'found' : 'none');
+      setFound(result.renderers);
+      const others = result.renderers.filter(({ id }) => id !== readOwnId());
+      setScanOutcome(others.length > 0 ? 'found' : 'none');
     } catch (error) {
       report(error, 'Die Suche hat nicht geklappt');
     } finally {
@@ -156,11 +174,11 @@ export function UpnpCastProvider({
     sonoraApi.listUpnpRenderers().then(
       (result) => {
         if (isGone) return;
-        setRenderers(result.renderers);
+        setFound(result.renderers);
         setIsReady(true);
         if (
           isWatched &&
-          result.renderers.length === 0 &&
+          result.renderers.every(({ profile }) => profile === 'sonora-app') &&
           !hasScannedRef.current
         ) {
           void discoverRenderers();
@@ -173,7 +191,8 @@ export function UpnpCastProvider({
     return () => {
       isGone = true;
     };
-  }, [enabled, isWatched, discoverRenderers]);
+    // Ein getrennter Lautsprecher soll auch aus der offenen Liste verschwinden.
+  }, [enabled, isWatched, speakerId, discoverRenderers]);
 
   useEffect(() => {
     if (!enabled || !speakerId) return undefined;
@@ -204,14 +223,14 @@ export function UpnpCastProvider({
       );
     };
     load();
-    const timer = window.setInterval(load, POLL_MS);
+    const timer = window.setInterval(load, pollMs);
     document.addEventListener('visibilitychange', load);
     return () => {
       isGone = true;
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', load);
     };
-  }, [enabled, speakerId, applyStatus]);
+  }, [enabled, pollMs, speakerId, applyStatus]);
 
   const watch = useCallback(() => {
     setWatchers((count) => count + 1);
@@ -283,7 +302,7 @@ export function UpnpCastProvider({
       try {
         const { renderer } =
           await sonoraApi.registerUpnpRenderer(descriptionUrl);
-        setRenderers((previous) => [
+        setFound((previous) => [
           renderer,
           ...previous.filter((item) => item.id !== renderer.id),
         ]);

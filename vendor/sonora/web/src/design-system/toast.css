@@ -35,6 +35,10 @@
   --toast-tint: #ff6f7d;
 }
 
+.toast[data-icon='remote'] {
+  --toast-tint: #ff9e6b;
+}
+
 .toast__body {
   display: flex;
   align-items: center;

@@ -25,6 +25,7 @@ import type { LanHttpsController } from '../lan-https.js';
 import type { LibrarySyncService } from '../library-sync.js';
 import type { RadioRelayManager } from '../radio-relay.js';
 import type { WebOptions } from '../spoken/web.js';
+import type { RemotePlayerHub } from '../remote-players.js';
 import type { UpnpControlPoint } from '../upnp-control-point.js';
 import type { WebhookDispatcher } from '../webhooks.js';
 
@@ -69,6 +70,7 @@ export interface ApiV1RouteContext {
   dlnaController?: DlnaServerController | undefined;
   radioRelayManager: RadioRelayManager;
   upnpControlPoint: UpnpControlPoint;
+  remotePlayers: RemotePlayerHub;
   lanHttps: LanHttpsController;
   onlineMetadataClient?: OnlineMetadataClient | undefined;
   ensureCatalogAnalyzedIfIdle: () => void;

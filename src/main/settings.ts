@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import type { DesktopSettings } from '../shared/state.js';
 import type { AiChoice } from './ai/own-ai.js';
@@ -25,6 +26,8 @@ export interface StoredSettings extends DesktopSettings {
   speakers: Record<string, RememberedSpeaker>;
   /** Wo die KI läuft und welches Modell hier dafür da ist. */
   ai: AiChoice;
+  /** Daran erkennen andere Geräte diesen PC wieder. */
+  deviceId: string | null;
   /** Wo der kleine Plattenspieler zuletzt stand. */
   miniPosition: { x: number; y: number } | null;
   bounds: {
@@ -49,6 +52,8 @@ const DEFAULTS: StoredSettings = {
   closeToTray: true,
   autostart: false,
   autoUpdate: true,
+  asSpeaker: true,
+  deviceId: null,
   ai: { place: 'server', model: 'gemma-e2b', loading: null },
   miniPosition: null,
   bounds: { width: 1320, height: 860, maximized: false },
@@ -72,6 +77,15 @@ export class SettingsStore {
 
   get current(): Readonly<StoredSettings> {
     return this.data;
+  }
+
+  /** Entsteht beim ersten Mal und bleibt dann. */
+  get deviceId(): string {
+    const { deviceId } = this.data;
+    if (deviceId) return deviceId;
+    const fresh = `sonora-app-${randomUUID()}`;
+    this.update({ deviceId: fresh });
+    return fresh;
   }
 
   update(patch: Partial<StoredSettings>): void {

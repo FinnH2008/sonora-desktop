@@ -15,6 +15,7 @@ import { listenToDesktop } from '../shared/desktop-client.js';
 import type { Connection } from '../shared/state.js';
 import { bridgeMediaSession } from './media-bridge.js';
 import { setServerOrigin } from './server-origin.js';
+import { setSpeakerOffer } from './speaker-offer.js';
 import './ui.css';
 
 /** Der Start der Weboberfläche, so wie ihn die Desktop-App braucht. */
@@ -72,6 +73,7 @@ listenToDesktop((event) => {
   if (event.type !== 'state') return;
   const { state } = event;
   setServerOrigin(state.server?.origin ?? '');
+  setSpeakerOffer(state.speakerOffer);
   const isOffline = state.connection !== 'online' || state.local !== null;
   // Beim Einlesen kommen erst die Titel, dann ihre Namen und Cover.
   const nextMusic = `${String(state.storage.trackCount)}|${String(state.local?.scan.done ?? 0)}`;

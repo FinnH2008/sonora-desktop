@@ -450,6 +450,7 @@ describe('Der Server fragt, dieser PC antwortet', () => {
       {
         version: '1.0.0',
         userName: 'Mia',
+        deviceName: 'Arbeitszimmer',
         pickFolder: () => Promise.resolve(null),
         launchEngine: () => {
           throw new Error('Hier gibt es einen Server.');

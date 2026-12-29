@@ -25,12 +25,13 @@ import {
   HeartIcon,
   MusicNoteIcon,
   QueueListIcon,
+  SmartphoneIcon,
 } from '../components/StudioIcons.js';
 import { EASE, SPRING } from '../studio/motion.js';
 import './toast.css';
 
 export type ToastTone = 'info' | 'success' | 'danger';
-export type ToastIcon = 'heart' | 'heart-off' | 'queue' | 'playlist';
+export type ToastIcon = 'heart' | 'heart-off' | 'queue' | 'playlist' | 'remote';
 
 /** Womit die Meldung bebildert wird. */
 export interface ToastLook {
@@ -101,6 +102,7 @@ function ToastGlyph({ icon, tone }: Pick<ToastMessage, 'icon' | 'tone'>) {
   if (icon === 'queue' || icon === 'playlist') {
     return <QueueListIcon className="h-full w-full" />;
   }
+  if (icon === 'remote') return <SmartphoneIcon className="h-full w-full" />;
   if (tone === 'danger') {
     return (
       <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">

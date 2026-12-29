@@ -114,6 +114,13 @@ export const RemoteIcon = (p: IconProps) => (
     <path d="M12 7h.01" />
   </StrokeIcon>
 );
+export const ComputerIcon = (p: IconProps) => (
+  <StrokeIcon {...p}>
+    <rect x="3" y="4" width="18" height="12.5" rx="2.2" />
+    <circle cx="12" cy="10.2" r="2.6" />
+    <path d="M12 16.5V20M8 20h8" />
+  </StrokeIcon>
+);
 export const ClockIcon = (p: IconProps) => (
   <StrokeIcon {...p}>
     <circle cx="12" cy="12" r="8" />

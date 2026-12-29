@@ -6,6 +6,7 @@ export const SLEEVE_COLORS: Record<
   SleeveMotif,
   { paper: string; ink: string; label: string }
 > = {
+  signal: { paper: '#0e1526', ink: '#e6efff', label: '#ff7d6b' },
   tube: { paper: '#1c1014', ink: '#ffe9d3', label: '#ff8a3c' },
   disc: { paper: '#101114', ink: '#f4f1ea', label: '#ff6a3d' },
   lamp: { paper: '#0d211a', ink: '#f6ecd2', label: '#e8b34f' },
@@ -76,6 +77,50 @@ const DISC_RINGS = [
 ] as const;
 
 const MOTIFS: Record<SleeveMotif, ReactNode> = {
+  // Das Handy vorn gibt den Takt an, auf dem Bildschirm dreht sich die Platte.
+  signal: (
+    <g fill="none" strokeLinecap="round">
+      <path d="M126 134V152M100 153H152" stroke="#e6efff" strokeWidth="5" />
+      <rect
+        x="62"
+        y="48"
+        width="122"
+        height="84"
+        rx="10"
+        fill="#1d2a49"
+        stroke="#e6efff"
+        strokeWidth="3"
+      />
+      <circle cx="146" cy="90" r="30" fill="#080c17" />
+      <circle cx="146" cy="90" r="22" stroke="#33446e" strokeWidth="1.6" />
+      <circle cx="146" cy="90" r="11" fill="#ff7d6b" />
+      <circle cx="146" cy="90" r="2.4" fill="#080c17" />
+      {[13, 25, 37].map((radius, index) => (
+        <path
+          key={radius}
+          className="nw-wave"
+          style={{ animationDelay: `${String(index * 0.28)}s` }}
+          d={`M${String(68 + radius * 0.34)} ${String(88 - radius * 0.94)}A${String(radius)} ${String(radius)} 0 0 1 ${String(68 + radius * 0.94)} ${String(88 + radius * 0.34)}`}
+          stroke="#ff7d6b"
+          strokeWidth={6 - index}
+        />
+      ))}
+      <g transform="translate(46 122) rotate(16)">
+        <rect
+          x="-23"
+          y="-40"
+          width="46"
+          height="80"
+          rx="10"
+          fill="#ff7d6b"
+          stroke="#0e1526"
+          strokeWidth="5"
+        />
+        <path d="M-7-28H7" stroke="#0e1526" strokeWidth="3.4" />
+        <path d="M-6-9V13L12 2Z" fill="#0e1526" transform="translate(-2 1)" />
+      </g>
+    </g>
+  ),
   // Eine Röhre in der Sprechblase: Die KI wohnt im Gerät und redet mit.
   tube: (
     <g transform="translate(114 82)">

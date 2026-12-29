@@ -187,7 +187,15 @@ const server = new FakeSonora();
 const song = new Uint8Array(makeSong({}, { seconds: 30 }));
 const bigSong = new Uint8Array(makeSong({}, { seconds: 240 }));
 server.audio = () => song;
+/** Hierüber gibt der Server der App weiter, was ein Handy bei ihr bestellt. */
+let orders = null;
 const proxy = http.createServer(async (request, response) => {
+  if (/^\/api\/v1\/remote-players\/[^/]+\/orders/.test(request.url)) {
+    response.writeHead(200, { 'content-type': 'text/event-stream' });
+    response.write('event: hello\ndata: {}\n\n');
+    orders = response;
+    return;
+  }
   const chunks = [];
   for await (const chunk of request) chunks.push(chunk);
   const answer = await server.fetch(`http://fake${request.url}`, {
@@ -595,6 +603,39 @@ try {
     assert.ok(Date.now() - start < 3000, 'Der Ton blockiert die Seiten');
     await run.call('command', { command: 'toggle' });
     server.audio = () => song;
+  });
+
+  await step('lässt sich vom Handy steuern', async () => {
+    const order = (id, content) =>
+      orders.write(
+        `event: order\ndata: ${JSON.stringify({ id, from: 'iPhone', order: content })}\n\n`,
+      );
+    const reports = () =>
+      server.requests
+        .filter(
+          ({ method, path: at }) =>
+            method === 'PUT' && at.startsWith('/api/v1/remote-players/'),
+        )
+        .map(({ body }) => JSON.parse(body));
+    // Erst wenn die App zuhört, kann ein Handy etwas bei ihr bestellen.
+    await untilReady(() => orders !== null);
+    order('o1', {
+      type: 'queue',
+      tracks: ['t4', 't2'].map((id) => server.track(id)),
+      startIndex: 1,
+      positionSec: 0,
+      autoPlay: true,
+      repeat: 'off',
+      shuffle: false,
+    });
+    await untilReady(() => reports().some(({ answers }) => answers === 'o1'));
+    assert.equal(await playing(run), 'Titel 2');
+    await run.ui().getByLabel('iPhone steuert mit').first().waitFor();
+    order('o2', { type: 'command', command: { command: 'previous' } });
+    assert.equal(await playing(run), 'Stille Nacht');
+    order('o3', { type: 'command', command: { command: 'pause' } });
+    await untilReady(async () => !(await run.call('state')).player.playing);
+    await untilReady(() => reports().some(({ answers }) => answers === 'o3'));
   });
 
   await step('ruht versteckt und spielt trotzdem weiter', async () => {

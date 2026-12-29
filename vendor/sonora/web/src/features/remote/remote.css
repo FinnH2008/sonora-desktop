@@ -23,6 +23,16 @@
   transform-origin: 120px 128px;
 }
 
+.spk-screen {
+  opacity: 0.4;
+  transition: opacity 700ms ease;
+}
+
+.spk-disc {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+}
+
 .spk-side {
   transform-box: fill-box;
 }
@@ -49,6 +59,14 @@
 
 .spk--on .spk-led {
   opacity: 1;
+}
+
+.spk--on .spk-screen {
+  opacity: 1;
+}
+
+.spk--on .spk-disc {
+  animation: spk-turn 5s linear infinite;
 }
 
 .spk--on .spk-ring {
@@ -187,9 +205,89 @@
   }
 }
 
+/* Der PC fährt aus der Leiste: warmes Licht vom Bildschirm fällt auf sie. */
+.rm-else {
+  border-bottom: 1px solid color-mix(in srgb, var(--rm-light) 22%, transparent);
+}
+
+.rm-else__glow {
+  position: absolute;
+  inset: -30% auto -30% -40px;
+  width: 260px;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--rm-light) 46%, transparent),
+    transparent
+  );
+  animation: rm-breathe 3.6s ease-in-out infinite alternate;
+}
+
+.rm-else__take {
+  padding: 9px 15px;
+  border-radius: 999px;
+  background: var(--st-accent);
+  color: var(--sn-accent-contrast, #1a0d06);
+  font-size: 13px;
+  font-weight: 700;
+  transition: transform 180ms ease;
+}
+
+.rm-else button:active .rm-else__take {
+  transform: scale(0.92);
+}
+
+@keyframes rm-breathe {
+  from {
+    opacity: 0.45;
+    transform: scale(0.94);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+
+/* Ein anderes Gerät steuert diesen Player. */
+.rm-mark {
+  position: relative;
+  display: inline-flex;
+  height: 34px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  color: var(--st-accent);
+}
+
+.rm-mark__wave {
+  position: absolute;
+  left: 50%;
+  width: 30px;
+  height: 30px;
+  margin-left: -15px;
+  border: 2px solid currentcolor;
+  border-radius: 50%;
+  opacity: 0;
+  animation: rm-ping 900ms cubic-bezier(0.16, 0.8, 0.3, 1) both;
+}
+
+@keyframes rm-ping {
+  0% {
+    opacity: 0.9;
+    transform: scale(0.3);
+  }
+
+  100% {
+    opacity: 0;
+    transform: scale(1.5);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .spk *,
-  .rm-arrival span {
+  .rm-arrival span,
+  .rm-else__glow,
+  .rm-mark__wave {
     animation: none !important;
   }
 }

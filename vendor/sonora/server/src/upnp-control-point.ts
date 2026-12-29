@@ -1005,6 +1005,7 @@ export function createUpnpControlPoint(
       sleepRemainingSec: sleep
         ? Math.max(0, Math.ceil((sleep.endsAtMs - Date.now()) / 1000))
         : null,
+      sound: null,
       updatedAt: new Date().toISOString(),
     };
   }
@@ -1755,6 +1756,8 @@ export function createUpnpControlPoint(
           }
           break;
         }
+        case 'sound':
+          throw new ValidationError('Dieser Lautsprecher kennt keine Filter');
         case 'release': {
           const controlUrl = renderer.avTransportControlUrl;
           await withRendererLock(rendererId, async () => {

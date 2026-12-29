@@ -559,10 +559,10 @@ export function CommandPalette({
     const filteredStatic = filterCommandPaletteItems(
       [
         ...quickActions.filter(
-          ({ id }) => !player.speaker || id !== 'action-bypass',
+          ({ id }) => player.hasEffects || id !== 'action-bypass',
         ),
         ...staticNavActions,
-        ...(player.speaker ? [] : presetItems),
+        ...(player.hasEffects ? presetItems : []),
       ],
       trimmed,
     );
