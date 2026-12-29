@@ -118,6 +118,20 @@ async function endTour() {
     .waitFor({ state: 'detached' });
 }
 
+/**
+ * Beim Schließen wächst die Oberfläche wieder auf volle Größe. Klicks landen
+ * erst dann, wo sie sollen.
+ */
+async function closeSettings() {
+  await run.page.getByRole('button', { name: 'Fertig' }).click();
+  await untilReady(() =>
+    run.page.evaluate(() => {
+      const box = document.querySelector('iframe')?.getBoundingClientRect();
+      return box !== undefined && Math.abs(box.width - window.innerWidth) < 0.5;
+    }),
+  );
+}
+
 async function untilReady(check) {
   for (let tries = 0; tries < 300; tries += 1) {
     const value = await check();
@@ -227,7 +241,7 @@ try {
     const newest = run.ui().getByRole('tab', { selected: true });
     const done = run.ui().getByRole('button', { name: 'Alles klar' });
     const frame = run.page.frames().find((item) => item.url().includes('ui.'));
-    await run.page.getByRole('button', { name: 'Fertig' }).click();
+    await closeSettings();
     await frame.evaluate(() => {
       window.localStorage.setItem('sonora.news.seen.v1', '1.6.1');
       window.location.reload();
@@ -299,7 +313,7 @@ try {
   });
 
   await step('zeigt ohne Server auch Galaxie, Radio und Wecker', async () => {
-    await run.page.getByRole('button', { name: 'Fertig' }).click();
+    await closeSettings();
     await open('galaxy');
     await run.ui().getByText('Ruhig').first().waitFor();
     await run.page.waitForTimeout(1500);
@@ -335,7 +349,7 @@ try {
     await run.page.getByText('Hellwach').waitFor();
     assert.ok(ai.line.requests.at(-1).start > 0, 'fängt nicht von vorn an');
     await run.shot('7a-ki-wach');
-    await run.page.getByRole('button', { name: 'Fertig' }).click();
+    await closeSettings();
     await run.ui().getByLabel('Was möchtest du hören?').fill('Die Übung');
     await run
       .ui()
