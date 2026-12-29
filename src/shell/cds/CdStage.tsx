@@ -214,6 +214,9 @@ export function CdStage({
                 onStart={() => {
                   setPicking(true);
                 }}
+                onAskAi={() => {
+                  onOpen('#/playlists/neu-beschreiben');
+                }}
               />
             ) : (
               <>

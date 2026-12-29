@@ -501,6 +501,21 @@ try {
     const [album] = (await askSonora('/api/v1/albums?limit=5')).items;
     await run.page.getByRole('button', { name: 'CDs', exact: true }).click();
     await run.page.getByText('Brenn deine erste CD').waitFor();
+    await run.page.waitForTimeout(900);
+    await run.shot('10a-leeres-regal');
+    // Von hier geht es auch direkt zur KI.
+    await run.page
+      .getByRole('button', { name: 'Von der KI zusammenstellen' })
+      .click();
+    await run.page.getByText('Brenn deine erste CD').waitFor({
+      state: 'detached',
+    });
+    await untilReady(() =>
+      run.page
+        .frames()
+        .some((frame) => frame.url().endsWith('#/playlists/neu-beschreiben')),
+    );
+    await run.page.getByRole('button', { name: 'CDs', exact: true }).click();
     await run.page.getByRole('button', { name: 'Musik aussuchen' }).click();
     const pick = run.page
       .getByRole('dialog')

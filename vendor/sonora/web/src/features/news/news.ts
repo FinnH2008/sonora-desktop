@@ -62,6 +62,11 @@ export const NEWS: readonly NewsRecord[] = [
     motif: 'signal',
     sideA: [
       {
+        since: '1.12.1',
+        title: 'Von der CD direkt zur KI',
+        text: 'In der Windows-App steht auf der leeren CD-Seite jetzt „Von der KI zusammenstellen“. Sag ihr, was auf die Scheibe soll, und brenn die Playlist gleich aus dem Gespräch.',
+      },
+      {
         since: '1.12.0',
         title: 'Dein PC steht jetzt mit in der Liste',
         text: 'Läuft auf dem Rechner die Windows-App, findest du ihn unter „Wo spielt die Musik?“ bei den Lautsprechern. Schick die Musik hin oder hol sie zurück, sie läuft an derselben Stelle weiter.',

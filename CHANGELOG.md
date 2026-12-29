@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.12.1
+
+- Auf der leeren CD-Seite führt ein zweiter Knopf direkt zur KI: Sag ihr, was auf die Scheibe soll, und brenn die Playlist danach gleich aus dem Gespräch.
+
 ## 1.12.0
 
 - Vom Handy steuern: Läuft hier Musik, zeigt Sonora auf dem Handy diesen PC an. Ein Tipp auf „Steuern“, und du hast Titel, Lautstärke, Warteschlange und Filter in der Hand. Umgekehrt schickst du Musik vom Handy hierher, sie läuft an derselben Stelle weiter.

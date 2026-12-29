@@ -16,7 +16,13 @@ const COLORS = [
 const LENGTHS = [3.1, 2.4, 3.6, 2.2, 3, 2.7, 3.4, 2.1, 2.9, 2.5, 3.2, 1.9];
 
 /** Noch keine CD: Die Scheibe lädt dazu ein. */
-export function EmptyShelf({ onStart }: { onStart: () => void }) {
+export function EmptyShelf({
+  onStart,
+  onAskAi,
+}: {
+  onStart: () => void;
+  onAskAi: () => void;
+}) {
   const look = useMemo<DiscLook>(() => {
     let from = 25;
     return {
@@ -60,14 +66,36 @@ export function EmptyShelf({ onStart }: { onStart: () => void }) {
           Sonora gestaltet die Hülle dazu und merkt sich jede CD in deinem
           Regal.
         </p>
-        <motion.button
-          type="button"
-          whileTap={{ scale: 0.95 }}
-          className="bt-burn !h-[52px] !rounded-full !px-8 !text-[16px]"
-          onClick={onStart}
-        >
-          Musik aussuchen
-        </motion.button>
+        <div className="flex flex-wrap items-center gap-3">
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.95 }}
+            className="bt-burn !h-[52px] !rounded-full !px-8 !text-[16px]"
+            onClick={onStart}
+          >
+            Musik aussuchen
+          </motion.button>
+          <motion.button
+            type="button"
+            whileHover={{ y: -2 }}
+            whileTap={{ scale: 0.95 }}
+            transition={SPRING.snappy}
+            className="cd-ask"
+            onClick={onAskAi}
+          >
+            <svg
+              viewBox="0 0 20 28"
+              aria-hidden="true"
+              className="cd-ask__tube"
+            >
+              <circle className="cd-ask__glow" cx="10" cy="14" r="9" />
+              <path d="M4 22V9C4 5 8 5 9 3q1-1.6 1-2 0 .4 1 2c1 2 5 2 5 6v13Z" />
+              <path className="cd-ask__wire" d="M8 21v-9q2-3 4 0v9" />
+              <path d="M3 25h14" />
+            </svg>
+            Von der KI zusammenstellen
+          </motion.button>
+        </div>
       </motion.div>
     </div>
   );
