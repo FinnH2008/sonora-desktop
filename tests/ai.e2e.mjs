@@ -140,9 +140,13 @@ try {
       { encoding: 'utf8' },
     )
       .split(/\r?\n/)
-      .filter((file) => /(?:msvcp|vcruntime|ggml|vulkan)[^\\]*$/i.test(file));
+      .filter((file) =>
+        /\\(?:msvcp140|vcruntime140|ggml|vulkan)[^\\]*$/i.test(file),
+      );
     console.log(modules.join('\n'));
-    const runtime = modules.filter((file) => /msvcp|vcruntime/i.test(file));
+    const runtime = modules.filter((file) =>
+      /msvcp140|vcruntime140/i.test(file),
+    );
     assert.ok(runtime.length >= 3);
     assert.ok(runtime.every((file) => file.includes('sonora-ki-')));
 

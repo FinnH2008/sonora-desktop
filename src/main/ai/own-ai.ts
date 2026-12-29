@@ -370,14 +370,23 @@ export class OwnAi {
     });
     const fresh = path.join(this.options.directory, 'engine.neu');
     await fs.promises.rm(fresh, { recursive: true, force: true });
+    const { runtime } = this.options;
+    const added = runtime ? await fs.promises.readdir(runtime) : [];
     // Die übrigen Programme im Paket braucht Sonora nicht.
     await unzip(
       archive,
       fresh,
-      (name) => !name.endsWith('.exe') || name.endsWith(ENGINE_FILE),
+      (name) =>
+        !added.includes(name) &&
+        (!name.endsWith('.exe') || name.endsWith(ENGINE_FILE)),
     );
-    if (this.options.runtime) {
-      await fs.promises.cp(this.options.runtime, fresh, { recursive: true });
+    if (runtime) {
+      for (const name of added) {
+        await fs.promises.copyFile(
+          path.join(runtime, name),
+          path.join(fresh, name),
+        );
+      }
     }
     await fs.promises.rm(this.engineDirectory, {
       recursive: true,
