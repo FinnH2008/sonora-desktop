@@ -2,14 +2,14 @@ export {
   AI_REVIEW_MAX_CANDIDATES,
   aiCandidatePoolSize,
   getAiPlaylistsStatus,
-  type ResolvedAiLlmConfig,
-  resolveAiLlmConfig,
   sanitizeUntrustedCatalogText,
   relaxedRankedQueries,
   reviewCandidatesWithLocalLlm,
   sanitizeUserPrompt,
   translatePromptWithLocalLlm,
 } from './ai-playlists.js';
+export { type ResolvedAiLlmConfig, resolveAiLlmConfig } from './ai-config.js';
+export { type AskLlm, createServerAsk, type LlmQuestion } from './ai-chat.js';
 export {
   type RegisterApiV1RoutesOptions,
   registerApiV1Routes,

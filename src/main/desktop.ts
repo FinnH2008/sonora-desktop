@@ -12,6 +12,10 @@ import {
   type UpdateState,
 } from '../shared/state.js';
 import { type DiscPlan, DiscPlanSchema } from '../shared/disc.js';
+import { type AiModelId, isAiModelId } from '../shared/ai.js';
+import { type LaunchLlamaFrom, OwnAi } from './ai/own-ai.js';
+import { answerWithOwnAi, isAiRoute } from './ai/playlists.js';
+import type { AiSources } from './ai/sources.js';
 import { Speakers } from './airplay/speakers.js';
 import type { LaunchBurner } from './burning/burner.js';
 import { BurnStudio, type DiscSource } from './burning/studio.js';
@@ -36,6 +40,14 @@ export interface Host {
   /** `null`, wo es keinen Helfer zum Brennen gibt. */
   launchBurner: LaunchBurner | null;
   ffmpeg: string;
+  /** Ein Sprachmodell auf diesem Rechner; `null`, wo es keine Engine gibt. */
+  ai: {
+    launch: LaunchLlamaFrom;
+    sources: AiSources;
+    memoryBytes: number;
+    hasOwnEngine: boolean;
+    runtime: string | null;
+  } | null;
   fetch: FetchLike;
   /** Verschlüsselt mit dem Windows-Konto; `null`, wenn das nicht geht. */
   seal: (secret: string) => string | null;
@@ -146,6 +158,7 @@ export class Desktop {
   private local: LocalEngine | null = null;
   private readonly speakers: Speakers;
   private readonly studio: BurnStudio;
+  private readonly ownAi: OwnAi | null;
   private player: PlayerReport = SILENCE;
   private isVisible = true;
   private token: string | null;
@@ -206,6 +219,20 @@ export class Desktop {
       },
       onDone: host.onDisc,
     });
+    this.ownAi = host.ai
+      ? new OwnAi({
+          ...host.ai,
+          directory: path.join(directory, 'ki'),
+          fetch: host.fetch,
+          read: () => settings.current.ai,
+          write: (choice) => {
+            settings.update({ ai: { ...settings.current.ai, ...choice } });
+          },
+          onChange: () => {
+            this.scheduleState();
+          },
+        })
+      : null;
     this.openLibrary();
     this.refreshTimer = setInterval(() => {
       void this.downloads?.refresh();
@@ -265,6 +292,7 @@ export class Desktop {
       },
       player: this.player,
       burner: this.studio.state,
+      ai: this.ownAi?.state ?? null,
     };
   }
 
@@ -278,6 +306,7 @@ export class Desktop {
     for (const timer of this.followTimers.values()) clearTimeout(timer);
     if (this.stateTimer) clearTimeout(this.stateTimer);
     this.studio.close();
+    this.ownAi?.close();
     this.link.dispose();
     await this.speakers.turnAllOff();
     await this.closeLibrary();
@@ -475,6 +504,24 @@ export class Desktop {
         this.emit({ type: 'play', tracks });
         return json({});
       }
+      case 'ai/show':
+        // Die Oberfläche fragt, der Rahmen zeigt die Röhren.
+        this.emit({ type: 'ai' });
+        return json({});
+      case 'ai/place':
+        this.ownAi?.choosePlace(data.place === 'here' ? 'here' : 'server');
+        return json(this.state);
+      case 'ai/use':
+        await this.measureDisk();
+        await this.ownAi?.use(this.readAiModel(data));
+        return json(this.state);
+      case 'ai/pause':
+        this.ownAi?.pause();
+        return json(this.state);
+      case 'ai/remove':
+        await this.ownAi?.remove(this.readAiModel(data));
+        await this.measureDisk();
+        return json(this.state);
       case 'cds/watch':
         this.studio.watch(data.on === true);
         return json(this.state);
@@ -567,6 +614,11 @@ export class Desktop {
     if (kind === 'favorites') return { kind };
     if (kind === 'album' || kind === 'playlist') return { kind, id };
     throw new DesktopError('INVALID', 'Daraus lässt sich keine CD machen.');
+  }
+
+  private readAiModel({ model }: Record<string, unknown>): AiModelId {
+    if (isAiModelId(model)) return model;
+    throw new DesktopError('INVALID', 'Dieses Modell kennt Sonora nicht.');
   }
 
   private readPlan(data: Record<string, unknown>): DiscPlan {
@@ -918,7 +970,16 @@ export class Desktop {
   // Schnittstelle des Servers
   // ---------------------------------------------------------------------------
 
-  private async handleApi(request: Request, url: URL): Promise<Response> {
+  private handleApi(request: Request, url: URL): Promise<Response> {
+    if (this.ownAi?.isHere && isAiRoute(url.pathname)) {
+      return answerWithOwnAi(this.ownAi, request, (next) =>
+        this.askSonora(next, new URL(next.url)),
+      );
+    }
+    return this.askSonora(request, url);
+  }
+
+  private async askSonora(request: Request, url: URL): Promise<Response> {
     const { pathname } = url;
     // Alte Oberflächen hängen die Sitzung an Adressen; das macht die Leitung.
     url.searchParams.delete('sessionToken');

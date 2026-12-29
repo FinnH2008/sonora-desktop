@@ -24,7 +24,7 @@ Wechseln kannst du jederzeit: oben links auf den Namen klicken.
 Ohne Server gilt:
 
 - **Wecker und Party** laufen nur, solange der Rechner an ist und Sonora läuft, zur Not im Infobereich.
-- **KI-Playlists** brauchen [Ollama](https://ollama.com) auf diesem Rechner. Eintragen lässt es sich in der Verwaltung unter Einstellungen.
+- **KI-Playlists** macht ein Modell, das nur auf diesem Rechner läuft (siehe unten). Wer schon [Ollama](https://ollama.com) hat, kann auch das nehmen und trägt es in der Verwaltung unter „KI“ ein.
 - **Radio, Songtexte und fehlende Cover** kommen aus dem Internet.
 - **Sicherung:** Einmal am Tag und vor jedem Update sichert die App Playlists, Favoriten, Verlauf und Einstellungen. In der Verwaltung unter „Sicherung“ holst du einen früheren Stand zurück.
 - Weitere Konten, Zugänge für andere Musik-Apps und Downloads gibt es nicht. Die Dateien liegen ja schon hier.
@@ -37,6 +37,19 @@ Ohne Server gilt:
 - **Original oder kompakt:** Kompakt spart Platz. Die Wahl gilt für alles, was du ab dann einpackst.
 - **Gehörte Titel** aus der Zeit ohne Verbindung trägt die App später nach. Der Server vermerkt sie mit dem Zeitpunkt, zu dem die Verbindung zurückkam.
 - **Offline-Modus** in den Einstellungen: Die App fragt den Server dann gar nicht erst.
+
+## Eigene KI
+
+Unter **Einstellungen → Wo denkt die KI?** stehen vier Modelle zur Wahl. Die App lädt das gewählte einmalig herunter, dazu die Engine (31 MB):
+
+| Stufe      | Modell      | Download | Arbeitsspeicher        |
+| ---------- | ----------- | -------- | ---------------------- |
+| Leicht     | Qwen 3 4B   | 2,5 GB   | ab 8 GB, gut ab 12 GB  |
+| Empfohlen  | Gemma 4 E2B | 2,8 GB   | ab 8 GB, gut ab 12 GB  |
+| Stark      | Gemma 4 E4B | 4,6 GB   | ab 12 GB, gut ab 16 GB |
+| Sehr stark | Gemma 4 12B | 7,2 GB   | ab 16 GB, gut ab 24 GB |
+
+Danach läuft alles ohne Internet. Die Dateien kommen direkt von den Projekten ([llama.cpp](https://github.com/ggml-org/llama.cpp) und Hugging Face), sind auf eine Fassung festgelegt und werden vor dem Benutzen geprüft. Eine Grafikkarte mit Vulkan wird genutzt, sonst rechnet der Prozessor. Mit Server sucht weiterhin der Server die Titel aus, dieser PC beantwortet nur die Fragen dazu; dafür braucht der Server Sonora 1.11.0.
 
 ## CDs brennen
 

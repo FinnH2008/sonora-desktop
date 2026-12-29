@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import type { DesktopSettings } from '../shared/state.js';
+import type { AiChoice } from './ai/own-ai.js';
 import type { RememberedSpeaker } from './airplay/speakers.js';
 
 export interface RememberedServer {
@@ -22,6 +23,8 @@ export interface StoredSettings extends DesktopSettings {
   offlineChosen: boolean;
   /** Lautstärke und Passwort je Lautsprecher. */
   speakers: Record<string, RememberedSpeaker>;
+  /** Wo die KI läuft und welches Modell hier dafür da ist. */
+  ai: AiChoice;
   /** Wo der kleine Plattenspieler zuletzt stand. */
   miniPosition: { x: number; y: number } | null;
   bounds: {
@@ -46,6 +49,7 @@ const DEFAULTS: StoredSettings = {
   closeToTray: true,
   autostart: false,
   autoUpdate: true,
+  ai: { place: 'server', model: 'gemma-e2b', loading: null },
   miniPosition: null,
   bounds: { width: 1320, height: 860, maximized: false },
 };

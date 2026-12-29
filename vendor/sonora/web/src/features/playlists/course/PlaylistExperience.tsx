@@ -11,6 +11,7 @@ import './course.css';
 import {
   buildSkyline,
   type CourseFilter,
+  type CourseMeasure,
   emberColor,
   findTransitions,
   groupArtists,
@@ -30,6 +31,7 @@ export function PlaylistExperience({
   ui,
   badges,
   listKey,
+  measure,
   isRefreshing = false,
   onReorder,
 }: {
@@ -39,6 +41,8 @@ export function PlaylistExperience({
   badges?: readonly (string | null)[] | undefined;
   /** Neuer Schlüssel: Die Titelliste erscheint frisch, der Verlauf wandelt sich. */
   listKey?: string | undefined;
+  /** Was der Verlauf zuerst zeigt. */
+  measure?: CourseMeasure | undefined;
   isRefreshing?: boolean | undefined;
   /** Nur wer die Playlist ändern darf: neue Reihenfolge als alte Plätze. */
   onReorder?: ((order: number[]) => Promise<void>) | undefined;
@@ -133,6 +137,7 @@ export function PlaylistExperience({
             playingIndex={playingIndex}
             isPlaying={player.isPlaying}
             marked={groupIds}
+            initialMeasure={measure}
             onPlay={(index) => {
               player.playTrackList([...tracks], index, meta);
             }}

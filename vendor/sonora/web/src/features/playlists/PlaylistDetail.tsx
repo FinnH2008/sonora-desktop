@@ -34,7 +34,7 @@ import {
   HeroPlayButton,
   HeroRoundButton,
 } from '../../studio/CatalogParts.js';
-import { PlayIcon, ShuffleIcon } from '../../studio/icons.js';
+import { MagicEyeIcon, PlayIcon, ShuffleIcon } from '../../studio/icons.js';
 import { BurnMenuItem } from '../catalog/BurnMenuItem.js';
 import { useUpnpCast } from '../remote/UpnpCastContext.js';
 import { LiveCollage } from './LiveCollage.js';
@@ -52,6 +52,7 @@ import {
 } from './PlaylistEditor.js';
 import { SheetAction } from '../../design-system/Sheet.js';
 import { PlaylistExperience } from './course/PlaylistExperience.js';
+import { MAX_TALK_TRACKS } from './talk/takes.js';
 import { TrackPickerSheet } from './TrackPicker.js';
 import { isStandalone } from '../../utils/app-features.js';
 
@@ -75,12 +76,14 @@ export function PlaylistDetail({
   currentUserId,
   libraryId,
   ui,
+  onRefine,
   onDeleted,
 }: {
   playlistId: string;
   currentUserId: string;
   libraryId?: string | undefined;
   ui: PlaylistUi;
+  onRefine: () => void;
   onDeleted: () => void;
 }) {
   const player = usePlayer();
@@ -101,6 +104,11 @@ export function PlaylistDetail({
     queryFn: () => sonoraApi.getPlaylist(playlistId),
   });
   const detail = detailQuery.data;
+  const aiQuery = useQuery({
+    queryKey: ['ai-playlists', 'status'],
+    queryFn: () => sonoraApi.getAiPlaylistsStatus(),
+    staleTime: 60_000,
+  });
   const coverRef = useCoverFlightTarget<HTMLDivElement>(
     detail ? `playlist-${playlistId}` : null,
   );
@@ -126,6 +134,10 @@ export function PlaylistDetail({
   const { playlist, entries } = detail;
   const isOwner = playlist.ownerUserId === currentUserId;
   const meta = ui.buildMeta(tracks);
+  const canRefine =
+    aiQuery.data?.enabled === true &&
+    tracks.length > 0 &&
+    tracks.length <= MAX_TALK_TRACKS;
   const firstCover = pickCollageTracks(tracks)[0];
 
   async function addTrack(track: Track) {
@@ -312,6 +324,19 @@ export function PlaylistDetail({
         </button>
       ) : null}
 
+      {canRefine ? (
+        <button
+          type="button"
+          onClick={onRefine}
+          className="st-focus -mt-6 flex min-h-[60px] w-full cursor-pointer items-center gap-3 rounded-xl px-2 text-left text-[15px] font-medium hover:bg-[var(--st-fill)]"
+        >
+          <span className="flex h-11 w-11 items-center justify-center rounded-lg bg-[var(--st-fill)]">
+            <MagicEyeIcon size={21} />
+          </span>
+          Mit der KI weiterarbeiten
+        </button>
+      ) : null}
+
       <TrackPickerSheet
         open={pickerOpen}
         title="Titel hinzufügen"
@@ -333,6 +358,17 @@ export function PlaylistDetail({
         }}
         title={playlist.name}
       >
+        {canRefine ? (
+          <SheetAction
+            icon={<MagicEyeIcon size={20} />}
+            label="Mit der KI weiterarbeiten"
+            hint="Sag einfach, was anders werden soll"
+            onClick={() => {
+              setMoreOpen(false);
+              onRefine();
+            }}
+          />
+        ) : null}
         <SheetAction
           icon={<AirPlayAudioIcon className="h-5 w-5" />}
           label="Auf Lautsprecher spielen"

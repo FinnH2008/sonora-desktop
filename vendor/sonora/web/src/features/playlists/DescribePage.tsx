@@ -1,28 +1,20 @@
-import { SheetAction } from '../../design-system/Sheet.js';
-import type { Album, Artist, GenerateAiPlaylistResponse } from '@sonora/core';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import type { Album, Artist } from '@sonora/core';
+import { useQuery } from '@tanstack/react-query';
 import { motion } from 'motion/react';
 import { type FormEvent, useEffect, useMemo, useState } from 'react';
 import { sonoraApi } from '../../client.js';
-import { QueueListIcon, RefreshIcon } from '../../components/StudioIcons.js';
-import {
-  Button,
-  Sheet,
-  Skeleton,
-  useToast,
-} from '../../design-system/components.js';
+import { PlusIcon } from '../../components/StudioIcons.js';
+import { Button, Skeleton } from '../../design-system/components.js';
 import { SPRING } from '../../studio/motion.js';
 import type { PlaylistUi } from './playlist-helpers.js';
 import type { PlaylistRoute } from './playlist-routes.js';
-import {
-  LabeledSlider,
-  SaveTracksSheet,
-  ToolHeading,
-} from './PlaylistParts.js';
-import { ResultSection } from './ResultSection.js';
-import { summarizeAiStrategyDe } from './smart-rule-utils.js';
+import { LabeledSlider, ToolHeading } from './PlaylistParts.js';
+import { PlaylistTalk } from './talk/PlaylistTalk.js';
+import { useTalk } from './talk/takes.js';
+import { SleepingEye } from './SleepingEye.js';
 import { WishStage } from './WishStage.js';
-import { isStandalone } from '../../utils/app-features.js';
+import { MagicEyeIcon } from '../../studio/icons.js';
+import { chooseAi } from '../../utils/own-ai.js';
 
 const EXAMPLES = [
   'Ruhiges Klavier für einen verregneten Sonntag',
@@ -74,16 +66,19 @@ export function DescribePage({
   ui: PlaylistUi;
   onSaved: (route: PlaylistRoute) => void;
 }) {
-  const { pushToast } = useToast();
-  const queryClient = useQueryClient();
+  const { talk, setTalk } = useTalk('beschreiben');
   const [busy, setBusy] = useState(false);
-  const [winks, setWinks] = useState(0);
   const statusQuery = useQuery({
     queryKey: ['ai-playlists', 'status'],
     queryFn: () => sonoraApi.getAiPlaylistsStatus(),
     // Beim Aussuchen erzählt der Server, wie weit der Wunsch ist.
     refetchInterval: (query) =>
-      busy ? 900 : query.state.data?.download ? 2000 : false,
+      busy
+        ? 900
+        : // In der App kann sich nebenan jederzeit ändern, wer hier denkt.
+          query.state.data?.download || chooseAi
+          ? 2000
+          : false,
   });
   const libraryCovers = useMemo(
     () => albums.filter((album) => album.coverArtPath).map(({ id }) => id),
@@ -100,10 +95,7 @@ export function DescribePage({
   }, [isEnabled]);
   const [prompt, setPrompt] = useState('');
   const [limit, setLimit] = useState(25);
-  const [result, setResult] = useState<GenerateAiPlaylistResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [chooseOpen, setChooseOpen] = useState(false);
-  const [saveOpen, setSaveOpen] = useState(false);
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -119,15 +111,39 @@ export function DescribePage({
       void statusQuery.refetch();
     }, 250);
     try {
-      setResult(
+      const { translation, tracks, draft, promptInjectionFiltered } =
         await sonoraApi.generateAiPlaylist({
           prompt: trimmed,
           limit,
           saveAs: 'none',
           isPublic: false,
-        }),
-      );
-      setWinks((prev) => prev + 1);
+        });
+      if (tracks.length === 0) {
+        setError(
+          'Dazu ist in deiner Mediathek nichts zu finden. Beschreib es etwas anders.',
+        );
+        return;
+      }
+      const { name, explanation, strategy } = translation;
+      setTalk({
+        title: name,
+        description: explanation,
+        rules: strategy.kind === 'smart_rules' ? strategy.rules : undefined,
+        currentId: 1,
+        takes: [
+          {
+            id: 1,
+            said: trimmed,
+            reply: promptInjectionFiltered
+              ? `${explanation} Einen Teil deiner Eingabe habe ich aus Sicherheitsgründen ignoriert.`
+              : explanation,
+            tracks,
+            addedIds: [],
+            draft,
+          },
+        ],
+      });
+      window.scrollTo({ top: 0 });
     } catch (err) {
       setError(
         err instanceof Error
@@ -141,39 +157,66 @@ export function DescribePage({
     }
   }
 
-  const strategy = result?.translation.strategy;
-
-  async function saveAsRules() {
-    if (!result || strategy?.kind !== 'smart_rules') return;
-    try {
-      const res = await sonoraApi.createSmartPlaylist({
-        name: result.translation.name,
-        description: result.translation.explanation,
-        isPublic: false,
-        rules: strategy.rules,
-      });
-      await queryClient.invalidateQueries({ queryKey: ['smart-playlists'] });
-      onSaved({ kind: 'auto', id: res.smartPlaylist.id });
-    } catch {
-      pushToast('Die Playlist konnte nicht gesichert werden', 'danger');
-    }
+  if (talk) {
+    return (
+      <PlaylistTalk
+        talk={talk}
+        ui={ui}
+        actions={
+          <button
+            type="button"
+            onClick={() => {
+              setPrompt('');
+              setTalk(null);
+            }}
+            className="st-focus mb-5 inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full bg-[var(--st-fill)] px-4 text-[14px] font-semibold"
+          >
+            <PlusIcon className="h-4 w-4" />
+            Neuer Wunsch
+          </button>
+        }
+        onChange={setTalk}
+        onSaved={(route) => {
+          setTalk(null);
+          onSaved(route);
+        }}
+      />
+    );
   }
-
   if (statusQuery.isLoading) return <Skeleton variant="row" count={4} />;
 
   return (
     <div className="space-y-7">
       <ToolHeading title="Beschreiben">
         Sag in eigenen Worten, was du hören möchtest. Die KI läuft bei dir zu
-        Hause und sucht in deiner Mediathek.
+        Hause und sucht in deiner Mediathek. Danach feilt ihr zusammen daran.
       </ToolHeading>
 
       {statusQuery.data?.enabled === false ? (
-        <p className="max-w-[56ch] text-[15px] leading-relaxed">
-          {isStandalone()
-            ? 'Die KI ist noch ausgeschaltet. Installiere Ollama auf diesem Rechner und schalte sie in der Verwaltung unter „KI“ ein.'
-            : 'Die KI ist auf diesem Server noch ausgeschaltet. Wer den Server verwaltet, kann sie in der Verwaltung unter „KI“ einschalten.'}
-        </p>
+        chooseAi ? (
+          <SleepingEye
+            dreams={EXAMPLES}
+            action={
+              <button
+                type="button"
+                onClick={chooseAi}
+                className="st-focus inline-flex min-h-12 cursor-pointer items-center rounded-full bg-white px-6 text-[15px] font-semibold text-[#100b12] transition-transform active:scale-95"
+              >
+                KI aussuchen
+              </button>
+            }
+          >
+            <h2>Hier schläft noch jemand</h2>
+            Such dir ein Modell aus. Es läuft dann nur auf diesem PC und braucht
+            kein Konto.
+          </SleepingEye>
+        ) : (
+          <SleepingEye dreams={EXAMPLES}>
+            <h2>Die KI schläft</h2>
+            Auf diesem Server ist sie noch ausgeschaltet. Wer ihn verwaltet,
+            weckt sie in der Verwaltung unter „KI“.
+          </SleepingEye>
+        )
       ) : (
         <form
           onSubmit={(event) => {
@@ -188,7 +231,7 @@ export function DescribePage({
             progress={statusQuery.data?.wish}
             libraryCovers={libraryCovers}
             artistNames={artistNames}
-            winks={winks}
+            winks={0}
           >
             <textarea
               aria-label="Was möchtest du hören?"
@@ -240,13 +283,26 @@ export function DescribePage({
               {error ?? statusQuery.data?.problem}
             </p>
           ) : null}
-          <Button
-            type="submit"
-            variant="primary"
-            disabled={busy || download !== null}
-          >
-            {busy ? 'Wird ausgesucht …' : 'Aussuchen lassen'}
-          </Button>
+          <div className="flex flex-wrap items-center gap-3">
+            <Button
+              type="submit"
+              variant="primary"
+              disabled={busy || download !== null}
+            >
+              {busy ? 'Wird ausgesucht …' : 'Aussuchen lassen'}
+            </Button>
+            {chooseAi && statusQuery.data ? (
+              <button
+                type="button"
+                aria-label={`Hier denkt ${statusQuery.data.model}. Ändern`}
+                onClick={chooseAi}
+                className="st-focus inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full px-4 text-[14px] text-[var(--st-text-2)] transition-colors hover:bg-[var(--st-fill)] hover:text-[var(--st-text)]"
+              >
+                <MagicEyeIcon className="h-4 w-4" />
+                {statusQuery.data.model}
+              </button>
+            ) : null}
+          </div>
           {busy ? (
             <p className="text-[14px] text-[var(--st-text-2)]">
               Ohne Grafikkarte dauert das oft bis zu einer Minute.
@@ -254,70 +310,6 @@ export function DescribePage({
           ) : null}
         </form>
       )}
-
-      {result && strategy ? (
-        <ResultSection
-          title={result.translation.name}
-          tracks={result.tracks}
-          ui={ui}
-          onSave={() => {
-            if (strategy.kind === 'smart_rules') setChooseOpen(true);
-            else setSaveOpen(true);
-          }}
-        >
-          <p className="mt-3 max-w-[60ch] text-[15px] leading-relaxed">
-            {result.translation.explanation}
-          </p>
-          <p className="mt-2 max-w-[70ch] text-[13px] leading-relaxed text-[var(--st-text-2)]">
-            {summarizeAiStrategyDe(strategy).join(', ')}
-            {result.reranked ? '. Von der KI gegengeprüft' : ''}.
-          </p>
-          {result.promptInjectionFiltered ? (
-            <p className="mt-2 text-[13px] text-[var(--st-text-2)]">
-              Ein Teil deiner Eingabe wurde aus Sicherheitsgründen ignoriert.
-            </p>
-          ) : null}
-        </ResultSection>
-      ) : null}
-
-      <Sheet
-        open={chooseOpen}
-        onClose={() => {
-          setChooseOpen(false);
-        }}
-        title="Wie sichern?"
-      >
-        <SheetAction
-          icon={<QueueListIcon className="h-5 w-5" />}
-          label="Genau diese Titel"
-          hint="Bleibt, wie sie ist"
-          onClick={() => {
-            setChooseOpen(false);
-            setSaveOpen(true);
-          }}
-        />
-        <SheetAction
-          icon={<RefreshIcon className="h-5 w-5" />}
-          label="Automatisch"
-          hint="Neue Musik, die passt, kommt von allein dazu"
-          onClick={() => {
-            setChooseOpen(false);
-            void saveAsRules();
-          }}
-        />
-      </Sheet>
-      <SaveTracksSheet
-        open={saveOpen}
-        suggestedName={result?.translation.name ?? ''}
-        description={result?.translation.explanation ?? ''}
-        tracks={result?.tracks ?? []}
-        onClose={() => {
-          setSaveOpen(false);
-        }}
-        onSaved={(id) => {
-          onSaved({ kind: 'playlist', id });
-        }}
-      />
     </div>
   );
 }

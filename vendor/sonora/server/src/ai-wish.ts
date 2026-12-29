@@ -45,6 +45,10 @@ const WishSchema = z.object({
 export type AiWish = z.infer<typeof WishSchema>;
 type WishField = keyof AiWish;
 
+/** Spricht der Satz von einer Zeit? */
+export const YEAR_HINT =
+  /\d|ziger|ssiger|ßiger|jahr|decade|\byears?\b|\bneu|\baktuell|\balt(?:e[nrs]?)?\b|\bold|\bnew\b|\brecent|\bretro|klassiker/i;
+
 const FIELDS: ReadonlyArray<{
   key: WishField;
   help: string;
@@ -74,12 +78,12 @@ const FIELDS: ReadonlyArray<{
   {
     key: 'yearFrom',
     help: 'first year of the wanted time or null ("90er": 1990)',
-    hint: /\d|ziger|ssiger|ßiger|jahr|decade|\byears?\b|\bneu|\baktuell|\balt(?:e[nrs]?)?\b|\bold|\bnew\b|\brecent|\bretro|klassiker/i,
+    hint: YEAR_HINT,
   },
   {
     key: 'yearTo',
     help: 'last year of the wanted time or null ("90er": 1999)',
-    hint: /\d|ziger|ssiger|ßiger|jahr|decade|\byears?\b|\bneu|\baktuell|\balt(?:e[nrs]?)?\b|\bold|\bnew\b|\brecent|\bretro|klassiker/i,
+    hint: YEAR_HINT,
   },
   {
     key: 'minRating',
@@ -153,13 +157,22 @@ export function parseWish(
   };
 }
 
-function normalizeForMatch(value: string): string {
+export function normalizeForMatch(value: string): string {
   return value
     .normalize('NFKD')
     .replace(/\p{M}/gu, '')
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim();
+}
+
+/** Namen aus der Liste, die als ganze Wörter im Text stehen. */
+export function findPhrases(text: string, names: readonly string[]): string[] {
+  const words = ` ${normalizeForMatch(text)} `;
+  return names.filter((name) => {
+    const key = normalizeForMatch(name);
+    return key.length > 0 && words.includes(` ${key} `);
+  });
 }
 
 function editDistance(a: string, b: string): number {
@@ -243,7 +256,10 @@ function pickOrder(wish: string, energy: Level): SmartPlaylistSortBy {
   return 'mixed';
 }
 
-/** Übersetzt die Antwort in Regeln oder eine gewichtete Suche. */
+/**
+ * Übersetzt die Antwort in Regeln oder eine gewichtete Suche. `query` ist immer
+ * die Suche, damit sich an der Playlist weiterarbeiten lässt.
+ */
 export function toTranslation(
   wish: AiWish,
   context: {
@@ -252,7 +268,7 @@ export function toTranslation(
     artistNames: string[];
     limit: number;
   },
-): AiPlaylistTranslation {
+): { translation: AiPlaylistTranslation; query: AiRankedLibraryQuery } {
   const { text, limit, artistNames } = context;
   const withoutGenres = alignGenres(wish.withoutGenres ?? [], context.genres);
   const genres = alignGenres(wish.genres, context.genres).filter(
@@ -315,6 +331,7 @@ export function toTranslation(
     genres,
     withoutGenres,
     artistNames,
+    withoutArtistNames: [],
     searchTerms: titleWords,
     yearFrom,
     yearTo,
@@ -330,7 +347,7 @@ export function toTranslation(
     sortBy,
     limit,
   };
-  return AiPlaylistTranslationSchema.parse({
+  const translation = AiPlaylistTranslationSchema.parse({
     name: wish.name,
     explanation: wish.explanation,
     strategy: isOnlyFacts
@@ -340,4 +357,5 @@ export function toTranslation(
         }
       : { kind: 'ranked_query', query },
   });
+  return { translation, query };
 }

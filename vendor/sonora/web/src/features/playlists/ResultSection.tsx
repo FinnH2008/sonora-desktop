@@ -47,6 +47,29 @@ function CoverFan({ tracks }: { tracks: readonly Track[] }) {
   );
 }
 
+/** Der Name steigt Wort für Wort auf. */
+export function RisingTitle({ title }: { title: string }) {
+  return (
+    <h2 className="st-display text-balance text-[30px] font-bold leading-[1.08] sm:text-[44px]">
+      {title.split(' ').map((word, index) => (
+        <Fragment key={`${title}-${String(index)}`}>
+          <motion.span
+            initial={{ opacity: 0, y: '0.5em' }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{
+              ...SPRING.soft,
+              delay: 0.35 + staggerDelay(index, 0.07),
+            }}
+            className="inline-block"
+          >
+            {word}
+          </motion.span>{' '}
+        </Fragment>
+      ))}
+    </h2>
+  );
+}
+
 /** Fertige Auswahl: steigt auf, rollt in Sicht, lässt sich spielen und sichern. */
 export function ResultSection({
   title,
@@ -85,23 +108,7 @@ export function ResultSection({
       className="scroll-mt-20 border-t border-[var(--st-hairline)] pt-8"
     >
       <CoverFan key={tracks[0]?.id ?? 'leer'} tracks={tracks} />
-      <h2 className="st-display text-balance text-[30px] font-bold leading-[1.08] sm:text-[44px]">
-        {title.split(' ').map((word, index) => (
-          <Fragment key={`${title}-${String(index)}`}>
-            <motion.span
-              initial={{ opacity: 0, y: '0.5em' }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{
-                ...SPRING.soft,
-                delay: 0.35 + staggerDelay(index, 0.07),
-              }}
-              className="inline-block"
-            >
-              {word}
-            </motion.span>{' '}
-          </Fragment>
-        ))}
-      </h2>
+      <RisingTitle title={title} />
       <p className="st-tabular mt-1 text-[14px] text-[var(--st-text-2)]">
         {tracks.length > 0 ? describeTracks(tracks) : 'Nichts gefunden'}
       </p>

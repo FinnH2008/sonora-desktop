@@ -1,13 +1,15 @@
 name: KI
 
-# Die KI auf diesem Rechner: dieselbe Engine, die sich die App holt, auf
-# echtem Windows.
+# Die KI auf diesem Rechner, ohne Attrappen: Die fertige App holt sich auf
+# echtem Windows die Engine und ein Modell und baut damit Playlists.
 on:
   push:
     branches: [main]
     paths:
       - src/main/ai/**
-      - tests/ai/**
+      - src/shared/ai.ts
+      - scripts/copy-runtime.mjs
+      - tests/ai.e2e.mjs
       - .github/workflows/ki.yml
   workflow_dispatch:
 
@@ -19,34 +21,21 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  look:
+  playlists:
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 40
     steps:
-      - name: Welche Fassung es gibt und was darin steckt
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          $releases = gh api 'repos/ggml-org/llama.cpp/releases?per_page=40' | ConvertFrom-Json
-          $releases | Select-Object -First 12 | ForEach-Object { Write-Output "$($_.tag_name) $($_.published_at) $($_.prerelease) $($_.assets.Count)" }
-          $release = $releases | Where-Object { $_.assets.name -match 'win-vulkan-x64\.zip$' } | Select-Object -First 1
-          Write-Output "Fassung: $($release.tag_name) vom $($release.published_at)"
-          $release.assets | Where-Object { $_.name -match 'win' } | ForEach-Object {
-            Write-Output "$($_.name) $($_.size) $($_.digest)"
-          }
-          $asset = $release.assets | Where-Object { $_.name -match 'win-vulkan-x64\.zip$' } | Select-Object -First 1
-          Invoke-WebRequest $asset.browser_download_url -OutFile engine.zip
-          Get-FileHash engine.zip
-          Expand-Archive engine.zip engine
-          Get-ChildItem engine -Recurse -File | ForEach-Object { Write-Output "$($_.Length) $($_.FullName.Substring((Get-Location).Path.Length))" }
-          $server = (Get-ChildItem engine -Recurse -Filter llama-server.exe).FullName
-          & $server --version
-          & $server --list-devices
-          & $server --help | Select-String -Pattern 'offline|no-ui|no-webui|fit |api-key |sleep-idle|reasoning'
-          $dumpbin = (Get-ChildItem 'C:\Program Files\Microsoft Visual Studio' -Recurse -Filter dumpbin.exe | Where-Object { $_.FullName -match 'Hostx64\\x64' } | Select-Object -First 1).FullName
-          Get-ChildItem engine -Recurse -Include llama-server.exe, *.dll | ForEach-Object {
-            Write-Output "== $($_.Name)"
-            & $dumpbin /dependents $_.FullName | Select-String -Pattern '^\s+\S+\.dll' | ForEach-Object { $_.Line.Trim() }
-          }
-          Get-ChildItem 'C:\Program Files\Microsoft Visual Studio' -Recurse -Filter 'vcruntime140.dll' | Where-Object { $_.FullName -match 'Redist' } | ForEach-Object { $_.FullName }
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm ffmpeg
+      - run: pnpm burner
+      - run: pnpm runtime
+      - run: pnpm build
+      - run: pnpm exec electron-builder --win dir --x64 --publish never
+      - name: Echte Modelle, echte Playlists
+        run: node tests/ai.e2e.mjs release/win-unpacked/Sonora.exe gemma-e2b qwen-4b

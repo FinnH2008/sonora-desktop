@@ -291,3 +291,94 @@
     transition: none;
   }
 }
+
+/* --------------------------------------------- Das Auge schläft (wi-nap) */
+.wi-nap {
+  display: grid;
+  justify-items: center;
+  padding: 104px var(--wi-pad) 44px;
+  text-align: center;
+}
+
+.wi-nap::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(70% 60% at 50% 30%, rgba(74, 224, 138, 0.2), transparent),
+    radial-gradient(90% 70% at 18% 100%, rgba(74, 60, 150, 0.34), transparent),
+    radial-gradient(90% 70% at 84% 96%, rgba(150, 62, 88, 0.26), transparent);
+  opacity: 0.5;
+  transition: opacity 900ms ease;
+}
+
+.wi-nap[data-stirring='true']::before {
+  opacity: 1;
+}
+
+.wi-nap__eye {
+  width: clamp(150px, 26cqw, 210px);
+}
+
+/* Ruhiger Atem, solange es schläft */
+.wi-nap__eye > .eye {
+  width: 100%;
+  animation: wi-sleep 5.2s ease-in-out infinite alternate;
+}
+
+.wi-nap[data-stirring='true'] .wi-nap__eye > .eye {
+  animation-play-state: paused;
+}
+
+@keyframes wi-sleep {
+  from {
+    transform: scale(0.96) translateY(3px);
+  }
+
+  to {
+    transform: scale(1.02) translateY(-3px);
+  }
+}
+
+.wi-nap__say {
+  max-width: 46ch;
+  margin-top: 30px;
+  font-size: 15px;
+  line-height: 1.55;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.wi-nap__say h2 {
+  margin-bottom: 8px;
+  font: 760 28px/1.15 var(--st-font-display);
+  letter-spacing: -0.025em;
+  color: #fff;
+}
+
+.wi-dreams {
+  position: absolute;
+  inset: 26px var(--wi-pad) auto;
+  height: 60px;
+}
+
+.wi-dreams > span {
+  position: absolute;
+  top: 0;
+  max-width: 34cqw;
+  font: 640 clamp(15px, 2.4cqw, 21px) / 1.25 var(--st-font-display);
+  letter-spacing: -0.015em;
+  color: #cfe9da;
+}
+
+@media (max-width: 639px) {
+  .wi-dreams > span {
+    max-width: 40cqw;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wi-nap__eye > .eye {
+    animation: none;
+  }
+}

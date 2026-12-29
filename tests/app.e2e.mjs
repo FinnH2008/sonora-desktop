@@ -13,6 +13,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { _electron } from 'playwright-core';
 import { runnerImport } from 'vite';
+import { offerFakeAi } from './ai/fake-setup.mjs';
 import { makeSong, writeAiff, writeSong } from './audio-fixture.ts';
 import { FakeSonora } from './fake-sonora.ts';
 
@@ -39,6 +40,7 @@ async function launch(name) {
       SONORA_DATA_DIR: path.join(work, name),
       SONORA_BURNER: path.join(root, 'tests/burner/fake-drive.mjs'),
       SONORA_PDF: path.join(work, 'huelle.pdf'),
+      SONORA_AI_TEST: ai.file,
     },
     timeout: 60_000,
   });
@@ -166,6 +168,7 @@ async function step(name, work_) {
   }
 }
 
+const ai = await offerFakeAi(work);
 const server = new FakeSonora();
 const song = new Uint8Array(makeSong({}, { seconds: 30 }));
 const bigSong = new Uint8Array(makeSong({}, { seconds: 240 }));
@@ -318,6 +321,34 @@ try {
     await run.shot('7-verwaltung');
   });
 
+  await step('holt sich eine eigene KI und feilt mit ihr', async () => {
+    await open('playlists/neu-beschreiben');
+    await run.ui().getByText('Hier schläft noch jemand').waitFor();
+    await run.ui().getByRole('button', { name: 'KI aussuchen' }).click();
+    ai.line.bytesPerSecond = 900_000;
+    await run.page.getByRole('button', { name: 'Laden', exact: true }).click();
+    await run.page.waitForTimeout(1500);
+    await run.shot('7a-ki-laedt');
+    await run.page.getByRole('button', { name: 'Anhalten' }).click();
+    ai.line.bytesPerSecond = 50_000_000;
+    await run.page.getByRole('button', { name: 'Weiterladen' }).click();
+    await run.page.getByText('Hellwach').waitFor();
+    assert.ok(ai.line.requests.at(-1).start > 0, 'fängt nicht von vorn an');
+    await run.shot('7a-ki-wach');
+    await run.page.getByRole('button', { name: 'Fertig' }).click();
+    await run.ui().getByLabel('Was möchtest du hören?').fill('Die Übung');
+    await run
+      .ui()
+      .getByRole('button', { name: /^Hier denkt Gemma/ })
+      .waitFor();
+    await run.ui().getByRole('button', { name: 'Aussuchen lassen' }).click();
+    const wish = run.ui().getByLabel('Was soll anders werden?');
+    await wish.fill('ruhiger bitte');
+    await wish.press('Enter');
+    await run.ui().getByText('Take 2').waitFor();
+    await run.shot('7a-ki-gespraech');
+  });
+
   await step('liest in Kopfkino aus einem Hörbuch vor', async () => {
     const books = path.join(work, 'Hörbücher');
     for (const part of [1, 2]) {
@@ -332,7 +363,7 @@ try {
         Promise.resolve({ canceled: false, filePaths: [folder] });
     }, books);
     await open('overview');
-    await run.ui().getByRole('button', { name: 'Mehr' }).click();
+    await run.ui().getByRole('button', { name: 'Mehr', exact: true }).click();
     await run
       .ui()
       .getByRole('button', { name: /Kopfkino/ })
@@ -359,7 +390,7 @@ try {
     );
     await run.ui().getByRole('button', { name: 'Player schließen' }).click();
     await run.ui().getByRole('button', { name: 'Zur Musik' }).click();
-    await run.ui().getByRole('button', { name: 'Mehr' }).waitFor();
+    await run.ui().getByRole('button', { name: 'Mehr', exact: true }).waitFor();
     assert.equal((await run.call('state')).storage.trackCount, 3);
   });
 
@@ -668,6 +699,7 @@ try {
   console.error('Fehler im Fenster:', run?.errors);
 } finally {
   await run?.app.close().catch(() => undefined);
+  ai.close();
   if (proxy.listening) proxy.close();
   fs.rmSync(work, { recursive: true, force: true, maxRetries: 5 });
 }

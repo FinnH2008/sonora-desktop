@@ -1,5 +1,5 @@
 import type {
-  AiPlaylistStrategy,
+  AiRankedLibraryQuery,
   MixOrderMode,
   SmartPlaylistCondition,
   SmartPlaylistSortBy,
@@ -369,82 +369,25 @@ export function translateMixOrderMode(mode: MixOrderMode): string {
   }
 }
 
-export function summarizeAiStrategyDe(strategy: AiPlaylistStrategy): string[] {
-  if (strategy.kind === 'smart_rules') {
-    const { conditions, match, sortBy, limit } = strategy.rules;
-    const chips = conditions.map(summarizeSmartConditionDe);
-    if (conditions.length > 1) {
-      chips.push(
-        match === 'all'
-          ? 'Alle Regeln müssen passen'
-          : 'Eine passende Regel genügt',
-      );
-    }
-    chips.push(
-      `Sortierung: ${translateSmartSortLabel(sortBy)}`,
-      `Höchstens ${String(limit)} Titel`,
-    );
-    return chips;
-  }
-
-  const q = strategy.query;
-  const chips: string[] = [];
-  if (q.genres.length > 0) {
-    chips.push(`Genres: ${q.genres.join(', ')}`);
-  }
-  if (q.withoutGenres.length > 0) {
-    chips.push(`Ohne: ${q.withoutGenres.join(', ')}`);
-  }
-  if (q.artistNames.length > 0) {
-    chips.push(`Künstler: ${q.artistNames.join(', ')}`);
-  }
-  if (q.searchTerms.length > 0) {
-    chips.push(`Stichworte: ${q.searchTerms.join(', ')}`);
-  }
-  if (q.yearFrom !== null && q.yearFrom !== undefined) {
-    chips.push(
-      q.yearTo !== null && q.yearTo !== undefined
-        ? `Zeitraum: ${String(q.yearFrom)}–${String(q.yearTo)}`
-        : `Ab Jahr: ${String(q.yearFrom)}`,
-    );
-  } else if (q.yearTo !== null && q.yearTo !== undefined) {
-    chips.push(`Bis Jahr: ${String(q.yearTo)}`);
-  }
-  if (q.minRating !== null && q.minRating !== undefined) {
-    chips.push(`Bewertung ≥ ${String(q.minRating)} ★`);
-  }
-  if (q.onlyFavorites) {
-    chips.push('Nur Favoriten');
-  }
-  if (q.targetBpm !== null && q.targetBpm !== undefined) {
-    chips.push(`Ziel-Tempo: ~${String(Math.round(q.targetBpm))} BPM`);
-  }
-  if (q.targetEnergy !== null && q.targetEnergy !== undefined) {
-    chips.push(`Energie: ~${String(Math.round(q.targetEnergy * 100))} %`);
-  }
-  if (q.targetDanceability !== null && q.targetDanceability !== undefined) {
-    chips.push(
-      `Tanzbarkeit: ~${String(Math.round(q.targetDanceability * 100))} %`,
-    );
-  }
-  if (q.targetValence !== null && q.targetValence !== undefined) {
-    chips.push(`Stimmung: ~${String(Math.round(q.targetValence * 100))} %`);
-  }
-  if (q.targetAcousticness !== null && q.targetAcousticness !== undefined) {
-    chips.push(`Akustik: ~${String(Math.round(q.targetAcousticness * 100))} %`);
-  }
-  if (q.musicalKey) {
-    const scaleSuffix =
-      q.musicalScale === 'minor'
-        ? '-Moll'
-        : q.musicalScale === 'major'
-          ? '-Dur'
-          : '';
-    chips.push(`Tonart: ${q.musicalKey}${scaleSuffix}`);
-  } else if (q.musicalScale) {
-    chips.push(`Tongeschlecht: ${q.musicalScale === 'minor' ? 'Moll' : 'Dur'}`);
-  }
-  chips.push(`Sortierung: ${translateSmartSortLabel(q.sortBy)}`);
-  chips.push(`Höchstens ${String(q.limit)} Titel`);
-  return chips;
+/** Wonach die KI gesucht hat, in kurzen Stücken. */
+export function summarizeAiQueryDe(query: AiRankedLibraryQuery): string[] {
+  const { yearFrom, yearTo } = query;
+  const list = (label: string, names: readonly string[]) =>
+    names.length > 0 ? label + names.join(', ') : null;
+  const without = [...query.withoutGenres, ...query.withoutArtistNames];
+  return [
+    list('', query.genres),
+    list('mit ', query.artistNames),
+    list('zu ', query.searchTerms),
+    list('ohne ', without),
+    yearFrom && yearTo
+      ? `${String(yearFrom)} bis ${String(yearTo)}`
+      : yearFrom
+        ? `ab ${String(yearFrom)}`
+        : yearTo
+          ? `bis ${String(yearTo)}`
+          : null,
+    query.onlyFavorites ? 'nur Favoriten' : null,
+    query.targetBpm ? `um ${String(Math.round(query.targetBpm))} BPM` : null,
+  ].filter((part) => typeof part === 'string');
 }

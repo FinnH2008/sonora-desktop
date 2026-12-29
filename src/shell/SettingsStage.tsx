@@ -1,11 +1,12 @@
 import { AnimatePresence, motion } from 'motion/react';
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect, useRef } from 'react';
 import {
   SegmentedControl,
   Switch,
 } from '../../vendor/sonora/web/src/design-system/components.js';
 import { SPRING } from '../../vendor/sonora/web/src/studio/motion.js';
 import type { DesktopState, LocalState } from '../shared/state.js';
+import { AiSection } from './ai/AiSection.js';
 import { describeScan, formatTracks } from './format.js';
 import { ServerRow } from './ServerRow.js';
 import { UpdateRow } from './UpdateRow.js';
@@ -116,14 +117,27 @@ function Folders({
 
 export function SettingsStage({
   state,
+  isAboutAi,
   onAction,
   onShowNews,
 }: {
   state: DesktopState;
+  /** Wer nach der KI fragt, landet gleich bei den Röhren. */
+  isAboutAi: boolean;
   onAction: (route: string, body?: Record<string, unknown>) => void;
   onShowNews: () => void;
 }) {
-  const { settings, local } = state;
+  const { settings, local, ai } = state;
+  const aiRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!isAboutAi) return;
+    const timer = setTimeout(() => {
+      aiRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 260);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [isAboutAi]);
   return (
     <div className="relative min-h-0 flex-1 overflow-y-auto px-6 pb-12 md:px-12">
       <ul className="mx-auto max-w-[680px]">
@@ -163,6 +177,13 @@ export function SettingsStage({
             </Row>
           </>
         )}
+        {ai ? (
+          <Row index={2}>
+            <div ref={aiRef}>
+              <AiSection ai={ai} hasServer={!local} onAction={onAction} />
+            </div>
+          </Row>
+        ) : null}
         <Row index={2}>
           <Switch
             label="Beim Schließen weiterspielen"

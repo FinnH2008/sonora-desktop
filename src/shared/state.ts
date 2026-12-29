@@ -1,6 +1,7 @@
 /** Was die App selbst über sich weiß; Rahmen und Hauptprozess teilen es. */
 
 import type { UpnpRendererProfile } from '@sonora/core';
+import type { AiState } from './ai.js';
 import type { BurnerState, DiscPlan } from './disc.js';
 
 export type CollectionKind = 'album' | 'playlist' | 'favorites' | 'track';
@@ -113,6 +114,8 @@ export interface DesktopState {
   speakers: { found: SpeakerView[]; searching: boolean; active: boolean };
   player: PlayerReport;
   burner: BurnerState;
+  /** `null`, wo es keine Engine für die KI gibt. */
+  ai: AiState | null;
 }
 
 export type PlayerCommand = 'toggle' | 'next' | 'previous';
@@ -147,7 +150,9 @@ export type DesktopEvent =
   | { type: 'play'; tracks: unknown[] }
   | { type: 'player'; command: PlayerCommand }
   /** Ein neuer Entwurf für den Brenntisch. */
-  | { type: 'burn'; plan: DiscPlan };
+  | { type: 'burn'; plan: DiscPlan }
+  /** Die Oberfläche fragt, wo die KI laufen soll. */
+  | { type: 'ai' };
 
 export interface FoundServer {
   origin: string;

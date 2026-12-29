@@ -1,5 +1,16 @@
 # Änderungen
 
+## 1.11.0
+
+- Eine KI nur für diesen PC: In den Einstellungen der App stehen vier Röhren, von „Leicht“ bis „Sehr stark“. Such dir eine aus, Sonora lädt alles Nötige von selbst, und danach denkt die KI nur noch auf diesem Rechner, ohne Konto und ohne Cloud. Oder du lässt weiter den Server denken.
+- Mit der KI reden: Nach deinem Wunsch bleibt sie neben der Playlist sitzen. Sag ihr „finde ich gut, aber am Ende ruhiger“ oder „mehr Jazz und ohne Nummer 4“, und die Titel ziehen vor deinen Augen um. Danach sicherst du die Playlist oder brennst sie auf CD.
+- Jede Änderung ist ein eigener Take, frühere holst du mit einem Klick zurück.
+- „Mit der KI weiterarbeiten“ steht bei jeder Playlist mit bis zu 200 Titeln.
+- Die Musik geht vor: Das Modell rechnet im Hintergrund und gibt den Arbeitsspeicher nach zehn Minuten Pause wieder frei. Eine Grafikkarte nutzt es von selbst.
+- Reißt beim Laden die Verbindung ab, geht es an derselben Stelle weiter, auch nach einem Neustart.
+- Mit Server braucht die eigene KI dort Sonora 1.11.0.
+- In schmalen Fenstern liegen die Knöpfe oben in der Leiste nicht mehr übereinander.
+
 ## 1.10.0
 
 - CDs brennen: Oben in der Leiste steht jetzt „CDs“. Such eine Playlist oder ein Album aus und leg einen Rohling ein. Jeder Titel ist ein Ring auf der Scheibe, und beim Brennen wandert der Laser von innen nach außen. Die Musik darf dabei weiterlaufen.

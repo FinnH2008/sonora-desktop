@@ -15,6 +15,7 @@ import {
   PreviewSmartPlaylistRequestSchema,
   RadioQuerySchema,
   ReorderPlaylistTracksRequestSchema,
+  ReplacePlaylistTracksRequestSchema,
   SonicJourneyRequestSchema,
   UpdatePlaylistRequestSchema,
   UpdateSmartPlaylistRequestSchema,
@@ -879,6 +880,45 @@ export function registerPlaylistsAndDiscoveryRoutes(
 
       const entry = repos.playlists.addTrack(playlist.id, track.id);
       return reply.status(201).send({ entry, track });
+    },
+  );
+
+  app.put<{ Params: { id: string } }>(
+    '/api/v1/playlists/:id/tracks/all',
+    { preHandler: requireAuth },
+    async (request) => {
+      const { user } = authenticateRequest(request);
+      const allowedLibraryIds = resolveAllowedLibraries(repos, user);
+      const { id, ownerUserId } = repos.playlists.getPlaylistById(
+        request.params.id,
+      );
+      if (ownerUserId !== user.id) {
+        throw new ForbiddenError(
+          'Nur wer die Playlist angelegt hat, kann sie ändern.',
+        );
+      }
+      const parsed = ReplacePlaylistTracksRequestSchema.safeParse(
+        request.body ?? {},
+      );
+      if (!parsed.success) {
+        throw new ValidationError(
+          parsed.error.issues.map((i) => i.message).join('; '),
+        );
+      }
+      const { trackIds } = parsed.data;
+      const tracks = repos.catalog.getActiveEnabledTracksByIds(trackIds);
+      for (const trackId of trackIds) {
+        const track = tracks.get(trackId);
+        if (!track) {
+          throw new NotFoundError('Einen dieser Titel gibt es nicht mehr.');
+        }
+        assertTrackLibraryAccess(allowedLibraryIds, track.libraryId);
+      }
+      repos.playlists.replaceTracks(id, trackIds);
+      return {
+        playlist: repos.playlists.getPlaylistById(id),
+        entries: buildPlaylistDetailEntries(id, allowedLibraryIds),
+      };
     },
   );
 

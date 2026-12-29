@@ -4,3 +4,4 @@ release/
 test-results/
 build/ffmpeg/
 build/burner/
+build/vcruntime/

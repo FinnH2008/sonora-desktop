@@ -1,32 +1,22 @@
 import {
   type AdminAiResponse,
+  type AiEngineChoice,
   type AiWishProgress,
+  AnswerAiQuestionRequestSchema,
   GenerateAiPlaylistRequestSchema,
-  type Playlist,
+  RefineAiPlaylistRequestSchema,
   RemoveAiModelRequestSchema,
-  type SmartPlaylist,
-  type Track,
   type UpdateAdminAiRequest,
   UpdateAdminAiRequestSchema,
   ValidationError,
 } from '@sonora/core';
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import crypto from 'node:crypto';
+import { createServerAsk, resolveEndpointUrl } from '../ai-chat.js';
+import { resolveAiLlmConfig } from '../ai-config.js';
 import { createAiModelLoader } from '../ai-model-loader.js';
-import {
-  AI_POOL_SIZE,
-  AI_REVIEW_TIME_BUDGET_MS,
-  aiCandidatePoolSize,
-  chooseVaried,
-  getAiPlaylistsStatus,
-  mixUp,
-  prepareAiModel,
-  relaxedRankedQueries,
-  reviewCandidatesWithLocalLlm,
-  resolveAiLlmConfig,
-  resolveEndpointUrl,
-  translatePromptWithLocalLlm,
-} from '../ai-playlists.js';
+import { getAiPlaylistsStatus, prepareAiModel } from '../ai-playlists.js';
+import { AiQuestionDesk } from '../ai-questions.js';
+import { type AiJob, createAiWorkshop } from '../ai-workshop.js';
 import {
   isSameModel,
   keepModelAwake,
@@ -110,24 +100,64 @@ export function registerAiRoutes(ctx: ApiV1RouteContext): void {
 
   /** Wünsche, die gerade beantwortet werden, je Nutzer der neueste. */
   const wishes = new Map<string, AiWishProgress>();
-  function trackWish(userId: string, reply: FastifyReply) {
+  function trackWish(userId: string) {
     let current: AiWishProgress | null = null;
-    let isClosed = false;
-    reply.raw.once('close', () => {
-      isClosed = true;
-      if (wishes.get(userId) === current) wishes.delete(userId);
-    });
-    return (step: Partial<AiWishProgress>) => {
-      if (isClosed) return;
-      current = {
-        phase: 'waking',
-        name: null,
-        found: null,
-        coverIds: [],
-        ...step,
-      };
-      wishes.set(userId, current);
+    let isOver = false;
+    return {
+      report(step: Partial<AiWishProgress>) {
+        if (isOver) return;
+        current = {
+          phase: 'waking',
+          name: null,
+          found: null,
+          coverIds: [],
+          ...step,
+        };
+        wishes.set(userId, current);
+      },
+      end() {
+        isOver = true;
+        if (wishes.get(userId) === current) wishes.delete(userId);
+      },
     };
+  }
+
+  const workshop = createAiWorkshop(repos);
+  const questions = new AiQuestionDesk();
+  const askServer = createServerAsk({ config, repos, loader });
+
+  /** Lässt die KI des Servers arbeiten oder reicht ihre Fragen an die App weiter. */
+  async function answerWith(
+    request: FastifyRequest,
+    reply: FastifyReply,
+    engine: AiEngineChoice | undefined,
+    work: (job: AiJob) => Promise<unknown>,
+  ): Promise<unknown> {
+    const { user } = authenticateRequest(request);
+    ensureCatalogAnalyzedIfIdle();
+    const { report, end } = trackWish(user.id);
+    const base = {
+      userId: user.id,
+      libraryIds: resolveAllowedLibraries(repos, user),
+      report,
+      log: request.log,
+    };
+    if (engine === 'client') {
+      report({ phase: 'reading' });
+      return questions.start(user.id, (ask) =>
+        work({ ...base, ask, thoroughness: 'auto' }).finally(end),
+      );
+    }
+    reply.raw.once('close', end);
+    report({ phase: 'waking' });
+    // Von einer langsamen Platte dauert das Laden; die Wartezeit der KI soll
+    // erst danach beginnen.
+    await wakeModel();
+    report({ phase: 'reading' });
+    const { thoroughness } = resolveAiLlmConfig(config, repos);
+    const result = await work({ ...base, ask: askServer, thoroughness });
+    void applyKeepAwake();
+    return result;
   }
 
   app.addHook('onListen', async () => {
@@ -141,6 +171,7 @@ export function registerAiRoutes(ctx: ApiV1RouteContext): void {
   });
   app.addHook('onClose', async () => {
     loader.close();
+    questions.close();
     closing.abort();
   });
 
@@ -167,8 +198,6 @@ export function registerAiRoutes(ctx: ApiV1RouteContext): void {
     '/api/v1/ai-playlists/generate',
     { preHandler: requireAuth },
     async (request, reply) => {
-      const authCtx = authenticateRequest(request);
-      const allowedLibraryIds = resolveAllowedLibraries(repos, authCtx.user);
       const parsed = GenerateAiPlaylistRequestSchema.safeParse(
         request.body ?? {},
       );
@@ -177,189 +206,45 @@ export function registerAiRoutes(ctx: ApiV1RouteContext): void {
           parsed.error.issues.map((i) => i.message).join('; '),
         );
       }
-
-      ensureCatalogAnalyzedIfIdle();
-      const report = trackWish(authCtx.user.id, reply);
-      report({ phase: 'waking' });
-
-      // Von einer langsamen Platte dauert das Laden; die Wartezeit der KI soll
-      // erst danach beginnen.
-      await wakeModel();
-      report({ phase: 'reading' });
-      const startedAt = Date.now();
-      const { translation: rawTranslation, promptInjectionFiltered } =
-        await translatePromptWithLocalLlm({
-          prompt: parsed.data.prompt,
-          limit: parsed.data.limit,
-          libraryIds: allowedLibraryIds,
-          config,
-          repos,
-          loader,
-        });
-      const { thoroughness } = resolveAiLlmConfig(config, repos);
-      const mayReview =
-        thoroughness === 'thorough' ||
-        (thoroughness === 'auto' &&
-          Date.now() - startedAt < AI_REVIEW_TIME_BUDGET_MS);
-
-      // Step 1: the database builds a larger shortlist from the translated filters.
-      const { limit, prompt } = parsed.data;
-      const withinAllowedLibraries = (list: Track[]): Track[] =>
-        allowedLibraryIds === null
-          ? list
-          : list.filter((t) => allowedLibraryIds.includes(t.libraryId));
-      let translation = rawTranslation;
-      // A saved smart playlist keeps its live rules, so its preview stays rule-ordered.
-      const keepRuleOrder =
-        translation.strategy.kind === 'smart_rules' &&
-        parsed.data.saveAs === 'smart_playlist';
-      // Every wish gets its own mix, even the same one twice.
-      const seed = crypto.randomUUID();
-      let candidates = withinAllowedLibraries(
-        translation.strategy.kind === 'smart_rules'
-          ? repos.smartPlaylists.evaluateRules(
-              authCtx.user.id,
-              keepRuleOrder
-                ? translation.strategy.rules
-                : { ...translation.strategy.rules, limit: AI_POOL_SIZE },
-              keepRuleOrder ? undefined : seed,
-            )
-          : repos.aiPlaylists.evaluateRankedQuery(
-              authCtx.user.id,
-              { ...translation.strategy.query, limit: AI_POOL_SIZE },
-              seed,
-            ),
+      return answerWith(request, reply, parsed.data.engine, (job) =>
+        workshop.generate(parsed.data, job),
       );
-      if (
-        translation.strategy.kind === 'ranked_query' &&
-        candidates.length < Math.ceil(limit / 2)
-      ) {
-        // Drop hard filters the model may have set without being asked.
-        for (const relaxed of relaxedRankedQueries(
-          translation.strategy.query,
-        )) {
-          const more = withinAllowedLibraries(
-            repos.aiPlaylists.evaluateRankedQuery(
-              authCtx.user.id,
-              { ...relaxed, limit: AI_POOL_SIZE },
-              seed,
-            ),
-          );
-          if (more.length > candidates.length) {
-            candidates = more;
-            translation = {
-              ...translation,
-              strategy: { kind: 'ranked_query', query: relaxed },
-            };
-          }
-          if (candidates.length >= Math.ceil(limit / 2)) break;
-        }
+    },
+  );
+
+  app.post(
+    '/api/v1/ai-playlists/refine',
+    { preHandler: requireAuth },
+    async (request, reply) => {
+      const parsed = RefineAiPlaylistRequestSchema.safeParse(
+        request.body ?? {},
+      );
+      if (!parsed.success) {
+        throw new ValidationError(
+          'Diese Änderung ist unvollständig. Sag in ein paar Worten, was anders werden soll.',
+        );
       }
+      return answerWith(request, reply, parsed.data.engine, (job) =>
+        workshop.refine(parsed.data, job),
+      );
+    },
+  );
 
-      // Step 2: the LLM strikes out what does not suit the wish.
-      const { strategy } = translation;
-      const wish = {
-        text: prompt,
-        artistNames:
-          strategy.kind === 'ranked_query' ? strategy.query.artistNames : [],
-      };
-      const isMostPlayed =
-        strategy.kind === 'ranked_query' &&
-        strategy.query.sortBy === 'play_count_desc';
-      const choose = (from: readonly Track[], count: number) =>
-        keepRuleOrder || isMostPlayed
-          ? from.slice(0, count)
-          : chooseVaried(from, count, wish);
-      const shortlist = choose(candidates, aiCandidatePoolSize(limit));
-      report({
-        phase: 'choosing',
-        name: translation.name,
-        found: shortlist.length,
-        coverIds: [
-          ...new Set(
-            shortlist
-              .filter((track) => track.coverArtPath)
-              .map((track) => track.albumId ?? track.id),
-          ),
-        ].slice(0, 24),
-      });
-      const reviewed =
-        !keepRuleOrder && mayReview
-          ? await reviewCandidatesWithLocalLlm({
-              prompt,
-              candidates: shortlist,
-              limit,
-              config,
-              repos,
-              loader,
-              onFailure: (reason) => {
-                request.log.warn(
-                  { reason },
-                  'AI playlist review skipped; keeping the database selection',
-                );
-              },
-            })
-          : null;
-      void applyKeepAwake();
-      const chosen = choose(reviewed ?? candidates, limit);
-      if (reviewed && chosen.length < limit) {
-        // The rest of the pool fits by genre and sound, it was just not on the list.
-        const listed = new Set(shortlist.map((track) => track.id));
-        const others = candidates.filter((track) => !listed.has(track.id));
-        chosen.push(...choose(others, limit - chosen.length));
+  app.post<{ Params: { id: string } }>(
+    '/api/v1/ai-playlists/questions/:id/answer',
+    { preHandler: requireAuth },
+    async (request) => {
+      const parsed = AnswerAiQuestionRequestSchema.safeParse(
+        request.body ?? {},
+      );
+      if (!parsed.success) {
+        throw new ValidationError('Diese Antwort der KI ist unvollständig.');
       }
-      const tracks = keepRuleOrder ? chosen : mixUp(chosen);
-
-      let savedPlaylist: Playlist | null = null;
-      let savedSmartPlaylist: SmartPlaylist | null = null;
-
-      if (parsed.data.saveAs === 'smart_playlist') {
-        if (translation.strategy.kind === 'smart_rules') {
-          savedSmartPlaylist = repos.smartPlaylists.createSmartPlaylist({
-            ownerUserId: authCtx.user.id,
-            name: translation.name,
-            description: translation.explanation,
-            isPublic: parsed.data.isPublic,
-            rules: translation.strategy.rules,
-          });
-        } else {
-          // Convert ranked_query into a standard playlist if user asked to save
-          savedPlaylist = repos.playlists.createPlaylist({
-            ownerUserId: authCtx.user.id,
-            name: translation.name,
-            description: translation.explanation,
-            isPublic: parsed.data.isPublic,
-          });
-          if (tracks.length > 0) {
-            repos.playlists.addTracksBatch(
-              savedPlaylist.id,
-              tracks.map((track) => track.id),
-            );
-          }
-        }
-      } else if (parsed.data.saveAs === 'playlist') {
-        savedPlaylist = repos.playlists.createPlaylist({
-          ownerUserId: authCtx.user.id,
-          name: translation.name,
-          description: translation.explanation,
-          isPublic: parsed.data.isPublic,
-        });
-        if (tracks.length > 0) {
-          repos.playlists.addTracksBatch(
-            savedPlaylist.id,
-            tracks.map((track) => track.id),
-          );
-        }
-      }
-
-      return reply.status(200).send({
-        translation,
-        tracks,
-        savedPlaylist,
-        savedSmartPlaylist,
-        promptInjectionFiltered,
-        reranked: reviewed !== null,
-      });
+      return questions.answer(
+        authenticateRequest(request).user.id,
+        request.params.id,
+        parsed.data,
+      );
     },
   );
 

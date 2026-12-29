@@ -551,6 +551,8 @@ export function HiResBadge({
 }
 
 export interface TrackRowProps {
+  /** Kennzeichnet die Zeile, damit sich ihr Weg verfolgen lässt. */
+  trackId?: string | undefined;
   index?: number | undefined;
   title: string;
   artist: string;
@@ -585,6 +587,7 @@ const SWIPE_REVEAL_PX = 124;
 const SWIPE_COMMIT_PX = 64;
 
 export const TrackRow = memo(function TrackRow({
+  trackId,
   index,
   title,
   artist,
@@ -788,6 +791,7 @@ export const TrackRow = memo(function TrackRow({
   return (
     <li
       data-track-row="true"
+      data-track-id={trackId}
       onTouchStart={(event) => {
         const touch = event.touches[0];
         if (touch) beginSwipe(touch.clientX, touch.clientY);

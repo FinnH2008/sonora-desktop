@@ -53,6 +53,8 @@ import type {
   FsMountRoot,
   GenerateAiPlaylistRequest,
   GenerateAiPlaylistResponse,
+  RefineAiPlaylistRequest,
+  RefineAiPlaylistResponse,
   GenreRadioResponse,
   GenreSummary,
   ImportM3uPlaylistRequest,
@@ -847,6 +849,15 @@ export function createSonoraApiClient(options: SonoraClientOptions = {}) {
       );
     },
 
+    refineAiPlaylist(
+      body: RefineAiPlaylistRequest,
+    ): Promise<RefineAiPlaylistResponse> {
+      return requestJson<RefineAiPlaylistResponse>(
+        '/api/v1/ai-playlists/refine',
+        { method: 'POST', body: JSON.stringify(body) },
+      );
+    },
+
     listPlaylists(): Promise<{ playlists: Playlist[] }> {
       return requestJson<{ playlists: Playlist[] }>('/api/v1/playlists');
     },
@@ -898,6 +909,16 @@ export function createSonoraApiClient(options: SonoraClientOptions = {}) {
           method: 'POST',
           body: JSON.stringify({ trackId }),
         },
+      );
+    },
+
+    replacePlaylistTracks(
+      playlistId: string,
+      trackIds: string[],
+    ): Promise<PlaylistDetailResponse> {
+      return requestJson<PlaylistDetailResponse>(
+        `/api/v1/playlists/${encodeURIComponent(playlistId)}/tracks/all`,
+        { method: 'PUT', body: JSON.stringify({ trackIds }) },
       );
     },
 

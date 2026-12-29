@@ -33,6 +33,7 @@ import {
   SmartPlaylistRulesSchema,
   type SonicJourneyResponse,
   type SoundTargets,
+  type SoundValues,
   spreadOut,
   type Track,
   type TrackAudioFeatures,
@@ -88,6 +89,15 @@ const NEEDS_ANALYSIS_SQL = `
       OR taf.file_hash_sha256 != t.file_hash_sha256
       OR (taf.status = 'completed' AND taf.mix_version < ?)
     )`;
+
+export interface TrackTraits {
+  /** Kleingeschrieben. */
+  genres: string[];
+  /** Normalisierte Namen wie aus `normalizeCatalogKey`. */
+  artistKeys: string[];
+  year: number | null;
+  sound: SoundValues;
+}
 
 function libraryScope(libraryIds: readonly string[] | null): {
   sql: string;
@@ -2751,6 +2761,61 @@ export function createDiscoveryRepositories(
       );
     },
 
+    /** Was für den Umbau einer Playlist zählt: Genres, Künstler, Jahr, Klang. */
+    getTrackTraits(trackIds: readonly string[]): Map<string, TrackTraits> {
+      const ids = trackIds.slice(0, 400);
+      if (ids.length === 0) return new Map();
+      const rows = db
+        .prepare<
+          Array<string | number>,
+          {
+            id: string;
+            genres: string | null;
+            artists: string | null;
+            year: number | null;
+            energy: number | null;
+            danceability: number | null;
+            valence: number | null;
+            acousticness: number | null;
+          }
+        >(
+          `SELECT
+             t.id,
+             (SELECT GROUP_CONCAT(g.name, char(31))
+                FROM track_genres tg
+                INNER JOIN genres g ON g.id = tg.genre_id
+               WHERE tg.track_id = t.id) AS genres,
+             (SELECT GROUP_CONCAT(ar.normalized_name, char(31))
+                FROM track_artists ta
+                INNER JOIN artists ar ON ar.id = ta.artist_id
+               WHERE ta.track_id = t.id) AS artists,
+             al.release_year AS year,
+             taf.energy,
+             taf.danceability,
+             taf.valence,
+             taf.acousticness
+           FROM tracks t
+           LEFT JOIN albums al ON al.id = t.album_id
+           LEFT JOIN track_audio_features taf
+             ON taf.track_id = t.id AND taf.status = 'completed'
+            AND taf.mix_version >= ?
+           WHERE t.id IN (${ids.map(() => '?').join(', ')})`,
+        )
+        .all(ANALYSIS_VERSION, ...ids);
+      const split = (list: string | null) => list?.split('\u001f') ?? [];
+      return new Map(
+        rows.map(({ id, genres, artists, year, ...sound }) => [
+          id,
+          {
+            genres: split(genres).map((name) => name.toLowerCase()),
+            artistKeys: split(artists),
+            year,
+            sound,
+          },
+        ]),
+      );
+    },
+
     evaluateRankedQuery(
       userId: string,
       rawQuery: AiRankedLibraryQuery,
@@ -2797,6 +2862,17 @@ export function createDiscoveryRepositories(
            )`,
         );
         sqlParams.push(...query.withoutGenres);
+      }
+      if (query.withoutArtistNames.length > 0) {
+        hardWhereClauses.push(
+          `NOT EXISTS (
+             SELECT 1 FROM track_artists xta
+             INNER JOIN artists xa ON xa.id = xta.artist_id
+             WHERE xta.track_id = t.id
+               AND xa.normalized_name IN (${query.withoutArtistNames.map(() => '?').join(', ')})
+           )`,
+        );
+        sqlParams.push(...query.withoutArtistNames.map(normalizeCatalogKey));
       }
       if (query.musicalKey !== null && query.musicalKey !== undefined) {
         hardWhereClauses.push('taf.musical_key = ?');

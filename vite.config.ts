@@ -14,6 +14,7 @@ const REPLACED = new Map([
   ['utils/server-origin', 'src/web/server-origin.ts'],
   ['utils/pick-folder', 'src/web/pick-folder.ts'],
   ['utils/burn-disc', 'src/web/burn-disc.ts'],
+  ['utils/own-ai', 'src/web/own-ai.ts'],
 ]);
 
 function desktopParts(): Plugin {

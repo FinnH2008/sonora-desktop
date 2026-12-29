@@ -17,6 +17,7 @@ import {
 import { FilterChips } from '../../studio/CatalogToolbar.js';
 import { SPRING, staggerDelay } from '../../studio/motion.js';
 import { isStandalone } from '../../utils/app-features.js';
+import { chooseAi } from '../../utils/own-ai.js';
 import { trackCoverUrl } from '../playlists/playlist-helpers.js';
 import { AdminBlock } from './AdminBlock.js';
 import {
@@ -579,6 +580,20 @@ export function AiPanel() {
           ) : null}
         </AnimatePresence>
       </section>
+
+      {chooseAi ? (
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-[20px] bg-[var(--st-fill)] px-5 py-4">
+          <p className="max-w-[52ch] text-[15px] leading-snug">
+            Hier geht es um{' '}
+            {isStandalone()
+              ? 'Ollama auf diesem Rechner'
+              : 'die KI des Servers'}
+            . Die App bringt auch eigene Modelle mit, die nur auf diesem PC
+            laufen.
+          </p>
+          <Button onClick={chooseAi}>Modelle für diesen PC</Button>
+        </div>
+      ) : null}
 
       <AdminBlock
         id="admin-ai-model"

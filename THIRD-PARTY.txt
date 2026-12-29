@@ -7,6 +7,15 @@ Daneben liegt FFmpeg 8.0.1 als eigenes Programm (resources/ffmpeg) unter der
 GPL-3.0, gebaut von Gyan Doshi. Quelltext: https://github.com/FFmpeg/FFmpeg,
 Stand n8.0.1; Bau: https://github.com/GyanD/codexffmpeg/releases/tag/8.0.1
 
+Die C++-Laufzeit von Microsoft (resources/vcruntime) ist unverändert und wird so
+weitergegeben, wie es die Lizenz von Visual Studio für diese Dateien vorsieht.
+
+Wer die KI auf diesem Rechner einschaltet, lädt dazu:
+llama.cpp (MIT), https://github.com/ggml-org/llama.cpp, samt libomp
+(Apache-2.0 mit LLVM-Ausnahme); Gemma 4 von Google (Apache-2.0),
+https://huggingface.co/ggml-org; Qwen3 von Alibaba Cloud (Apache-2.0),
+https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF.
+
 ------------------------------------------------------------------------------
 
 @borewit/text-codec 0.2.3 (MIT)

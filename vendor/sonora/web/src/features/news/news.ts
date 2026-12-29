@@ -3,6 +3,7 @@ import type { RoomRoute } from '../spoken/route.js';
 
 /** Worum es auf einer Platte geht; danach richtet sich ihre Hülle. */
 export type SleeveMotif =
+  | 'tube'
   | 'disc'
   | 'lamp'
   | 'cassette'
@@ -53,6 +54,55 @@ export interface NewsRecord {
  * fehl.
  */
 export const NEWS: readonly NewsRecord[] = [
+  {
+    version: '1.11',
+    title: 'Im Gespräch',
+    date: '2026-12-29',
+    motif: 'tube',
+    sideA: [
+      {
+        since: '1.11.0',
+        title: '„Finde ich gut, aber …“',
+        text: 'Die KI bleibt jetzt neben der Playlist sitzen und hört weiter zu. Sag ihr, was anders werden soll, etwa „am Ende ruhiger“ oder „mehr Jazz und ohne Nummer 4“, und schau zu, wie die Titel umziehen.',
+        place: { section: 'playlists', subRoute: 'neu-beschreiben' },
+      },
+      {
+        since: '1.11.0',
+        title: 'Die KI zieht auf deinen PC',
+        text: 'In den Einstellungen der App stehen vier Röhren, von „Leicht“ bis „Sehr stark“. Such dir eine aus, Sonora lädt sie von selbst. Sobald sie glüht, denkt die KI nur noch auf diesem Rechner, ohne Konto und ohne Cloud.',
+        only: 'desktop',
+      },
+      {
+        since: '1.11.0',
+        title: 'Take für Take',
+        text: 'Jede Änderung ist eine eigene Fassung. Gefiel dir die vorige besser, holst du sie mit einem Tipp zurück.',
+      },
+      {
+        since: '1.11.0',
+        title: 'Eine KI für den Rechner',
+        text: 'Die Windows-App bringt jetzt ihre eigene KI mit, falls dein Server zu schwach dafür ist. Du bekommst sie auf GitHub unter „sonora-desktop“.',
+        only: 'web',
+      },
+    ],
+    sideB: [
+      {
+        since: '1.11.0',
+        title: 'Geht mit jeder Playlist',
+        text: '„Mit der KI weiterarbeiten“ steht jetzt bei jeder Playlist mit bis zu 200 Titeln, auch bei denen, die du selbst zusammengestellt hast.',
+      },
+      {
+        since: '1.11.0',
+        title: 'Was dir gefällt, bleibt',
+        text: 'Ausgetauscht wird nur, was deinem neuen Wunsch widerspricht. Was du aussortiert hast, kommt nicht wieder.',
+      },
+      {
+        since: '1.11.0',
+        title: 'Die Musik geht vor',
+        text: 'Die KI rechnet leise im Hintergrund. Nach zehn Minuten Pause gibt sie den Arbeitsspeicher wieder frei.',
+        only: 'desktop',
+      },
+    ],
+  },
   {
     version: '1.10',
     title: 'Selbst gebrannt',

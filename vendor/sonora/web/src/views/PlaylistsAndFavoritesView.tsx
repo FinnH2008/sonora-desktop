@@ -10,6 +10,7 @@ import type { PlaylistUi } from '../features/playlists/playlist-helpers.js';
 import type { PlaylistRoute } from '../features/playlists/playlist-routes.js';
 import { PlaylistDetail } from '../features/playlists/PlaylistDetail.js';
 import { PlaylistOverview } from '../features/playlists/PlaylistOverview.js';
+import { RefinePage } from '../features/playlists/talk/RefinePage.js';
 import { RulesPage } from '../features/playlists/RulesPage.js';
 
 export interface PlaylistsViewProps {
@@ -76,7 +77,20 @@ export function PlaylistsView({
           currentUserId={currentUserId}
           libraryId={libraryId}
           ui={ui}
+          onRefine={() => {
+            onNavigate({ kind: 'refine', id: route.id });
+          }}
           onDeleted={openOverview}
+        />
+      );
+    case 'refine':
+      return (
+        <RefinePage
+          key={route.id}
+          playlistId={route.id}
+          currentUserId={currentUserId}
+          ui={ui}
+          onSaved={openSaved}
         />
       );
     case 'auto':

@@ -81,6 +81,13 @@ export function PlaylistTrackList({
   const player = usePlayer();
   const [actionTrack, setActionTrack] = useState<Track | null>(null);
   const meta = ui.buildMeta(tracks);
+  // Zeilen behalten beim Umsortieren ihre Identität; doppelte Titel zählen mit.
+  const seen = new Map<string, number>();
+  const keyOf = (id: string) => {
+    const count = (seen.get(id) ?? 0) + 1;
+    seen.set(id, count);
+    return `${id}-${String(count)}`;
+  };
 
   return (
     <>
@@ -89,7 +96,8 @@ export function PlaylistTrackList({
           const badge = badges?.[index];
           return (
             <TrackRow
-              key={`${track.id}-${String(index)}`}
+              key={keyOf(track.id)}
+              trackId={track.id}
               index={index + 1}
               className={index >= 12 ? 'sn-deferred-row' : ''}
               title={track.title}
@@ -99,7 +107,10 @@ export function PlaylistTrackList({
               durationSeconds={Math.max(1, Math.round(track.durationMs / 1000))}
               badgeSlot={
                 badge ? (
-                  <span className="shrink-0 rounded-full bg-[var(--st-fill)] px-2 py-0.5 text-[11px] font-medium text-[var(--st-text-2)]">
+                  <span
+                    data-badge={badge}
+                    className="shrink-0 rounded-full bg-[var(--st-fill)] px-2 py-0.5 text-[11px] font-medium text-[var(--st-text-2)]"
+                  >
                     {badge}
                   </span>
                 ) : undefined

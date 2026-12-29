@@ -254,3 +254,4 @@ export {
   type UpsertTrackInput,
   type WebhookRow,
 } from './repositories.js';
+export type { TrackTraits } from './repositories/discovery-repos.js';

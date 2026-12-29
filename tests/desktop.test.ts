@@ -33,6 +33,7 @@ function start(): Desktop {
       toggleMini: () => undefined,
       showMain: () => undefined,
       launchBurner: null,
+      ai: null,
       ffmpeg: 'ffmpeg',
       onDisc: () => undefined,
       printSleeve: () => Promise.resolve(),

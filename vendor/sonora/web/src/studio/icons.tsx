@@ -173,6 +173,19 @@ export const SparkIcon = (p: IconProps) => (
     <path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6" />
   </StrokeIcon>
 );
+export const ArrowUpIcon = (p: IconProps) => (
+  <StrokeIcon strokeWidth={2.4} {...p}>
+    <path d="M12 19V5M5.500 11.500 12 5l6.500 6.500" />
+  </StrokeIcon>
+);
+/** Das magische Auge der KI: runde Röhre mit dunklem Keil. */
+export const MagicEyeIcon = (p: IconProps) => (
+  <StrokeIcon {...p}>
+    <circle cx="12" cy="12" r="8.5" />
+    <circle cx="12" cy="12" r="2.6" />
+    <path d="M10.600 14.300 7.700 19.300M13.400 14.300l2.900 5" />
+  </StrokeIcon>
+);
 export const PreviousIcon = (p: IconProps) => (
   <FillIcon {...p}>
     <path d="M20 6.3v11.4c0 .6-.6.9-1.1.6l-8-5.7a.7.7 0 0 1 0-1.2l8-5.7c.5-.3 1.1 0 1.1.6zM12 6.3v11.4c0 .6-.6.9-1.1.6l-8-5.7a.7.7 0 0 1 0-1.2l8-5.7c.5-.3 1.1 0 1.1.6z" />

@@ -21,6 +21,9 @@ extraResources:
   # Klein und selbst geschrieben: der Helfer, über den Windows CDs brennt.
   - from: build/burner
     to: burner
+  # Damit läuft die KI-Engine auch auf einem frischen Windows.
+  - from: build/vcruntime
+    to: vcruntime
 asar: true
 compression: normal
 electronLanguages:

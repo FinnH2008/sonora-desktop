@@ -1589,6 +1589,25 @@ export function buildOpenApiV1Spec(
           },
         },
       },
+      '/api/v1/playlists/{id}/tracks/all': {
+        put: {
+          operationId: 'replacePlaylistTracks',
+          summary:
+            'Atomically replace the whole content of a playlist (owner only); entries that stay keep their id and date',
+          security: [{ sessionCookie: [] }, { bearerApiKey: [] }],
+          parameters: [
+            {
+              name: 'id',
+              in: 'path',
+              required: true,
+              schema: { type: 'string' },
+            },
+          ],
+          responses: {
+            '200': { description: 'Playlist detail with the new content' },
+          },
+        },
+      },
       '/api/v1/playlists/{id}/tracks/order': {
         put: {
           operationId: 'reorderPlaylistTracks',
@@ -1761,6 +1780,46 @@ export function buildOpenApiV1Spec(
             '502': {
               description: 'The local LLM did not answer or answered unusably',
             },
+          },
+        },
+      },
+      '/api/v1/ai-playlists/refine': {
+        post: {
+          operationId: 'refineAiPlaylist',
+          summary:
+            'Change a playlist on request ("calmer at the end", "without X"): the LLM only translates the message into edits, Sonora swaps, adds and orders the tracks. Nothing is stored; send back `draft` and the track ids with the next message',
+          security: [{ sessionCookie: [] }, { bearerApiKey: [] }],
+          responses: {
+            '200': {
+              description:
+                'New track list with a short reply, or a question when `engine` is "client"',
+            },
+            '400': { description: 'AI playlists disabled or unusable message' },
+            '404': { description: 'None of the tracks is available' },
+            '502': {
+              description: 'The local LLM did not answer or answered unusably',
+            },
+          },
+        },
+      },
+      '/api/v1/ai-playlists/questions/{id}/answer': {
+        post: {
+          operationId: 'answerAiQuestion',
+          summary:
+            'With `engine: "client"`, generate and refine answer with a question for a model on the device; post its raw answer (or a `problem`) here to get the next question or the final result',
+          security: [{ sessionCookie: [] }, { bearerApiKey: [] }],
+          parameters: [
+            {
+              name: 'id',
+              in: 'path',
+              required: true,
+              schema: { type: 'string' },
+            },
+          ],
+          responses: {
+            '200': { description: 'The next question or the final result' },
+            '404': { description: 'This question is no longer open' },
+            '502': { description: 'The model on the device had a problem' },
           },
         },
       },

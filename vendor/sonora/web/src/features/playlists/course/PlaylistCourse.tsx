@@ -201,6 +201,7 @@ export function PlaylistCourse({
   playingIndex,
   isPlaying,
   marked,
+  initialMeasure = 'tempo',
   onPlay,
 }: {
   course: Course;
@@ -209,10 +210,11 @@ export function PlaylistCourse({
   isPlaying: boolean;
   /** Titel der Auswahl, ohne Filter `null`. */
   marked: ReadonlySet<string> | null;
+  initialMeasure?: CourseMeasure | undefined;
   onPlay: (index: number) => void;
 }) {
   const reduceMotion = useReducedMotion() ?? false;
-  const [measure, setMeasure] = useState<CourseMeasure>('tempo');
+  const [measure, setMeasure] = useState<CourseMeasure>(initialMeasure);
   const [hovered, setHovered] = useState<number | null>(null);
   const [pinned, setPinned] = useState<number | null>(null);
   const { stops, totalMs, analyzedCount } = course;

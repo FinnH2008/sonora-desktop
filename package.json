@@ -1,7 +1,7 @@
 {
   "name": "sonora-desktop",
   "productName": "Sonora",
-  "version": "1.10.0",
+  "version": "1.11.0",
   "private": true,
   "description": "Sonora für Windows: Musik vom eigenen Server oder von diesem Rechner",
   "author": "Sonora",
@@ -16,7 +16,8 @@
     "start": "pnpm build && electron .",
     "ffmpeg": "node scripts/fetch-ffmpeg.mjs",
     "burner": "node scripts/build-burner.mjs",
-    "dist": "pnpm ffmpeg && pnpm burner && pnpm build && electron-builder --win --x64 --publish never",
+    "runtime": "node scripts/copy-runtime.mjs",
+    "dist": "pnpm ffmpeg && pnpm burner && pnpm runtime && pnpm build && electron-builder --win --x64 --publish never",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",

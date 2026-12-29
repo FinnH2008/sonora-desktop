@@ -12,6 +12,7 @@ import { CountUp } from '../../studio/CountUp.js';
 import { MagicEye } from '../../studio/MagicEye.js';
 import { SPRING, staggerDelay } from '../../studio/motion.js';
 import {
+  EYE_LAYOUT_ID,
   fillRing,
   receptionOf,
   replyTo,
@@ -196,7 +197,7 @@ export function WishStage({
           />
         ) : null}
       </AnimatePresence>
-      <div className="wi-eye">
+      <motion.div layoutId={EYE_LAYOUT_ID} className="wi-eye">
         <MagicEye
           mood={
             isBusy
@@ -211,7 +212,7 @@ export function WishStage({
           winks={winks}
           gaze={gaze}
         />
-      </div>
+      </motion.div>
       <AnimatePresence>
         {isBusy ? (
           <RingHalf

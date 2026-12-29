@@ -6,6 +6,7 @@ export const SLEEVE_COLORS: Record<
   SleeveMotif,
   { paper: string; ink: string; label: string }
 > = {
+  tube: { paper: '#1c1014', ink: '#ffe9d3', label: '#ff8a3c' },
   disc: { paper: '#101114', ink: '#f4f1ea', label: '#ff6a3d' },
   lamp: { paper: '#0d211a', ink: '#f6ecd2', label: '#e8b34f' },
   cassette: { paper: '#f6c750', ink: '#1f1700', label: '#d9472f' },
@@ -75,6 +76,39 @@ const DISC_RINGS = [
 ] as const;
 
 const MOTIFS: Record<SleeveMotif, ReactNode> = {
+  // Eine Röhre in der Sprechblase: Die KI wohnt im Gerät und redet mit.
+  tube: (
+    <g transform="translate(114 82)">
+      <path
+        d="M-34-68H34A38 38 0 0 1 72-30V22A38 38 0 0 1 34 60H4L-30 88-26 60H-34A38 38 0 0 1-72 22V-30A38 38 0 0 1-34-68Z"
+        fill="#3a1b1c"
+      />
+      <circle className="nw-glow" r="52" cy="-6" fill="#ff7a2f" />
+      <path
+        d="M-23 40V-14C-23-34-9-38-4-43Q-1-46 0-54 1-46 4-43C9-38 23-34 23-14V40Z"
+        fill="#2a1416"
+        fillOpacity="0.55"
+        stroke="#ffe9d3"
+        strokeWidth="2.4"
+      />
+      <path
+        d="M-8 38V-17Q0-29 8-17V38"
+        fill="none"
+        stroke="#ffc27a"
+        strokeWidth="4"
+        strokeLinecap="round"
+      />
+      <rect x="-14" y="-10" width="28" height="36" rx="3" fill="#4d3436" />
+      <path
+        d="M0-3V6M0 12V20"
+        stroke="#ffc27a"
+        strokeWidth="5"
+        strokeLinecap="round"
+      />
+      <rect x="-28" y="38" width="56" height="16" rx="5" fill="#12090b" />
+      <path d="M-28 43H28" stroke="#d9a55f" strokeWidth="2.4" />
+    </g>
+  ),
   disc: (
     <g transform="translate(112 90)">
       <circle r="84" fill="#2a2f35" />

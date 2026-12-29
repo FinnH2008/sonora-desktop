@@ -16,14 +16,15 @@ import {
   Tray,
   utilityProcess,
 } from 'electron';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
 import { type PlayerReport, SILENCE } from '../shared/state.js';
+import { type AiSources, AI_SOURCES } from './ai/sources.js';
 import type { BurnerMessage, LaunchBurner } from './burning/burner.js';
-import { Desktop } from './desktop.js';
+import { Desktop, type Host } from './desktop.js';
 import { DesktopError } from './errors.js';
 import type { LaunchEngine } from './local-engine.js';
 import { serveStatic } from './static-files.js';
@@ -449,6 +450,87 @@ function launchBurnerFrom(file: string): LaunchBurner {
   };
 }
 
+/**
+ * Die Engine für die KI auf diesem Rechner. Tests bringen eine eigene mit und
+ * nennen in derselben Datei, wo die Modelle liegen.
+ */
+const aiTestFile = process.env.SONORA_AI_TEST ?? null;
+
+function readAiTest(file: string): { engine: string; sources: AiSources } {
+  return JSON.parse(fs.readFileSync(file, 'utf8')) as {
+    engine: string;
+    sources: AiSources;
+  };
+}
+
+/** Nach einem Absturz der App hält sonst niemand das Modell an. */
+function stopForgottenLlama(pidFile: string): void {
+  let pid: string;
+  try {
+    pid = fs.readFileSync(pidFile, 'utf8');
+    fs.rmSync(pidFile);
+  } catch {
+    return;
+  }
+  if (process.platform !== 'win32' || !/^\d+$/.test(pid)) return;
+  spawnSync(
+    'taskkill',
+    ['/F', '/PID', pid, '/FI', 'IMAGENAME eq llama-server.exe'],
+    { windowsHide: true, stdio: 'ignore' },
+  );
+}
+
+function prepareAi(directory: string): Host['ai'] {
+  if (!aiTestFile && process.platform !== 'win32') return null;
+  const test = aiTestFile ? readAiTest(aiTestFile) : null;
+  const pidFile = path.join(directory, 'llama.pid');
+  stopForgottenLlama(pidFile);
+  return {
+    sources: test?.sources ?? AI_SOURCES,
+    hasOwnEngine: test !== null,
+    runtime: app.isPackaged
+      ? path.join(process.resourcesPath, 'vcruntime')
+      : null,
+    memoryBytes: test ? 16 * 2 ** 30 : os.totalmem(),
+    launch: (program) => (args, key, onExit) => {
+      const child = program
+        ? spawn(program, args, {
+            cwd: path.dirname(program),
+            env: { ...process.env, LLAMA_API_KEY: key },
+            stdio: 'ignore',
+            windowsHide: true,
+          })
+        : spawn(process.execPath, [test?.engine ?? '', ...args], {
+            env: {
+              ...process.env,
+              LLAMA_API_KEY: key,
+              ELECTRON_RUN_AS_NODE: '1',
+            },
+            stdio: 'ignore',
+          });
+      child.on('error', onExit);
+      child.on('exit', onExit);
+      if (child.pid !== undefined) {
+        fs.writeFileSync(pidFile, String(child.pid));
+        try {
+          // Die Musik geht vor.
+          os.setPriority(
+            child.pid,
+            os.constants.priority.PRIORITY_BELOW_NORMAL,
+          );
+        } catch {
+          // Dann eben gleichberechtigt.
+        }
+      }
+      return {
+        kill: () => {
+          child.kill();
+        },
+      };
+    },
+  };
+}
+
 /** Zeichnet die Hülle in einem Fenster, das niemand sieht, und druckt es. */
 async function printSleeve(
   discId: string,
@@ -601,6 +683,7 @@ function start(): void {
     },
     launchEngine,
     launchBurner: burnerFile ? launchBurnerFrom(burnerFile) : null,
+    ai: prepareAi(directory),
     ffmpeg: app.isPackaged
       ? path.join(process.resourcesPath, 'ffmpeg/ffmpeg')
       : 'ffmpeg',

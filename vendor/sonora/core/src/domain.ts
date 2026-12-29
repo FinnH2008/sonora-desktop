@@ -603,6 +603,10 @@ export const AiRankedLibraryQuerySchema = z.object({
   genres: z.array(z.string().trim().min(1).max(80)).max(10).default([]),
   withoutGenres: z.array(z.string().trim().min(1).max(80)).max(10).default([]),
   artistNames: z.array(z.string().trim().min(1).max(120)).max(10).default([]),
+  withoutArtistNames: z
+    .array(z.string().trim().min(1).max(120))
+    .max(20)
+    .default([]),
   searchTerms: z.array(z.string().trim().min(1).max(80)).max(10).default([]),
   yearFrom: z.number().int().min(1800).max(2100).nullable().optional(),
   yearTo: z.number().int().min(1800).max(2100).nullable().optional(),
@@ -631,6 +635,29 @@ export const AiPlaylistStrategySchema = z.discriminatedUnion('kind', [
   }),
 ]);
 export type AiPlaylistStrategy = z.infer<typeof AiPlaylistStrategySchema>;
+
+/** Wie sich die Kraft der Titel über die Playlist verteilt. */
+export const AiFlowSchema = z.enum([
+  'mixed',
+  'calm_end',
+  'strong_end',
+  'peak_middle',
+]);
+export type AiFlow = z.infer<typeof AiFlowSchema>;
+
+/**
+ * Alles, was Sonora zum Weiterarbeiten an einer Playlist wissen muss. Es liegt
+ * bei der Oberfläche und kommt mit jeder Änderung zurück, der Server merkt sich
+ * nichts.
+ */
+export const AiDraftSchema = z.object({
+  wish: z.string().trim().max(600).default(''),
+  query: AiRankedLibraryQuerySchema,
+  flow: AiFlowSchema.default('mixed'),
+  /** Einmal aussortiert kommt ein Titel nicht wieder. */
+  droppedIds: z.array(z.string().min(1).max(80)).max(400).default([]),
+});
+export type AiDraft = z.infer<typeof AiDraftSchema>;
 
 export const AiPlaylistTranslationSchema = z.object({
   name: z.string().trim().min(1).max(120),

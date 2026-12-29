@@ -1,0 +1,427 @@
+/* Der Verstärker bleibt in beiden Farbschemen dunkel, sonst sieht man das
+   Glühen nicht. */
+.ki-amp {
+  --ki-warmth: 0;
+
+  position: relative;
+  overflow: hidden;
+  margin-top: 18px;
+  border-radius: 26px;
+  background:
+    radial-gradient(
+      90% 120% at 50% -20%,
+      rgb(255 140 60 / calc(var(--ki-warmth) * 0.16)),
+      transparent 70%
+    ),
+    linear-gradient(#1b1719, #0f0d0e 58%);
+  color: #f4f2ee;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.07);
+  transition: --ki-warmth 1.4s ease;
+}
+
+.ki-amp[data-lit='true'] {
+  --ki-warmth: 1;
+}
+
+@property --ki-warmth {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+
+.ki-stage,
+.ki-front {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  padding: 0 14px;
+}
+
+.ki-stage {
+  position: relative;
+  padding-top: 20px;
+}
+
+/* Denkt der Server, tritt der Verstärker zurück. */
+.ki-stage::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: #0f0d0e;
+  opacity: 0.45;
+  transition: opacity 700ms ease;
+  pointer-events: none;
+}
+
+.ki-amp[data-on='true'] .ki-stage::after {
+  opacity: 0;
+}
+
+/* ------------------------------------------------------------------ Plätze */
+
+.ki-seat {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  padding-bottom: 6px;
+  cursor: pointer;
+}
+
+.ki-seat:focus-visible {
+  outline: 2px solid #ff9d4d;
+  outline-offset: -4px;
+  border-radius: 18px;
+}
+
+.ki-lift {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: min(100%, 122px);
+}
+
+.ki-tube {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+
+/* Das Licht der Röhre fällt auf den Verstärker. */
+.ki-seat::before {
+  content: '';
+  position: absolute;
+  inset: 12% -18% -14%;
+  background: radial-gradient(
+    closest-side,
+    rgb(255 128 48 / 0.42),
+    transparent
+  );
+  opacity: 0;
+  transition: opacity 1.4s ease;
+  pointer-events: none;
+}
+
+.ki-seat[data-in-use='true']::before {
+  opacity: 1;
+}
+
+.ki-socket {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: 74px;
+  height: 14px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, #050405 62%, #3b3635 66%, #1d1a1a);
+  transform: translateX(-50%);
+}
+
+.ki-seat[data-mind='awake']::before {
+  animation: ki-breathe 5.4s ease-in-out infinite alternate;
+}
+
+.ki-seat[data-mind='asleep']::before {
+  opacity: 0.45;
+}
+
+/* Beim Aufwachen springt ein Lichtring aus der Röhre. */
+.ki-burst {
+  position: absolute;
+  bottom: 18%;
+  left: calc(50% - 60px);
+  width: 120px;
+  height: 120px;
+  border: 2px solid rgb(255 200 140 / 0.8);
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.ki-halo,
+.ki-wave,
+.ki-edge-glow {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.ki-tube[data-glow='waking'] :is(.ki-halo, .ki-filament) {
+  animation: ki-flicker 1.7s linear infinite;
+}
+
+.ki-tube[data-glow='awake'] .ki-halo {
+  animation: ki-breathe 5.4s ease-in-out infinite alternate;
+}
+
+.ki-tube[data-glow='thinking'] .ki-halo {
+  animation: ki-think 620ms ease-in-out infinite alternate;
+}
+
+.ki-wave {
+  animation: ki-wave 1.8s linear infinite;
+}
+
+.ki-edge-glow {
+  animation: ki-think 900ms ease-in-out infinite alternate;
+}
+
+.ki-spark {
+  animation: ki-spark 1.5s ease-out infinite;
+}
+
+/* Kalte Röhren flackern unruhig, bis der Faden heiß ist. */
+@keyframes ki-flicker {
+  0%,
+  46% {
+    opacity: 0.5;
+  }
+
+  8% {
+    opacity: 0.95;
+  }
+
+  14%,
+  71% {
+    opacity: 0.42;
+  }
+
+  30%,
+  84% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0.6;
+  }
+}
+
+@keyframes ki-breathe {
+  from {
+    opacity: 0.8;
+    transform: scale(0.96);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1.05);
+  }
+}
+
+@keyframes ki-think {
+  from {
+    transform: scale(0.9);
+  }
+
+  to {
+    transform: scale(1.14);
+  }
+}
+
+@keyframes ki-wave {
+  from {
+    opacity: 0;
+    transform: translateY(0) scale(0.9);
+  }
+
+  18%,
+  55% {
+    opacity: 0.85;
+  }
+
+  to {
+    opacity: 0;
+    transform: translateY(-150px) scale(0.6);
+  }
+}
+
+@keyframes ki-spark {
+  from {
+    opacity: 1;
+    transform: translate(0, 0);
+  }
+
+  to {
+    opacity: 0;
+    transform: translate(3px, -34px);
+  }
+}
+
+/* ---------------------------------------------------------------- Zählwerk */
+
+.ki-roll {
+  display: inline-flex;
+}
+
+.ki-wheel {
+  display: inline-block;
+  height: 1.1em;
+  overflow: hidden;
+}
+
+.ki-wheel > span,
+.ki-wheel > span > span {
+  display: block;
+  height: 1.1em;
+}
+
+.ki-wheel > span {
+  height: auto;
+}
+
+/* --------------------------------------------------------------- Frontblech */
+
+.ki-front {
+  position: relative;
+  border-block: 1px solid rgb(255 255 255 / 0.09);
+  /* Gebürstetes Blech */
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgb(255 255 255 / 0.028) 0 1px,
+      transparent 1px 3px
+    ),
+    linear-gradient(#37322f, #221e1d);
+  box-shadow: 0 -10px 24px rgb(0 0 0 / 0.45);
+}
+
+.ki-name {
+  position: relative;
+  padding: 11px 4px 10px;
+  font-size: 13px;
+  font-weight: 620;
+  text-align: center;
+  white-space: nowrap;
+  color: rgb(244 242 238 / 0.55);
+  transition: color 300ms ease;
+}
+
+.ki-name[data-shown='true'] {
+  color: #ffd9ae;
+}
+
+/* Das Glühen fällt von oben auf das Blech. */
+.ki-spill {
+  position: absolute;
+  inset: 0 -45% 0;
+  background: radial-gradient(
+    49% 125% at 50% 0,
+    rgb(255 150 70 / 0.5),
+    transparent
+  );
+  pointer-events: none;
+}
+
+.ki-lamp {
+  position: absolute;
+  top: 0;
+  left: calc(50% - 17px);
+  width: 34px;
+  height: 2.5px;
+  border-radius: 2px;
+  background: #ff9440;
+  box-shadow: 0 0 12px 2px rgb(255 128 48 / 0.7);
+}
+
+/* ----------------------------------------------------------------- Auskunft */
+
+.ki-readout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 18px;
+  min-height: 166px;
+  padding: 20px 24px 22px;
+}
+
+.ki-title {
+  font-size: 27px;
+  font-weight: 780;
+  line-height: 1.1;
+}
+
+.ki-text {
+  max-width: 46ch;
+  margin-top: 6px;
+  font-size: 14.5px;
+  line-height: 1.42;
+  color: rgb(244 242 238 / 0.76);
+}
+
+.ki-facts {
+  margin-top: 10px;
+  font-size: 13px;
+  color: rgb(244 242 238 / 0.56);
+}
+
+.ki-keys {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+
+.ki-key {
+  height: 44px;
+  padding: 0 20px;
+  border-radius: 22px;
+  background: rgb(255 255 255 / 0.1);
+  font-size: 15px;
+  font-weight: 620;
+  transition: background-color 200ms ease;
+}
+
+.ki-key:hover {
+  background: rgb(255 255 255 / 0.17);
+}
+
+.ki-key[data-main='true'] {
+  background: #ff9440;
+  color: #1c0f05;
+}
+
+.ki-key[data-main='true']:hover {
+  background: #ffa65f;
+}
+
+.ki-key:focus-visible {
+  outline: 2px solid #ffd9ae;
+  outline-offset: 2px;
+}
+
+.ki-problem {
+  overflow: hidden;
+  background: rgb(255 120 60 / 0.13);
+  font-size: 14px;
+  line-height: 1.4;
+  color: #ffc69a;
+}
+
+.ki-problem span {
+  display: block;
+  padding: 12px 24px 14px;
+}
+
+@media (max-width: 620px) {
+  .ki-stage,
+  .ki-front {
+    padding-inline: 6px;
+  }
+
+  .ki-name {
+    font-size: 12px;
+  }
+
+  .ki-readout {
+    padding-inline: 18px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ki-amp *,
+  .ki-amp *::before {
+    animation: none !important;
+  }
+
+  .ki-spark,
+  .ki-wave {
+    opacity: 0;
+  }
+}

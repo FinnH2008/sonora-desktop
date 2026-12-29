@@ -102,9 +102,16 @@ function useSignInWaiting(isSignedOut: boolean): boolean {
 function Shell() {
   const [burnRequest, setBurnRequest] = useState<DiscPlan | null>(null);
   const [panel, setPanel] = useState<Panel | null>(null);
-  const state = useDesktopState((plan) => {
-    setBurnRequest(plan);
-    setPanel('cds');
+  const [isAboutAi, setAboutAi] = useState(false);
+  const state = useDesktopState({
+    onBurn: (plan) => {
+      setBurnRequest(plan);
+      setPanel('cds');
+    },
+    onAi: () => {
+      setAboutAi(true);
+      setPanel('settings');
+    },
   });
   const prefs = useUiPrefs();
   useSpeakerSound(state);
@@ -143,6 +150,7 @@ function Shell() {
   // Wer den Brenntisch verlässt, findet dort beim nächsten Mal das Regal.
   useEffect(() => {
     if (panel !== 'cds') setBurnRequest(null);
+    if (panel !== 'settings') setAboutAi(false);
   }, [panel]);
 
   useEffect(() => {
@@ -355,6 +363,7 @@ function Shell() {
               <SpeakerStage state={state} onAction={act} />
             ) : (
               <SettingsStage
+                isAboutAi={isAboutAi}
                 state={state}
                 onAction={act}
                 onShowNews={showNews}

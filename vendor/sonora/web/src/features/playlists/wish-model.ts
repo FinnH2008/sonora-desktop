@@ -63,6 +63,9 @@ const MOODS: readonly { words: RegExp; aura: MoodAura }[] = [
   },
 ];
 
+/** Das Auge fliegt vom Wunsch ins Gespräch hinüber. */
+export const EYE_LAYOUT_ID = 'wish-eye';
+
 /** Licht zur Beschreibung. Das zuletzt genannte Stimmungswort bestimmt die Farbe. */
 export function resolveMoodAura(text: string): MoodAura {
   const lower = text.toLowerCase();

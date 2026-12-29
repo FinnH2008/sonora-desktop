@@ -1,6 +1,7 @@
 import { z } from 'zod';
-import { MAX_JAM_QUEUE_ITEMS } from './constants.js';
+import { MAX_AI_PLAYLIST_TRACKS, MAX_JAM_QUEUE_ITEMS } from './constants.js';
 import {
+  AiDraftSchema,
   AiPlaylistTranslationSchema,
   AlbumArtistCreditSchema,
   AlbumReleaseTypeSchema,
@@ -227,6 +228,14 @@ export const ReorderPlaylistTracksRequestSchema = z.object({
 });
 export type ReorderPlaylistTracksRequest = z.infer<
   typeof ReorderPlaylistTracksRequestSchema
+>;
+
+/** Der ganze Inhalt auf einmal, in dieser Reihenfolge. */
+export const ReplacePlaylistTracksRequestSchema = z.object({
+  trackIds: z.array(z.string().min(1).max(80)).min(1).max(2000),
+});
+export type ReplacePlaylistTracksRequest = z.infer<
+  typeof ReplacePlaylistTracksRequestSchema
 >;
 
 export const PlaylistDetailEntrySchema = z.object({
@@ -626,9 +635,23 @@ export const AiPlaylistSaveModeSchema = z.enum([
 ]);
 export type AiPlaylistSaveMode = z.infer<typeof AiPlaylistSaveModeSchema>;
 
+/**
+ * Wer die Fragen beantwortet: die KI des Servers oder ein Modell auf dem Gerät
+ * der App. Bei `client` antwortet der Server mit einer Frage statt mit Titeln.
+ */
+export const AiEngineChoiceSchema = z.enum(['server', 'client']);
+export type AiEngineChoice = z.infer<typeof AiEngineChoiceSchema>;
+
 export const GenerateAiPlaylistRequestSchema = z.object({
   prompt: z.string().trim().min(3).max(600),
-  limit: z.number().int().min(1).max(120).optional().default(25),
+  engine: AiEngineChoiceSchema.optional(),
+  limit: z
+    .number()
+    .int()
+    .min(1)
+    .max(MAX_AI_PLAYLIST_TRACKS)
+    .optional()
+    .default(25),
   saveAs: AiPlaylistSaveModeSchema.optional().default('none'),
   isPublic: z.boolean().optional().default(false),
 });
@@ -644,9 +667,68 @@ export const GenerateAiPlaylistResponseSchema = z.object({
   promptInjectionFiltered: z.boolean(),
   /** True when the local LLM picked and ordered the tracks from a database shortlist. */
   reranked: z.boolean().optional(),
+  /** Für `refine`; ältere Server kennen es nicht. */
+  draft: AiDraftSchema.optional(),
 });
 export type GenerateAiPlaylistResponse = z.infer<
   typeof GenerateAiPlaylistResponseSchema
+>;
+
+/** „Finde ich gut, aber …“: eine Änderung an der Playlist, wie sie gerade ist. */
+export const RefineAiPlaylistRequestSchema = z.object({
+  message: z.string().trim().min(2).max(500),
+  trackIds: z.array(z.string().min(1).max(80)).min(1).max(200),
+  /** Fehlt bei Playlists, die nicht von der KI stammen. */
+  draft: AiDraftSchema.optional(),
+  engine: AiEngineChoiceSchema.optional(),
+});
+export type RefineAiPlaylistRequest = z.infer<
+  typeof RefineAiPlaylistRequestSchema
+>;
+
+export const RefineAiPlaylistResponseSchema = z.object({
+  /** Was sich wirklich geändert hat, in einem oder zwei Sätzen. */
+  reply: z.string(),
+  /** `false`: Die KI konnte mit dem Satz nichts anfangen, alles ist wie vorher. */
+  understood: z.boolean(),
+  tracks: z.array(TrackSchema),
+  addedIds: z.array(z.string()),
+  removedIds: z.array(z.string()),
+  draft: AiDraftSchema,
+  promptInjectionFiltered: z.boolean(),
+});
+export type RefineAiPlaylistResponse = z.infer<
+  typeof RefineAiPlaylistResponseSchema
+>;
+
+/** Eine Frage an das Modell auf dem Gerät der App. */
+export const AiQuestionSchema = z.object({
+  id: z.string(),
+  messages: z.array(
+    z.object({
+      role: z.enum(['system', 'user', 'assistant']),
+      content: z.string(),
+    }),
+  ),
+  /** JSON-Schema, an das sich die Antwort halten muss. */
+  schema: z.record(z.string(), z.unknown()),
+  temperature: z.number(),
+  maxTokens: z.number().int(),
+});
+export type AiQuestion = z.infer<typeof AiQuestionSchema>;
+
+export const AiQuestionResponseSchema = z.object({
+  question: AiQuestionSchema,
+});
+export type AiQuestionResponse = z.infer<typeof AiQuestionResponseSchema>;
+
+export const AnswerAiQuestionRequestSchema = z.union([
+  z.object({ content: z.string().min(1).max(20_000) }).strict(),
+  /** Das Modell konnte nicht antworten; der Wunsch endet damit. */
+  z.object({ problem: z.string().trim().min(1).max(300) }).strict(),
+]);
+export type AnswerAiQuestionRequest = z.infer<
+  typeof AnswerAiQuestionRequestSchema
 >;
 
 export const TrackLyricsQuerySchema = z.object({

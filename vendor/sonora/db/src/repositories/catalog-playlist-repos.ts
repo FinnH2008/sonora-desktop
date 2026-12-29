@@ -6135,6 +6135,44 @@ export function createCatalogAndPlaylistRepositories(db: SqliteDatabase) {
       return tx();
     },
 
+    /** Ersetzt den ganzen Inhalt; was bleibt, behält Kennung und Datum. */
+    replaceTracks(playlistId: string, trackIds: readonly string[]): void {
+      this.getPlaylistById(playlistId);
+      db.transaction(() => {
+        const now = nowIso();
+        const kept = new Map<string, PlaylistTrackEntry[]>();
+        for (const entry of this.listEntries(playlistId)) {
+          kept.set(entry.trackId, [...(kept.get(entry.trackId) ?? []), entry]);
+        }
+        stmtCache
+          .prepare<[string]>(
+            'DELETE FROM playlist_tracks WHERE playlist_id = ?',
+          )
+          .run(playlistId);
+        const insert = stmtCache.prepare<
+          [string, string, string, number, string]
+        >(
+          `INSERT INTO playlist_tracks (id, playlist_id, track_id, position, added_at)
+           VALUES (?, ?, ?, ?, ?)`,
+        );
+        trackIds.forEach((trackId, position) => {
+          const old = kept.get(trackId)?.shift();
+          insert.run(
+            old?.id ?? generateId(),
+            playlistId,
+            trackId,
+            position,
+            old?.addedAt ?? now,
+          );
+        });
+        stmtCache
+          .prepare<[string, string]>(
+            'UPDATE playlists SET updated_at = ? WHERE id = ?',
+          )
+          .run(now, playlistId);
+      })();
+    },
+
     removeEntriesBatch(playlistId: string, entryIds: string[]): number {
       if (entryIds.length === 0) {
         return 0;

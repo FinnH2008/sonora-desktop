@@ -16,6 +16,8 @@ export type PlaylistRoute =
   | { kind: 'rules'; id: string | null }
   /** Fertige Auswahl für ein Fest. */
   | { kind: 'occasion'; id: OccasionId }
+  /** Im Gespräch mit der KI weiter an einer Playlist arbeiten. */
+  | { kind: 'refine'; id: string }
   | { kind: 'mix' }
   | { kind: 'journey' }
   | { kind: 'describe' };
@@ -32,6 +34,8 @@ export function encodePlaylistRoute(route: PlaylistRoute): string | null {
       return route.id === null ? 'neu-regeln' : `regeln-${route.id}`;
     case 'occasion':
       return `fest-${route.id}`;
+    case 'refine':
+      return `ki-${route.id}`;
     case 'mix':
       return 'neu-mix';
     case 'journey':
@@ -54,6 +58,7 @@ export function parsePlaylistRoute(raw: string | null): PlaylistRoute {
       : { kind: 'overview' };
   }
   if (raw.startsWith('auto-')) return { kind: 'auto', id: raw.slice(5) };
+  if (raw.startsWith('ki-')) return { kind: 'refine', id: raw.slice(3) };
   if (raw.startsWith('regeln-')) return { kind: 'rules', id: raw.slice(7) };
   return { kind: 'playlist', id: raw };
 }
@@ -68,6 +73,7 @@ export function resolvePlaylistPageTitle(
     case 'overview':
       return null;
     case 'playlist':
+    case 'refine':
       return playlists.find((item) => item.id === route.id)?.name ?? 'Playlist';
     case 'auto':
       return (
