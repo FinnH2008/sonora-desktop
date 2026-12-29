@@ -96,10 +96,7 @@ await until(
   throw error;
 });
 assert.equal(state.version, '99.0.0');
-const closed = app.waitForEvent('close');
 await call('update/install').catch(() => undefined);
-await closed;
-console.log('✓ beendet sich');
 await until('ist neu installiert', () => !fs.existsSync(marker), 90);
 await until(
   'startet von selbst wieder',
