@@ -332,16 +332,16 @@ await step('leert eine CD-RW und brennt sie neu', async () => {
 });
 
 await step('ein älteres Laufwerk brennt Titel für Titel', async () => {
-  order({ do: 'eject', drive });
-  await until(hasDisc('empty'), 30);
   device.canMaster = false;
-  await insert('cdr');
   // Das sagt die App schon vor dem Brennen.
-  await until(
-    (message) =>
-      message.type === 'drives' && message.drives[0]?.names === false,
-    30,
-  );
+  const seen = await insert('cdr');
+  if (seen.drives[0].names !== false) {
+    await until(
+      (message) =>
+        message.type === 'drives' && message.drives[0]?.names === false,
+      30,
+    );
+  }
   order({ ...soundOrder, drive });
   const end = await until(isOver, 60);
   device.canMaster = true;

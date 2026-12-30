@@ -634,7 +634,13 @@ try {
     const files = fs.readdirSync(folder);
     assert.ok(files.includes('01 Lied 1.flac'), files.join(', '));
     // Die folgenden Schritte zählen wieder die Musik von vorher.
-    fs.rmSync(path.dirname(folder), { recursive: true, force: true });
+    // Windows gibt frisch gelesene Dateien erst nach einem Moment frei.
+    fs.rmSync(path.dirname(folder), {
+      recursive: true,
+      force: true,
+      maxRetries: 20,
+      retryDelay: 250,
+    });
     await run.call('folders/rescan', {});
     await untilReady(
       async () => (await run.call('state')).storage.trackCount === 4,
