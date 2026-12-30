@@ -87,6 +87,13 @@ export interface DriveWords {
   hint: string;
 }
 
+/** Was der Brenner zu Titelnamen auf Audio-CDs sagt. */
+function describeNames(names: boolean | null | undefined): string {
+  if (names === true) return ', Titelnamen gehen';
+  if (names === false) return ', leider ohne Titelnamen';
+  return '';
+}
+
 export function describeDrive(
   burner: BurnerState,
   drive: DriveView | null,
@@ -110,7 +117,7 @@ export function describeDrive(
     case 'blank':
       return {
         title: 'Rohling liegt bereit',
-        hint: `Platz für ${String(Math.floor(drive.sectors / SECTORS_PER_SECOND / 60))} Minuten`,
+        hint: `Platz für ${String(Math.floor(drive.sectors / SECTORS_PER_SECOND / 60))} Minuten${describeNames(drive.names)}`,
       };
     case 'rewritable':
       return {

@@ -132,6 +132,7 @@ await step('erkennt einen Rohling', async () => {
   device.insert('cdr');
   const message = await until(hasDisc('blank'), 30);
   assert.ok(message.drives[0].sectors > 350_000);
+  assert.equal(message.drives[0].names, true, 'kann Titelnamen schreiben');
 });
 
 const seconds = [10, 5, 7];
@@ -331,8 +332,16 @@ await step('leert eine CD-RW und brennt sie neu', async () => {
 });
 
 await step('ein älteres Laufwerk brennt Titel für Titel', async () => {
+  order({ do: 'eject', drive });
+  await until(hasDisc('empty'), 30);
   device.canMaster = false;
   await insert('cdr');
+  // Das sagt die App schon vor dem Brennen.
+  await until(
+    (message) =>
+      message.type === 'drives' && message.drives[0]?.names === false,
+    30,
+  );
   order({ ...soundOrder, drive });
   const end = await until(isOver, 60);
   device.canMaster = true;

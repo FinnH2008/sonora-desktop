@@ -180,6 +180,8 @@ export interface DriveView {
   disc: DiscInDrive;
   /** Platz auf dem Rohling, sonst 0. */
   sectors: number;
+  /** Kann er auf diesen Rohling Titelnamen schreiben? `null`: unbekannt. */
+  names?: boolean | null;
 }
 
 export type BurnPhase =

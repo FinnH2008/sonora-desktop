@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.13.1
+
+- Liegt ein Rohling im Brenner, fragt die App den Brenner selbst und zeigt schon vor dem Brennen, ob er Titelnamen (CD-Text) schreiben kann.
+
 ## 1.13.0
 
 - **CDs einlesen:** Eigene Musik-CDs ohne Kopierschutz als FLAC, MP3 oder AAC in deine Musik holen, mit Namen und Cover von MusicBrainz. Format, Qualität, doppeltes Lesen, Zielordner und Auswerfen sind einstellbar.

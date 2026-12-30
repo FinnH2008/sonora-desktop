@@ -58,6 +58,7 @@ Oben rechts auf **CDs** klicken oder im Menü eines Albums oder einer Playlist �
 - **Audio-CD** mit bis zu 80 Minuten für jeden CD-Player, ohne Lücken zwischen den Titeln und mit CD-Text. Kann ein älterer Brenner das nicht, brennt die App Titel für Titel, dann liegen zwei Sekunden Pause dazwischen.
 - **MP3-CD** mit rund 700 MB für Player, die MP3 können.
 - Was nicht auf eine CD passt, verteilt die App auf mehrere und fragt nach dem nächsten Rohling.
+- Schon mit dem Rohling im Laufwerk steht da, ob dein Brenner **Titelnamen** schreiben kann. Viele PC-Programme unter Windows zeigen diese Namen nicht an, VLC oder ein CD-Spieler mit CD-Text schon.
 - **Nach dem Brennen prüfen** liest die CD zurück und vergleicht Titel, Längen, Ton und CD-Text.
 - **Hüllen** entstehen aus den Covern deiner Musik. „Hülle drucken“ gibt zwei Seiten A4 je CD in Originalgröße aus. Im Druckfenster muss „Tatsächliche Größe“ oder 100 % eingestellt sein.
 - **Das CD-Regal** merkt sich jede CD samt Titelliste und Hülle, auf diesem Rechner. Die Musik selbst liegt dort nicht: Zum erneuten Brennen muss sie noch auf dem Server oder im Musikordner sein.

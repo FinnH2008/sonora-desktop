@@ -59,6 +59,7 @@ function report() {
         letter: 'E:',
         disc,
         sectors: disc === 'blank' ? 359_849 : 0,
+        names: disc === 'blank' ? true : null,
       },
     ],
   });

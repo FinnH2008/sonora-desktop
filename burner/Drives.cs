@@ -65,6 +65,38 @@ namespace Sonora.Burner
         private const int Rewritable = 3;
         private const int NoMedia = unchecked((int)0xC0AA0202);
 
+        /// Einmal je eingelegtem Rohling gefragt, nicht bei jedem Blick.
+        private static readonly Dictionary<string, bool> Names = new Dictionary<string, bool>();
+        private static readonly Dictionary<string, int> Silent = new Dictionary<string, int>();
+        private const int Tries = 3;
+
+        private static object WritesNames(string id, string disc)
+        {
+            if (disc != "blank")
+            {
+                // Beim Beschäftigtsein bleibt die Antwort, es ist dieselbe CD.
+                if (disc != "busy")
+                {
+                    Names.Remove(id);
+                    Silent.Remove(id);
+                }
+                return null;
+            }
+            bool known;
+            if (Names.TryGetValue(id, out known)) return known;
+            int silent;
+            Silent.TryGetValue(id, out silent);
+            bool? answer = DiscBurner.CanWriteNames(id);
+            if (answer == null && silent + 1 < Tries)
+            {
+                Silent[id] = silent + 1;
+                return null;
+            }
+            // Wer dreimal schweigt, schreibt beim Brennen auch keine Namen.
+            Names[id] = answer == true;
+            return Names[id];
+        }
+
         public static List<object> List()
         {
             var drives = new List<object>();
@@ -112,6 +144,7 @@ namespace Sonora.Burner
                 drive["letter"] = letter;
                 drive["disc"] = disc;
                 drive["sectors"] = sectors;
+                drive["names"] = WritesNames(id, disc);
                 return drive;
             }
             finally

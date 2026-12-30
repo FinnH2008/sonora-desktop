@@ -77,6 +77,11 @@ export const NEWS: readonly NewsRecord[] = [
     ],
     sideB: [
       {
+        since: '1.13.1',
+        title: 'Der Brenner sagt es vorher',
+        text: 'Beim Brennen am PC: Leg einen Rohling ein und du siehst in der Windows-App, ob dein Brenner Titelnamen schreiben kann.',
+      },
+      {
         since: '1.13.0',
         title: 'Aus der Galaxie zurück',
         text: 'In der Galaxie gibt es jetzt „Zurück“, und der Knopf Mediathek führt wieder zu deinen Alben und Titeln.',

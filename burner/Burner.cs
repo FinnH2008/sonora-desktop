@@ -45,6 +45,39 @@ namespace Sonora.Burner
             }
         }
 
+        /// Fragt den Brenner mit dem Rohling darin, ob er Titelnamen schreiben
+        /// kann, ohne etwas zu brennen. Es ist dieselbe Bedingung wie beim
+        /// Brennen. `null` heißt, dass er gerade nicht antwortet.
+        public static bool? CanWriteNames(string drive)
+        {
+            dynamic recorder = null;
+            dynamic format = null;
+            bool isPrepared = false;
+            try
+            {
+                recorder = Imapi.Open(drive);
+                format = Imapi.Format("IMAPI2.MsftDiscFormat2RawCD", recorder);
+                format.PrepareMedia();
+                isPrepared = true;
+                int[] supported = Imapi.Numbers(format.SupportedSectorTypes);
+                return supported.Contains(SubcodeRaw);
+            }
+            catch (COMException)
+            {
+                return null;
+            }
+            finally
+            {
+                if (isPrepared)
+                {
+                    try { format.ReleaseMedia(); }
+                    catch (COMException) { }
+                }
+                Imapi.Release(format);
+                Imapi.Release(recorder);
+            }
+        }
+
         /// Brennt den Ton lückenlos, wenn das Laufwerk es kann. Gibt zurück, ob
         /// zwischen den Titeln Pausen entstanden sind.
         public bool BurnSound(string drive, string pcm, int[] tracks, string textFile, int speed)
