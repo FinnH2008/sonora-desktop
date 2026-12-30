@@ -9,6 +9,7 @@ on:
       - tests/burner/**
       - scripts/build-burner.mjs
       - src/main/burning/**
+      - src/main/ripping/**
       - .github/workflows/brenner.yml
   pull_request:
     paths:
@@ -32,6 +33,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - uses: pnpm/action-setup@v4
+      - run: pnpm install --frozen-lockfile --ignore-scripts
       - run: node scripts/build-burner.mjs
       - run: node tests/burner/windows.mjs
       - uses: actions/upload-artifact@v4

@@ -46,7 +46,7 @@ import { formatLength, STYLE_NAMES } from './sleeve-model.js';
 import { SleeveFront, SleeveLabel } from './Sleeve.js';
 import { TrackRows } from './TrackRows.js';
 import { type DiscArt, useDiscArt } from './useDiscArt.js';
-import { describeDrive, describeFill, pickDrive } from './words.js';
+import { describeDrive, describeFill, pickDrive, VERIFY_KEY } from './words.js';
 
 const CASE_WIDTH = 142;
 /** Rand um die Hülle, damit sie neben der Scheibe nicht riesig wirkt. */
@@ -67,6 +67,14 @@ function lookAt(
   switch (job.phase) {
     case 'loading':
       return { ...base, plan: 0.62, reveal: at };
+    case 'checking':
+      return {
+        ...base,
+        plan: 0,
+        burnt: DATA_END,
+        reveal: DATA_END,
+        isSpinning: true,
+      };
     case 'erasing':
       return {
         ...base,
@@ -270,6 +278,9 @@ export function BurnTable({
   const [hotId, setHotId] = useState<string | null>(null);
   const [isAsking, setAsking] = useState(false);
   const [isFlipped, setFlipped] = useState(false);
+  const [isVerifying, setVerifying] = useState(
+    () => localStorage.getItem(VERIFY_KEY) !== 'off',
+  );
   const hot = tracks.findIndex(({ id }) => id === hotId);
   const { scope, hasLanded } = useFinale(job?.phase === 'done', onFinish);
   const look = useMemo(
@@ -549,6 +560,17 @@ export function BurnTable({
                 />
               </span>
             </div>
+            <span className="flex items-center justify-between gap-2.5 text-[14px] font-medium">
+              Nach dem Brennen prüfen
+              <Switch
+                checked={isVerifying}
+                ariaLabel="Nach dem Brennen prüfen"
+                onChange={(next) => {
+                  localStorage.setItem(VERIFY_KEY, next ? 'on' : 'off');
+                  setVerifying(next);
+                }}
+              />
+            </span>
 
             <div className="bt-list">
               <TrackRows

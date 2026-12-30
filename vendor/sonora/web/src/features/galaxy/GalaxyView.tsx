@@ -233,9 +233,12 @@ function CardButton({
 export function GalaxyView({
   libraryId,
   onOpenPlaylist,
+  onBack,
 }: {
   libraryId?: string | undefined;
   onOpenPlaylist: (playlistId: string) => void;
+  /** Raus aus dem Sternenhimmel, dorthin, woher man kam. */
+  onBack: () => void;
 }) {
   const player = usePlayer();
   const { pushToast } = useToast();
@@ -339,6 +342,16 @@ export function GalaxyView({
   const stage = (
     <div className="galaxy-stage" data-theme="dark" data-no-sheet-swipe="true">
       <h1 className="sr-only">Musik-Galaxie</h1>
+      <button
+        type="button"
+        className="st-glass st-focus galaxy-back"
+        onClick={onBack}
+      >
+        <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+          <path d="M11 3.5 5.5 9l5.5 5.5" />
+        </svg>
+        Zurück
+      </button>
       {stars.length > 0 ? (
         <GalaxyStage
           ref={stageRef}

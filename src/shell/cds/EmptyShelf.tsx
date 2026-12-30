@@ -20,9 +20,11 @@ const LENGTHS = [3.1, 2.4, 3.6, 2.2, 3, 2.7, 3.4, 2.1, 2.9, 2.5, 3.2, 1.9];
 export function EmptyShelf({
   onStart,
   onAskAi,
+  onRip,
 }: {
   onStart: () => void;
   onAskAi: () => void;
+  onRip: () => void;
 }) {
   const look = useMemo<DiscLook>(() => {
     let from = 25;
@@ -86,6 +88,16 @@ export function EmptyShelf({
           >
             <AskTube />
             Von der KI zusammenstellen
+          </motion.button>
+          <motion.button
+            type="button"
+            whileHover={{ y: -2 }}
+            whileTap={{ scale: 0.95 }}
+            transition={SPRING.snappy}
+            className="cd-ask"
+            onClick={onRip}
+          >
+            Musik-CD einlesen
           </motion.button>
         </div>
       </motion.div>

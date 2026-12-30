@@ -5,10 +5,10 @@ import { DesktopError } from '../errors.js';
 export type BurnerMessage =
   | { type: 'drives'; drives: DriveView[]; problem?: BurnerProblem }
   | { type: 'progress'; step: BurnStep; done: number }
-  | { type: 'done'; hasPauses: boolean }
+  | { type: 'done'; hasPauses: boolean; hasText?: boolean; toc?: unknown }
   | { type: 'failed'; problem: BurnerProblem };
 
-export type BurnStep = 'prepare' | 'write' | 'finish' | 'erase';
+export type BurnStep = 'prepare' | 'write' | 'finish' | 'erase' | 'read';
 
 export interface BurnerProblem {
   code: string;
@@ -27,6 +27,16 @@ export type BurnerOrder =
     }
   | { do: 'files'; drive: string; folder: string; label: string }
   | { do: 'erase' | 'eject'; drive: string }
+  /** Ohne Laufwerk: das erste mit einer Ton-CD. */
+  | { do: 'toc'; drive?: string }
+  | {
+      do: 'rip';
+      drive: string;
+      start: number;
+      sectors: number;
+      file: string;
+      careful: boolean;
+    }
   | { do: 'cancel' };
 
 export interface BurnerProcess {
@@ -59,6 +69,12 @@ const PROBLEMS: Record<string, string> = {
   C0AA0405: 'Diese CD ist nicht leer.',
   C0AA0406: 'Mit dieser CD kann das Laufwerk nichts anfangen.',
   C0AA0607: 'Dafür braucht es eine leere CD-R oder CD-RW.',
+  'no-audio':
+    'Ich finde keine Musik-CD. Leg eine ein und versuch es noch einmal.',
+  unreadable:
+    'Diese CD lässt sich nicht sauber lesen. Mach sie vorsichtig sauber. Ist sie kopiergeschützt, darf und kann Sonora sie nicht kopieren.',
+  unstable:
+    'Eine Stelle liest sich jedes Mal anders. Mach die CD vorsichtig sauber und versuch es noch einmal.',
   '80070005':
     'Windows lässt die App nicht an das Laufwerk. Schließ andere Brennprogramme und versuch es noch einmal.',
   '80070015': 'Das Laufwerk ist noch nicht bereit.',
@@ -71,9 +87,15 @@ export function explain({ code }: BurnerProblem): DesktopError {
   );
 }
 
+interface Done {
+  hasPauses: boolean;
+  hasText?: boolean;
+  toc?: unknown;
+}
+
 interface Task {
   onProgress: (step: BurnStep, done: number) => void;
-  resolve: (result: { hasPauses: boolean }) => void;
+  resolve: (result: Done) => void;
   reject: (error: Error) => void;
 }
 
@@ -99,7 +121,7 @@ export class Burner {
   run(
     order: BurnerOrder,
     onProgress: Task['onProgress'] = () => undefined,
-  ): Promise<{ hasPauses: boolean }> {
+  ): Promise<Done> {
     if (this.task) {
       throw new DesktopError('BUSY', 'Das Laufwerk ist gerade beschäftigt.');
     }

@@ -6,6 +6,7 @@ export const SLEEVE_COLORS: Record<
   SleeveMotif,
   { paper: string; ink: string; label: string }
 > = {
+  intake: { paper: '#12261f', ink: '#eafff4', label: '#7be0ae' },
   signal: { paper: '#0e1526', ink: '#e6efff', label: '#ff7d6b' },
   tube: { paper: '#1c1014', ink: '#ffe9d3', label: '#ff8a3c' },
   disc: { paper: '#101114', ink: '#f4f1ea', label: '#ff6a3d' },
@@ -77,6 +78,40 @@ const DISC_RINGS = [
 ] as const;
 
 const MOTIFS: Record<SleeveMotif, ReactNode> = {
+  // Die CD dreht sich, ihre Titel wandern als Karten in die Sammlung.
+  intake: (
+    <g>
+      <g transform="translate(74 74)">
+        <circle r="58" fill="#cfd8d4" />
+        <circle r="50" fill="none" stroke="#7be0ae" strokeWidth="7" />
+        <circle r="40" fill="none" stroke="#ff6a3d" strokeWidth="5" />
+        <g className="nw-reel">
+          <path
+            d="M0 0 56 -10A57 57 0 0 1 56 10Z M0 0-56 10A57 57 0 0 1-56-10Z"
+            fill="#fff"
+            opacity="0.35"
+          />
+        </g>
+        <circle r="19" fill="#12261f" stroke="#8b9a94" strokeWidth="1.6" />
+      </g>
+      {['#ff5c93', '#ffc14d', '#4d8dff'].map((color, index) => (
+        <g
+          key={color}
+          transform={`translate(${String(104 + index * 22)} ${String(72 + index * 24)}) rotate(${String(-10 + index * 9)})`}
+        >
+          <g
+            className="nw-wave"
+            style={{ animationDelay: `${String(index * 0.28)}s` }}
+          >
+            <rect width="34" height="34" rx="6" fill={color} />
+            <circle cx="12" cy="24" r="4.4" fill="#12261f" />
+            <path d="M16 24V9l10-2v5" stroke="#12261f" strokeWidth="2.6" />
+          </g>
+        </g>
+      ))}
+      <path d="M18 150h164" stroke="#eafff4" strokeWidth="6" />
+    </g>
+  ),
   // Das Handy vorn gibt den Takt an, auf dem Bildschirm dreht sich die Platte.
   signal: (
     <g fill="none" strokeLinecap="round">

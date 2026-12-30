@@ -57,10 +57,32 @@
     0 0 14px #040509,
     0 0 5px #040509;
 }
+.galaxy-back {
+  position: absolute;
+  z-index: 3;
+  top: calc(env(safe-area-inset-top, 0px) + 72px);
+  left: 14px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 44px;
+  padding: 0 18px 0 12px;
+  border-radius: 22px;
+  font-size: 15px;
+  font-weight: 650;
+}
+.galaxy-back svg {
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 .galaxy-poles {
   position: absolute;
   inset-inline: 18px;
-  top: calc(env(safe-area-inset-top, 0px) + 76px);
+  top: calc(env(safe-area-inset-top, 0px) + 128px);
   display: flex;
   justify-content: space-between;
   font-size: 13px;

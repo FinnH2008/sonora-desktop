@@ -188,6 +188,7 @@ export type BurnPhase =
   | 'starting'
   | 'burning'
   | 'closing'
+  | 'checking'
   /** Diese CD ist fertig, die nächste fehlt noch. */
   | 'waiting'
   | 'done'
@@ -203,6 +204,8 @@ export interface BurnJob {
   progress: number;
   /** Ein Satz, wenn es schiefging. */
   problem: string | null;
+  /** Was nach dem Brennen zu sagen ist. */
+  notes: string[];
 }
 
 /** Läuft gerade etwas, das man nicht einfach abbrechen sollte? */

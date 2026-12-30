@@ -22,6 +22,7 @@ import {
 } from '../../shared/disc.js';
 import { DesktopError, isDiskFull } from '../errors.js';
 import { Burner, type BurnStep, type LaunchBurner } from './burner.js';
+import { checkSound } from './check.js';
 import { makeCdText, toLatin } from './cd-text.js';
 import {
   prepareFiles,
@@ -46,6 +47,7 @@ const PHASES: Record<BurnStep, BurnPhase> = {
   write: 'burning',
   finish: 'closing',
   erase: 'erasing',
+  read: 'checking',
 };
 
 export type DiscSource =
@@ -61,6 +63,8 @@ export interface StudioOptions {
   getHome: () => string;
   onChange: () => void;
   onDone: (title: string, isLast: boolean) => void;
+  /** So lange wartet das Prüfen auf das Laufwerk. */
+  checkWait?: number;
 }
 
 interface Running {
@@ -92,7 +96,8 @@ async function inBatches<T, R>(
 /** Vom Entwurf bis zur fertigen CD im Regal. */
 export class BurnStudio {
   private readonly shelf: DiscShelf;
-  private readonly burner: Burner | null;
+  /** Der Helfer am Laufwerk; auch das Einlesen nutzt ihn. */
+  readonly burner: Burner | null;
   private readonly workDirectory: string;
   private job: BurnJob | null = null;
   private running: Running | null = null;
@@ -210,7 +215,10 @@ export class BurnStudio {
   }
 
   /** Startet das Brennen und kehrt gleich zurück; der Stand folgt laufend. */
-  burn(plan: DiscPlan, { mayErase }: { mayErase: boolean }): void {
+  burn(
+    plan: DiscPlan,
+    { mayErase, verify }: { mayErase: boolean; verify?: boolean },
+  ): void {
     const { burner } = this;
     if (!burner) {
       throw new DesktopError('UNSUPPORTED', 'Brennen geht nur unter Windows.');
@@ -242,8 +250,11 @@ export class BurnStudio {
       phase: 'loading',
       progress: 0,
       problem: null,
+      notes: [],
     };
-    void this.finish(this.work(burner, plan, parts, running, mayErase));
+    void this.finish(
+      this.work(burner, plan, parts, running, mayErase, verify === true),
+    );
     this.options.onChange();
   }
 
@@ -269,6 +280,7 @@ export class BurnStudio {
     parts: DiscTrack[][],
     running: Running,
     mayErase: boolean,
+    verify: boolean,
   ): Promise<void> {
     const { signal } = running.abort;
     const { found, missing } = await this.locate(plan);
@@ -305,7 +317,45 @@ export class BurnStudio {
         signal.throwIfAborted();
       }
       this.show({ phase: 'starting', progress: 0 });
-      await start(drive, onProgress);
+      const { hasPauses, hasText } = await start.run(drive, onProgress);
+      const notes: string[] = [];
+      if (hasPauses) {
+        notes.push(
+          'Dein Brenner konnte die CD nur Titel für Titel brennen: Zwischen den Titeln sind Pausen, und Titelnamen stehen nicht darauf.',
+        );
+      } else if (start.sound && hasText === false) {
+        notes.push(
+          'Dein Brenner kann keine Titelnamen (CD-Text) schreiben. Die Musik ist trotzdem vollständig.',
+        );
+      }
+      if (verify && start.sound) {
+        this.show({ phase: 'checking', progress: 0 });
+        try {
+          notes.push(
+            ...(await checkSound({
+              burner,
+              drive: drive.letter,
+              ...start.sound,
+              hasPauses,
+              work: this.workDirectory,
+              wait: this.options.checkWait ?? 2000,
+              signal,
+            })),
+          );
+        } catch (error) {
+          if (!signal.aborted) throw error;
+          notes.push('Nicht geprüft, weil du abgebrochen hast.');
+        }
+      }
+      if (notes.length > 0) {
+        const label = parts.length > 1 ? `CD ${String(part + 1)}: ` : '';
+        this.show({
+          notes: [
+            ...(this.job?.notes ?? []),
+            ...notes.map((note) => label + note),
+          ],
+        });
+      }
       const isLast = part === parts.length - 1;
       if (isLast) this.shelf.markBurnt(disc.id);
       await burner.run({ do: 'eject', drive: drive.id }).catch(() => undefined);
@@ -337,8 +387,14 @@ export class BurnStudio {
     if (plan.format === 'mp3') {
       const { folder } = await prepareFiles(options);
       const label = toLatin(title).slice(0, MAX_LABEL).trim() || 'Sonora';
-      return (drive: DriveView, onProgress: OnProgress) =>
-        burner.run({ do: 'files', drive: drive.id, folder, label }, onProgress);
+      return {
+        sound: null,
+        run: (drive: DriveView, onProgress: OnProgress) =>
+          burner.run(
+            { do: 'files', drive: drive.id, folder, label },
+            onProgress,
+          ),
+      };
     }
     const { pcm, sectors } = await prepareSound(options);
     const text = path.join(this.workDirectory, 'text.bin');
@@ -347,7 +403,7 @@ export class BurnStudio {
       makeCdText({ title, artist: plan.subtitle, tracks }),
     );
     const total = sectors.reduce((sum, count) => sum + count, 0);
-    return (drive: DriveView, onProgress: OnProgress) => {
+    const run = (drive: DriveView, onProgress: OnProgress) => {
       if (drive.sectors > 0 && total > drive.sectors) {
         throw new DesktopError(
           'TOO_LONG',
@@ -366,6 +422,8 @@ export class BurnStudio {
         onProgress,
       );
     };
+    const titles = tracks.map((track) => track.title);
+    return { sound: { pcm, sectors, titles }, run };
   }
 
   private async checkSpace(plan: DiscPlan, tracks: DiscTrack[]) {

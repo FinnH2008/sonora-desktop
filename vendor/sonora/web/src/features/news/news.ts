@@ -3,6 +3,7 @@ import type { RoomRoute } from '../spoken/route.js';
 
 /** Worum es auf einer Platte geht; danach richtet sich ihre Hülle. */
 export type SleeveMotif =
+  | 'intake'
   | 'signal'
   | 'tube'
   | 'disc'
@@ -55,6 +56,44 @@ export interface NewsRecord {
  * fehl.
  */
 export const NEWS: readonly NewsRecord[] = [
+  {
+    version: '1.13',
+    title: 'Aus dem Regal geholt',
+    date: '2026-12-30',
+    motif: 'intake',
+    sideA: [
+      {
+        since: '1.13.0',
+        title: 'CDs einlesen',
+        text: 'Leg eine eigene Musik-CD ein und hol sie als FLAC, MP3 oder AAC in deine Sammlung. Namen und Cover sucht Sonora selbst. Nur für CDs ohne Kopierschutz und für dich privat.',
+        only: 'desktop',
+      },
+      {
+        since: '1.13.0',
+        title: 'Nach dem Brennen nachgesehen',
+        text: 'Sonora liest die fertige CD zurück und sagt dir, ob Titel, Ton und Namen stimmen.',
+        only: 'desktop',
+      },
+    ],
+    sideB: [
+      {
+        since: '1.13.0',
+        title: 'Aus der Galaxie zurück',
+        text: 'In der Galaxie gibt es jetzt „Zurück“, und der Knopf Mediathek führt wieder zu deinen Alben und Titeln.',
+      },
+      {
+        since: '1.13.0',
+        title: 'Ehrlich bei Titelnamen',
+        text: 'Kann dein Brenner keine Namen auf die CD schreiben, erfährst du es jetzt gleich nach dem Brennen.',
+        only: 'desktop',
+      },
+      {
+        since: '1.13.0',
+        title: 'Party-Code mit schmalerem Rand',
+        text: 'Der helle Rand um den Code ist nur noch halb so breit, das Cover bekommt mehr Platz.',
+      },
+    ],
+  },
   {
     version: '1.12',
     title: 'Vom Sofa aus',

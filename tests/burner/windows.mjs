@@ -10,9 +10,17 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
+import { runnerImport } from 'vite';
 import { makeCdText } from '../../src/main/burning/cd-text.ts';
 import { serveIscsi, TARGET_NAME } from './iscsi-target.mjs';
 import { ScsiBurner } from './scsi-burner.mjs';
+
+// Diese Datei lädt weitere Module; das kann Node allein nicht, Vite schon.
+const { audioTracks, readCdText, TocSchema } = (
+  await runnerImport(
+    path.join(import.meta.dirname, '../../src/main/ripping/disc-info.ts'),
+  )
+).module;
 
 const root = path.resolve(import.meta.dirname, '../..');
 const work = fs.mkdtempSync(path.join(os.tmpdir(), 'sonora-brenner-'));
@@ -256,6 +264,36 @@ await step('Titel und Künstler stehen im Vorspann', () => {
 
 await step('erkennt, dass die CD jetzt voll ist', async () => {
   await until(hasDisc('used'), 30);
+});
+
+await step('liest Inhaltsverzeichnis, CD-Text und Ton zurück', async () => {
+  order({ do: 'toc' });
+  const listed = await until(isOver, 60);
+  assert.equal(listed.type, 'done', JSON.stringify(listed));
+  const toc = TocSchema.parse(listed.toc);
+  const found = audioTracks(toc);
+  assert.deepEqual(
+    found.map(({ start, sectors }) => [start, sectors]),
+    starts.map((start, index) => [start, tracks[index]]),
+  );
+  assert.equal(readCdText(toc.text).title, 'Sommer am See');
+  assert.equal(readCdText(toc.text).tracks[1]?.title, 'Größe 5');
+  const file = path.join(work, 'gelesen.pcm');
+  order({
+    do: 'rip',
+    drive: toc.drive,
+    start: found[1].start,
+    sectors: found[1].sectors,
+    file,
+    careful: true,
+  });
+  const end = await until(isOver, 120);
+  assert.equal(end.type, 'done', JSON.stringify(end));
+  const original = pcm.subarray(
+    starts[1] * 2352,
+    (starts[1] + tracks[1]) * 2352,
+  );
+  assert.ok(fs.readFileSync(file).equals(original), 'anderer Ton gelesen');
 });
 
 await step('brennt eine MP3-CD, die Windows lesen kann', async () => {

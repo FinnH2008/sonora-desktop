@@ -101,6 +101,7 @@ namespace Sonora.Burner
             {
                 string drive = Text(order, "drive");
                 bool hasPauses = false;
+                object toc = null;
                 switch (Text(order, "do"))
                 {
                     case "sound":
@@ -113,6 +114,17 @@ namespace Sonora.Burner
                         break;
                     case "files":
                         active.BurnFiles(drive, Text(order, "folder"), Text(order, "label"));
+                        break;
+                    case "toc":
+                        using (var disc = AudioDisc.Open(drive)) toc = disc.Toc();
+                        break;
+                    case "rip":
+                        active.Rip(
+                            drive,
+                            Convert.ToInt32(order["start"]),
+                            Convert.ToInt32(order["sectors"]),
+                            Text(order, "file"),
+                            true.Equals(order["careful"]));
                         break;
                     case "erase":
                         active.Erase(drive);
@@ -127,6 +139,8 @@ namespace Sonora.Burner
                 {
                     { "type", "done" },
                     { "hasPauses", hasPauses },
+                    { "hasText", active.HasText },
+                    { "toc", toc },
                 }));
             }
             catch (Exception error)

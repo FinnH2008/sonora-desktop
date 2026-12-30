@@ -1281,7 +1281,12 @@ function StudioShellFrame({
   const isMoreNavActive = MORE_NAV_SECTIONS.has(activeNav);
   const [lastLibraryNav, setLastLibraryNav] =
     useState<StudioNavSection>('albums');
-  if (isLibraryNavActive && lastLibraryNav !== activeNav) {
+  // Die Galaxie ist ein Ausflug: Der Mediathek-Knopf führt wieder zur Liste.
+  if (
+    isLibraryNavActive &&
+    activeNav !== 'galaxy' &&
+    lastLibraryNav !== activeNav
+  ) {
     setLastLibraryNav(activeNav);
   }
   const closeMoreSheet = useCallback(() => {
@@ -1572,6 +1577,10 @@ function StudioShellFrame({
                   ) : activeNav === 'galaxy' ? (
                     <GalaxyView
                       libraryId={selectedLibraryId}
+                      onBack={() => {
+                        if (historyIdx > 0) handleHistoryBack();
+                        else navigateTo(lastLibraryNav);
+                      }}
                       onOpenPlaylist={(playlistId) => {
                         navigateTo('playlists', { subRoute: playlistId });
                       }}
@@ -1686,7 +1695,11 @@ function StudioShellFrame({
               icon: <LibraryIcon size={22} />,
               isActive: isLibraryNavActive,
               onSelect: () => {
-                navigateTo(isLibraryNavActive ? activeNav : lastLibraryNav);
+                navigateTo(
+                  isLibraryNavActive && activeNav !== 'galaxy'
+                    ? activeNav
+                    : lastLibraryNav,
+                );
               },
             },
             {

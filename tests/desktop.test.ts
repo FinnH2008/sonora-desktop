@@ -36,6 +36,8 @@ function start(): Desktop {
       toggleMini: () => undefined,
       showMain: () => undefined,
       launchBurner: null,
+      musicDirectory: '/nirgends',
+      lookup: { musicBrainz: 'http://mb', coverArt: 'http://art' },
       ai: null,
       ffmpeg: 'ffmpeg',
       onDisc: () => undefined,

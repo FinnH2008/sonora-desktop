@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
+import { DEFAULT_RIP_SETTINGS, type RipSettings } from '../shared/rip.js';
 import type { DesktopSettings } from '../shared/state.js';
 import type { AiChoice } from './ai/own-ai.js';
 import type { RememberedSpeaker } from './airplay/speakers.js';
@@ -28,6 +29,9 @@ export interface StoredSettings extends DesktopSettings {
   ai: AiChoice;
   /** Daran erkennen andere Geräte diesen PC wieder. */
   deviceId: string | null;
+  /** Wie CDs eingelesen werden. */
+  rip: RipSettings;
+  ripAgreed: boolean;
   /** Wo der kleine Plattenspieler zuletzt stand. */
   miniPosition: { x: number; y: number } | null;
   bounds: {
@@ -56,6 +60,8 @@ const DEFAULTS: StoredSettings = {
   deviceId: null,
   ai: { place: 'server', model: 'gemma-e2b', loading: null },
   miniPosition: null,
+  rip: DEFAULT_RIP_SETTINGS,
+  ripAgreed: false,
   bounds: { width: 1320, height: 860, maximized: false },
 };
 

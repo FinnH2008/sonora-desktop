@@ -19,6 +19,13 @@ import type { AiSources } from './ai/sources.js';
 import { Speakers } from './airplay/speakers.js';
 import type { LaunchBurner } from './burning/burner.js';
 import { BurnStudio, type DiscSource } from './burning/studio.js';
+import { findCover, type LookupSources } from './ripping/lookup.js';
+import { Ripper } from './ripping/ripper.js';
+import {
+  RipAlbumSchema,
+  RipSettingsSchema,
+  type RipView,
+} from '../shared/rip.js';
 import { discoverServers } from './discovery.js';
 import { Downloads, FAVORITES_ID } from './downloads.js';
 import { DesktopError, OfflineError } from './errors.js';
@@ -42,6 +49,10 @@ export interface Host {
   /** `null`, wo es keinen Helfer zum Brennen gibt. */
   launchBurner: LaunchBurner | null;
   ffmpeg: string;
+  /** Der Ordner „Musik“ von Windows. */
+  musicDirectory: string;
+  /** Wo Namen und Cover zu einer CD nachgeschlagen werden. */
+  lookup: Omit<LookupSources, 'fetch'>;
   /** Ein Sprachmodell auf diesem Rechner; `null`, wo es keine Engine gibt. */
   ai: {
     launch: LaunchLlamaFrom;
@@ -160,6 +171,7 @@ export class Desktop {
   private local: LocalEngine | null = null;
   private readonly speakers: Speakers;
   private readonly studio: BurnStudio;
+  private readonly ripper: Ripper;
   private readonly ownAi: OwnAi | null;
   private player: PlayerReport = SILENCE;
   private isVisible = true;
@@ -220,6 +232,20 @@ export class Desktop {
         this.scheduleState();
       },
       onDone: host.onDisc,
+    });
+    this.ripper = new Ripper({
+      work: path.join(directory, 'einlesen'),
+      engine: this.studio.burner,
+      ffmpeg: host.ffmpeg,
+      sources: this.lookupSources,
+      getSettings: () => settings.current.rip,
+      getDefaultFolder: () => this.defaultRipFolder,
+      onChange: () => {
+        this.scheduleState();
+      },
+      onDone: () => {
+        void this.local?.call('rescan');
+      },
     });
     this.ownAi = host.ai
       ? new OwnAi({
@@ -302,6 +328,7 @@ export class Desktop {
       },
       player: this.player,
       burner: this.studio.state,
+      rip: this.ripView,
       ai: this.ownAi?.state ?? null,
     };
   }
@@ -311,10 +338,30 @@ export class Desktop {
     return this.studio.isBusy;
   }
 
+  private get lookupSources(): LookupSources {
+    return { ...this.host.lookup, fetch: this.host.fetch as typeof fetch };
+  }
+
+  private get defaultRipFolder(): string {
+    const [first] = this.local?.status.local?.folders ?? [];
+    return first?.path ?? this.host.musicDirectory;
+  }
+
+  private get ripView(): RipView {
+    const { rip, ripAgreed } = this.settings.current;
+    return {
+      job: this.ripper.state,
+      settings: rip,
+      isAgreed: ripAgreed,
+      folder: rip.folder ?? this.defaultRipFolder,
+    };
+  }
+
   async close(): Promise<void> {
     clearInterval(this.refreshTimer);
     for (const timer of this.followTimers.values()) clearTimeout(timer);
     if (this.stateTimer) clearTimeout(this.stateTimer);
+    this.ripper.close();
     this.studio.close();
     this.ownAi?.close();
     await this.leaveSpeakerList();
@@ -398,6 +445,9 @@ export class Desktop {
         return json({ ids: [...(this.library?.tracks.keys() ?? [])] });
       }
       if (route === 'cds') return json({ discs: this.studio.list() });
+      if (route.startsWith('rip/cover/')) {
+        return this.serveReleaseCover(route.slice('rip/cover/'.length));
+      }
       if (route.startsWith('cds/cover/')) {
         return this.serveShelfCover(route.slice('cds/cover/'.length));
       }
@@ -559,9 +609,60 @@ export class Desktop {
       case 'cds/save':
         return json({ disc: await this.studio.save(this.readPlan(data)) });
       case 'cds/burn':
+        if (this.ripper.isBusy) {
+          throw new DesktopError('BUSY', 'Gerade wird eine CD eingelesen.');
+        }
         this.studio.burn(this.readPlan(data), {
           mayErase: data.mayErase === true,
+          verify: data.verify === true,
         });
+        return json(this.state);
+      case 'rip/agree':
+        this.settings.update({ ripAgreed: true });
+        this.scheduleState();
+        return json(this.state);
+      case 'rip/settings': {
+        const { rip } = this.settings.current;
+        const next = RipSettingsSchema.safeParse({ ...rip, ...data });
+        // Den Ordner wählt nur der Dialog von Windows.
+        if (next.success) {
+          this.settings.update({ rip: { ...next.data, folder: rip.folder } });
+          this.scheduleState();
+        }
+        return json(this.state);
+      }
+      case 'rip/folder': {
+        const folder = await this.host.pickFolder('music');
+        if (folder) {
+          this.settings.update({
+            rip: { ...this.settings.current.rip, folder },
+          });
+          this.scheduleState();
+        }
+        return json(this.state);
+      }
+      case 'rip/look':
+        if (this.studio.isBusy) {
+          throw new DesktopError('BUSY', 'Gerade wird eine CD gebrannt.');
+        }
+        await this.ripper.look();
+        return json(this.state);
+      case 'rip/start': {
+        if (!this.settings.current.ripAgreed) {
+          throw new DesktopError('CONSENT', 'Bestätige zuerst den Hinweis.');
+        }
+        const album = RipAlbumSchema.safeParse(data.album);
+        if (!album.success || !Array.isArray(data.numbers)) {
+          throw new DesktopError('INVALID', 'Die Angaben sind unvollständig.');
+        }
+        this.ripper.start(album.data, data.numbers.map(Number));
+        return json(this.state);
+      }
+      case 'rip/cancel':
+        this.ripper.cancel();
+        return json(this.state);
+      case 'rip/dismiss':
+        this.ripper.dismiss();
         return json(this.state);
       case 'cds/cancel':
         this.studio.cancel();
@@ -593,6 +694,17 @@ export class Desktop {
       default:
         return json({}, 404);
     }
+  }
+
+  /** Das Cover zur Vorschau, bevor etwas eingelesen wird. */
+  private async serveReleaseCover(id: string): Promise<Response> {
+    const known = this.ripper.state.albums.some((a) => a.releaseId === id);
+    const data = known ? await findCover(this.lookupSources, id) : null;
+    return data
+      ? new Response(new Uint8Array(data), {
+          headers: { 'content-type': 'image/jpeg' },
+        })
+      : new Response(null, { status: 404 });
   }
 
   private reportPlayer(data: Record<string, unknown>): void {

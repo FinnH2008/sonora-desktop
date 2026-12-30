@@ -466,6 +466,8 @@ describe('Der Server fragt, dieser PC antwortet', () => {
         toggleMini: () => undefined,
         showMain: () => undefined,
         launchBurner: null,
+        musicDirectory: '/nirgends',
+        lookup: { musicBrainz: 'http://mb', coverArt: 'http://art' },
         ai: {
           launch: (program) => engine.launch(program),
           sources: AI_SOURCES,

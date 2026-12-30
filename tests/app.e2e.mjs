@@ -23,6 +23,39 @@ const shots = path.join(root, 'test-results');
 fs.mkdirSync(shots, { recursive: true });
 const work = fs.mkdtempSync(path.join(os.tmpdir(), 'sonora-app-'));
 
+/** MusicBrainz im Kleinen: kennt jede CD und nennt ihre Titel. */
+const library = http.createServer((request, response) => {
+  const toc = new URL(request.url, 'http://x').searchParams.get('toc');
+  if (!toc) {
+    response.statusCode = 404;
+    response.end();
+    return;
+  }
+  const [first, last] = toc.split(' ').map(Number);
+  response.setHeader('content-type', 'application/json');
+  response.end(
+    JSON.stringify({
+      releases: [
+        {
+          id: '11111111-2222-4333-8444-555555555555',
+          title: 'Fundstück',
+          date: '1999',
+          'artist-credit': [{ name: 'Die Probe' }],
+          media: [
+            {
+              tracks: Array.from({ length: last - first + 1 }, (_, index) => ({
+                title: `Lied ${index + 1}`,
+              })),
+            },
+          ],
+        },
+      ],
+    }),
+  );
+});
+await new Promise((resolve) => library.listen(0, '127.0.0.1', resolve));
+const discs = `http://127.0.0.1:${library.address().port}`;
+
 async function launch(name) {
   const app = await _electron.launch({
     executablePath: packaged ?? createRequire(import.meta.url)('electron'),
@@ -41,6 +74,8 @@ async function launch(name) {
       SONORA_BURNER: path.join(root, 'tests/burner/fake-drive.mjs'),
       SONORA_PDF: path.join(work, 'huelle.pdf'),
       SONORA_AI_TEST: ai.file,
+      SONORA_MUSICBRAINZ: discs,
+      SONORA_COVERART: discs,
     },
     timeout: 60_000,
   });
@@ -574,6 +609,39 @@ try {
       assert.ok(playlists.some(({ name }) => name === 'Für die Küche'));
     },
   );
+
+  await step('liest eine Musik-CD mit Namen ein', async () => {
+    // Der Schritt davor hat die Seite der CDs gerade erst geschlossen.
+    await run.page
+      .getByRole('button', { name: 'Fertig' })
+      .waitFor({ state: 'detached' });
+    await run.page.getByRole('button', { name: 'CDs', exact: true }).click();
+    await run.page.getByRole('button', { name: 'CD einlesen' }).click();
+    await run.page.getByText('Bevor es losgeht').waitFor();
+    await run.page.waitForTimeout(700);
+    await run.shot('15-einlesen-hinweis');
+    await run.page
+      .getByRole('button', { name: 'Verstanden, nur für mich' })
+      .click();
+    await run.page.getByLabel('Name des Albums').waitFor();
+    await run.page.waitForTimeout(900);
+    await run.shot('16-einlesen-titel');
+    await run.page.getByRole('button', { name: /Titel einlesen$/ }).click();
+    await run.page.getByText('Liegt in deiner Musik').waitFor();
+    await run.page.waitForTimeout(700);
+    await run.shot('17-eingelesen');
+    const { folder } = (await run.call('state')).rip.job;
+    const files = fs.readdirSync(folder);
+    assert.ok(files.includes('01 Lied 1.flac'), files.join(', '));
+    // Die folgenden Schritte zählen wieder die Musik von vorher.
+    fs.rmSync(path.dirname(folder), { recursive: true, force: true });
+    await run.call('folders/rescan', {});
+    await untilReady(
+      async () => (await run.call('state')).storage.trackCount === 4,
+    );
+    await run.page.getByRole('button', { name: 'Zurück zum Regal' }).click();
+    await run.page.getByRole('button', { name: 'Fertig' }).click();
+  });
 
   await step('findet nach dem Neustart alles wieder', async () => {
     assert.deepEqual(run.errors, []);

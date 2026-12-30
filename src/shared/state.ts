@@ -1,3 +1,4 @@
+import type { RipView } from './rip.js';
 /** Was die App selbst über sich weiß; Rahmen und Hauptprozess teilen es. */
 
 import type { UpnpRendererProfile } from '@sonora/core';
@@ -120,6 +121,7 @@ export interface DesktopState {
   speakers: { found: SpeakerView[]; searching: boolean; active: boolean };
   player: PlayerReport;
   burner: BurnerState;
+  rip: RipView;
   /** `null`, wo es keine Engine für die KI gibt. */
   ai: AiState | null;
 }

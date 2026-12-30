@@ -1,7 +1,10 @@
 /** Rechenteil der Lichtwand, ohne Canvas, damit er prüfbar bleibt. */
 
-/** Ruhezone um den Code, von allen Scannern verlangt. */
-export const QUIET_ZONE = 4;
+/**
+ * Heller Rand um den Code, in Feldern. Die Norm nennt vier, Kamera-Apps lesen
+ * auch zwei, und vier wirken auf der dunklen Fläche wie ein dicker Rahmen.
+ */
+export const QUIET_ZONE = 2;
 /** Größe der Wand, solange noch kein Code feststeht. */
 export const DEFAULT_GRID = 37;
 export const MORPH_MS = 1150;

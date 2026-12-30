@@ -149,3 +149,6 @@ export function estimateRest(
     ? 'noch etwa eine Minute'
     : `noch etwa ${String(rounded)} Minuten`;
 }
+
+/** Merkt sich, ob nach dem Brennen geprüft werden soll. */
+export const VERIFY_KEY = 'sonora.cd.verify';

@@ -23,7 +23,8 @@
   display: block;
   width: 100%;
   aspect-ratio: 1;
-  border-radius: 14px;
+  /* Wächst mit der Wand und bleibt im hellen Rand des Codes. */
+  border-radius: 5%;
 }
 
 .party-track {
@@ -142,10 +143,6 @@
   z-index: 70;
   overflow: auto;
   border-radius: 0;
-}
-
-.party-screen .party-wall {
-  border-radius: 24px;
 }
 
 /* Reaktionen steigen über allem auf und nehmen keine Eingaben an. */

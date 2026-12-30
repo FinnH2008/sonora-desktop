@@ -470,3 +470,20 @@
     display: none;
   }
 }
+
+.bt-notes {
+  max-width: 46ch;
+  margin-top: 6px;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--st-text);
+}
+
+.bt-notes li {
+  padding: 4px 0 4px 14px;
+  border-left: 2px solid #ff6a3d;
+}
+
+.bt-notes li + li {
+  margin-top: 8px;
+}

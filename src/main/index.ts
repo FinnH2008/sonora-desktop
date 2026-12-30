@@ -683,6 +683,11 @@ function start(): void {
         : await dialog.showOpenDialog(options);
       return filePaths[0] ?? null;
     },
+    musicDirectory: app.getPath('music'),
+    lookup: {
+      musicBrainz: process.env.SONORA_MUSICBRAINZ ?? 'https://musicbrainz.org',
+      coverArt: process.env.SONORA_COVERART ?? 'https://coverartarchive.org',
+    },
     launchEngine,
     launchBurner: burnerFile ? launchBurnerFrom(burnerFile) : null,
     ai: prepareAi(directory),

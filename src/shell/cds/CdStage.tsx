@@ -15,6 +15,9 @@ import { AskTube } from './AskTube.js';
 import { EmptyShelf } from './EmptyShelf.js';
 import { MusicPicker } from './MusicPicker.js';
 import { PrintSheet } from './PrintSheet.js';
+import { RipStage } from './RipStage.js';
+import { VERIFY_KEY } from './words.js';
+import type { RipView } from '../../shared/rip.js';
 import { findDiscs } from './shelf-model.js';
 import { ShelfScene } from './ShelfScene.js';
 import './cds.css';
@@ -75,12 +78,14 @@ function useDiscs(revision: number): Disc[] | null {
 /** CDs: das Regal, der Brenntisch und alles dazwischen. */
 export function CdStage({
   burner,
+  rip,
   request,
   onProblem,
   onOpen,
   onLeave,
 }: {
   burner: BurnerState;
+  rip: RipView;
   /** Aus der Oberfläche kam „Auf CD brennen“. */
   request: DiscPlan | null;
   onProblem: (message: string) => void;
@@ -96,6 +101,10 @@ export function CdStage({
   const [printing, setPrinting] = useState<Disc | null>(null);
   const [query, setQuery] = useState('');
   const { job } = burner;
+  // Läuft schon ein Einlesen, führt der Weg gleich wieder dorthin.
+  const [isRipping, setRipping] = useState(
+    rip.job.phase === 'ripping' || rip.job.phase === 'done',
+  );
   /** Zur KI: Aus dem Gespräch dort lässt sich die Playlist brennen. */
   const askAi = () => {
     setPicking(false);
@@ -156,7 +165,25 @@ export function CdStage({
   return (
     <div className="cd-stage">
       <AnimatePresence mode="popLayout" initial={false}>
-        {table ? (
+        {isRipping && !job ? (
+          <motion.div
+            key="rip"
+            className="cd-view"
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 1.05 }}
+            transition={SPRING.glide}
+          >
+            <RipStage
+              view={rip}
+              onProblem={onProblem}
+              onBack={() => {
+                setRipping(false);
+                if (rip.job.phase !== 'ripping') void run('rip/dismiss');
+              }}
+            />
+          </motion.div>
+        ) : table ? (
           <motion.div
             key="table"
             className="cd-view"
@@ -187,6 +214,7 @@ export function CdStage({
                 void run('cds/burn', {
                   plan: toPlan(named(table)),
                   mayErase,
+                  verify: localStorage.getItem(VERIFY_KEY) !== 'off',
                 });
               }}
               onEject={() => {
@@ -221,6 +249,9 @@ export function CdStage({
                   setPicking(true);
                 }}
                 onAskAi={askAi}
+                onRip={() => {
+                  setRipping(true);
+                }}
               />
             ) : (
               <>
@@ -240,6 +271,16 @@ export function CdStage({
                     </label>
                   ) : null}
                   <span className="flex-1" />
+                  <motion.button
+                    type="button"
+                    whileTap={{ scale: 0.95 }}
+                    className="cd-new"
+                    onClick={() => {
+                      setRipping(true);
+                    }}
+                  >
+                    CD einlesen
+                  </motion.button>
                   <motion.button
                     type="button"
                     whileTap={{ scale: 0.95 }}

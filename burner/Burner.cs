@@ -8,7 +8,7 @@ using System.Runtime.InteropServices.ComTypes;
 namespace Sonora.Burner
 {
     /// Brennt eine CD. Es läuft immer nur ein Vorgang.
-    internal sealed class DiscBurner
+    internal sealed partial class DiscBurner
     {
         private const int SectorSize = 2352;
         private const int SoundSector = 0;
@@ -23,7 +23,10 @@ namespace Sonora.Burner
         private readonly Action<string, double> report;
         private readonly object gate = new object();
         private dynamic active;
-        private bool isCancelled;
+        private volatile bool isCancelled;
+
+        /// Ging der letzte Ton samt CD-Text auf die Scheibe?
+        public bool HasText { get; private set; }
 
         public DiscBurner(Action<string, double> report)
         {
@@ -136,6 +139,7 @@ namespace Sonora.Burner
                     ? new TitledStream(image, File.ReadAllBytes(textFile), LeadInSectors, count)
                     : new CountedStream(image, count);
                 Run(format, new Action(() => format.WriteMedia(stream)));
+                HasText = hasText;
                 return true;
             }
             finally
@@ -175,6 +179,15 @@ namespace Sonora.Burner
                 Imapi.Release(format);
                 Imapi.Release(image);
                 Imapi.Release(recorder);
+            }
+        }
+
+        /// Liest ein Stück einer Ton-CD in eine Datei.
+        public void Rip(string drive, int start, int sectors, string file, bool careful)
+        {
+            using (var disc = AudioDisc.Open(drive))
+            {
+                disc.Read(start, sectors, file, careful, () => isCancelled, done => report("read", done));
             }
         }
 

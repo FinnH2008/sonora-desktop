@@ -352,6 +352,7 @@ function Shell() {
             ) : panel === 'cds' ? (
               <CdStage
                 burner={state.burner}
+                rip={state.rip}
                 request={burnRequest}
                 onProblem={setProblem}
                 onOpen={openPage}

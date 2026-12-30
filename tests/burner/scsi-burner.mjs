@@ -152,6 +152,8 @@ export class ScsiBurner {
         return this.readToc(cdb);
       case 0x46:
         return this.getConfiguration(cdb, limit16);
+      case 0xbe:
+        return this.readSound(cdb.readInt32BE(2), cdb.readUIntBE(6, 3));
       case 0x4a:
         return this.getEvent(cdb, limit16);
       case 0x51:
@@ -451,8 +453,19 @@ export class ScsiBurner {
       data.set(LAST_LEAD_OUT[media.kind], 12);
       return answer(data, limit);
     }
-    if (media.tracks.length > 0 && format === 0)
-      return this.soundToc(limit, msf);
+    const burnt = this.mastered();
+    if (burnt && format === 0) {
+      return this.soundToc(limit, msf, burnt.starts, burnt.leadOut);
+    }
+    if (burnt && format === 5) {
+      const header = Buffer.from([0, 0, 0, 0]);
+      header.writeUInt16BE(burnt.packs.length + 2, 0);
+      return answer(Buffer.concat([header, burnt.packs]), limit);
+    }
+    if (media.tracks.length > 0 && format === 0) {
+      const starts = media.tracks.map(({ start }) => start);
+      return this.soundToc(limit, msf, starts, this.end);
+    }
     if (!media.isClosed || media.writes[0]?.size !== 2048) {
       return fail('badField');
     }
@@ -477,23 +490,88 @@ export class ScsiBurner {
     return answer(data, limit);
   }
 
-  soundToc(limit, msf) {
-    const { tracks } = this.media;
-    const rows = [...tracks.map(({ start }) => start), this.end].map(
-      (lba, index) => {
-        const row = Buffer.alloc(8);
-        row[1] = 0x10;
-        row[2] = index < tracks.length ? index + 1 : 0xaa;
-        if (msf) {
-          const at = lba + 150;
-          row.set(
-            [Math.floor(at / 4500), Math.floor(at / 75) % 60, at % 75],
-            5,
-          );
-        } else row.writeUInt32BE(lba, 4);
-        return row;
-      },
+  /**
+   * Was auf einer in einem Zug gebrannten Ton-CD steht: Titelanfänge und
+   * CD-Text, so wie sie im Vorspann geschrieben wurden.
+   */
+  mastered() {
+    const { media } = this;
+    const size = media?.writes[0]?.size;
+    if (!media?.isClosed || size !== 2448) return null;
+    if (media.burnt) return media.burnt;
+    const first = media.writes[0].lba;
+    const image = Buffer.concat(media.writes.map(({ data }) => data));
+    const bcd = (value) => (value >> 4) * 10 + (value & 15);
+    const points = new Map();
+    const symbols = [];
+    for (let lba = first; lba < -150; lba += 1) {
+      const at = (lba - first) * size + 2352;
+      const q = Buffer.alloc(12);
+      for (let bit = 0; bit < 96; bit += 1) {
+        if (image[at + bit] & 0x40) q[bit >> 3] |= 0x80 >> (bit & 7);
+        symbols.push(image[at + bit] & 0x3f);
+      }
+      if ((q[0] & 15) === 1 && q[1] === 0) {
+        points.set(
+          q[2].toString(16),
+          (bcd(q[7]) * 60 + bcd(q[8])) * 75 + bcd(q[9]) - 150,
+        );
+      }
+    }
+    const bytes = Buffer.alloc((symbols.length / 4) * 3);
+    for (let i = 0, to = 0; i < symbols.length; i += 4, to += 3) {
+      const [a, b, c, d] = symbols.slice(i, i + 4);
+      bytes.writeUIntBE((a << 18) | (b << 12) | (c << 6) | d, to, 3);
+    }
+    // Ein Satz CD-Text beginnt mit dem Titel der ganzen Scheibe.
+    const packs = [];
+    const from = bytes.indexOf(Buffer.from([0x80, 0, 0]));
+    for (let at = from; from >= 0 && at + 18 <= bytes.length; at += 18) {
+      if (bytes[at] < 0x80 || bytes[at] > 0x8f) break;
+      if (packs.length > 0 && bytes[at + 2] === 0) break;
+      packs.push(bytes.subarray(at, at + 18));
+    }
+    const starts = [];
+    for (let n = 1; points.has(String(n)); n += 1) {
+      starts.push(points.get(String(n)));
+    }
+    media.burnt = {
+      starts,
+      leadOut: points.get('a2'),
+      packs: Buffer.concat(packs),
+      image,
+      first,
+    };
+    return media.burnt;
+  }
+
+  /** Liest Ton so, wie er auf der Scheibe liegt. */
+  readSound(lba, count) {
+    const burnt = this.mastered();
+    if (!this.media) return fail('noMedia');
+    if (!burnt) return fail('wrongMedia');
+    if (lba + count > burnt.leadOut) return fail('outOfRange');
+    return answer(
+      Buffer.concat(
+        Array.from({ length: count }, (_, index) => {
+          const at = (lba + index - burnt.first) * 2448;
+          return burnt.image.subarray(at, at + 2352);
+        }),
+      ),
     );
+  }
+
+  soundToc(limit, msf, tracks, leadOut) {
+    const rows = [...tracks, leadOut].map((lba, index) => {
+      const row = Buffer.alloc(8);
+      row[1] = 0x10;
+      row[2] = index < tracks.length ? index + 1 : 0xaa;
+      if (msf) {
+        const at = lba + 150;
+        row.set([Math.floor(at / 4500), Math.floor(at / 75) % 60, at % 75], 5);
+      } else row.writeUInt32BE(lba, 4);
+      return row;
+    });
     const body = Buffer.concat([Buffer.from([1, tracks.length]), ...rows]);
     const size = Buffer.alloc(2);
     size.writeUInt16BE(body.length);

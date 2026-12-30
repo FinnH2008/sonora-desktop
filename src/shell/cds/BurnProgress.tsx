@@ -18,9 +18,11 @@ const STEPS: { phases: BurnPhase[]; name: string }[] = [
   { phases: ['erasing', 'starting'], name: 'Laser einmessen' },
   { phases: ['burning'], name: 'Brennen' },
   { phases: ['closing'], name: 'CD abschließen' },
+  { phases: ['checking'], name: 'Prüfen' },
 ];
 
 const SPOILING: BurnPhase[] = ['erasing', 'starting', 'burning', 'closing'];
+// Beim Prüfen ist die CD fertig: Abbrechen kostet nur die Prüfung.
 
 const HEADLINES: Record<BurnPhase, string> = {
   loading: 'Ich hole deine Titel',
@@ -28,6 +30,7 @@ const HEADLINES: Record<BurnPhase, string> = {
   starting: 'Der Laser stellt sich ein',
   burning: '',
   closing: 'Noch der Abschluss',
+  checking: 'Ich lese die CD zurück',
   waiting: 'Leg den nächsten Rohling ein',
   done: 'Fertig',
   failed: 'Das hat nicht geklappt',
@@ -178,6 +181,20 @@ export function BurnProgress({
         <p className="text-[16px] text-[var(--st-text-2)]">
           {parts > 1 ? 'Deine CDs kommen' : 'Deine CD kommt'} jetzt ins Regal.
         </p>
+      ) : null}
+      {phase === 'done' && job.notes.length > 0 ? (
+        <ul className="bt-notes">
+          {job.notes.map((note, index) => (
+            <motion.li
+              key={note}
+              initial={{ opacity: 0, x: 18 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ ...SPRING.soft, delay: 0.25 + index * 0.12 }}
+            >
+              {note}
+            </motion.li>
+          ))}
+        </ul>
       ) : null}
       {phase === 'waiting' ? (
         <p className="max-w-[44ch] text-[16px] leading-relaxed text-[var(--st-text-2)]">

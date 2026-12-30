@@ -1,5 +1,12 @@
 # Änderungen
 
+## 1.13.0
+
+- **CDs einlesen:** Eigene Musik-CDs ohne Kopierschutz als FLAC, MP3 oder AAC in deine Musik holen, mit Namen und Cover von MusicBrainz. Format, Qualität, doppeltes Lesen, Zielordner und Auswerfen sind einstellbar.
+- **Nach dem Brennen prüfen:** Die App liest die CD zurück und vergleicht Anzahl und Länge der Titel, Stichproben vom Ton und die Titelnamen.
+- Kann dein Brenner keine Titelnamen (CD-Text) schreiben, steht das jetzt nach dem Brennen da.
+- Der helle Rand um den Party-Code ist schmaler.
+
 ## 1.12.2
 
 - Die KI ist jetzt auch im CD-Regal und bei „Was soll auf die CD?“ zu finden: ein Klick, und sie stellt dir die Playlist zum Brennen zusammen.

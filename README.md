@@ -58,10 +58,17 @@ Oben rechts auf **CDs** klicken oder im Menü eines Albums oder einer Playlist �
 - **Audio-CD** mit bis zu 80 Minuten für jeden CD-Player, ohne Lücken zwischen den Titeln und mit CD-Text. Kann ein älterer Brenner das nicht, brennt die App Titel für Titel, dann liegen zwei Sekunden Pause dazwischen.
 - **MP3-CD** mit rund 700 MB für Player, die MP3 können.
 - Was nicht auf eine CD passt, verteilt die App auf mehrere und fragt nach dem nächsten Rohling.
+- **Nach dem Brennen prüfen** liest die CD zurück und vergleicht Titel, Längen, Ton und CD-Text.
 - **Hüllen** entstehen aus den Covern deiner Musik. „Hülle drucken“ gibt zwei Seiten A4 je CD in Originalgröße aus. Im Druckfenster muss „Tatsächliche Größe“ oder 100 % eingestellt sein.
 - **Das CD-Regal** merkt sich jede CD samt Titelliste und Hülle, auf diesem Rechner. Die Musik selbst liegt dort nicht: Zum erneuten Brennen muss sie noch auf dem Server oder im Musikordner sein.
 
 Geprüft wird das bei jeder Änderung auf Windows mit einem nachgebauten Laufwerk, das jeden Befehl prüft und die CD danach wieder ausliest.
+
+## CDs einlesen
+
+Im CD-Regal auf **CD einlesen** klicken. Die App liest die Musik-CD, sucht Namen und Cover bei [MusicBrainz](https://musicbrainz.org) und im [Cover Art Archive](https://coverartarchive.org) und legt die Titel als FLAC, MP3 (320, variabel oder 192 kbit/s) oder AAC (256 kbit/s) unter `Künstler/Album` in deinem Musikordner ab. Wer mag, lässt jede Stelle doppelt lesen. Dabei erfahren die beiden Dienste, welche CD du einliest.
+
+> **Hinweis und Haftung:** Kopiere nur eigene CDs ohne Kopierschutz und nur für deinen privaten Gebrauch. Einen Kopierschutz zu umgehen ist verboten (in Deutschland § 95a UrhG), und Sonora tut das auch nicht: Was sich nicht normal lesen lässt, wird nicht kopiert. Gib die Dateien nicht an Fremde weiter. Du nutzt diese Funktion auf eigene Verantwortung. Die Entwickler von Sonora haften nicht dafür, was du einliest und was du damit tust, und übernehmen keine Gewähr, soweit das Gesetz das zulässt. Das ist keine Rechtsberatung.
 
 ## Vom Handy steuern
 
