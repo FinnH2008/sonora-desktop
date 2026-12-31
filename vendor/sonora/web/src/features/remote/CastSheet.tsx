@@ -340,7 +340,7 @@ function PlaceRow({
       >
         <span className="flex w-[60px] shrink-0 justify-center">{picture}</span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-[16px] font-semibold">
+          <span className="st-row-name block truncate text-[16px] font-semibold">
             {name}
           </span>
           <span className="block truncate text-[14px] text-[var(--st-text-2)]">

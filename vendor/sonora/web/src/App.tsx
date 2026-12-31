@@ -1304,6 +1304,19 @@ function StudioShellFrame({
   ) {
     setLastLibraryNav(activeNav);
   }
+  // Menüs und Blätter nehmen die Farben des laufenden Covers.
+  const coverColors = player.currentItem ? player.coverPalette : null;
+  useEffect(() => {
+    const { style } = document.documentElement;
+    const colors = coverColors
+      ? [coverColors.mesh1Hex, coverColors.mesh2Hex, coverColors.mesh3Hex]
+      : [];
+    ['--cm-a', '--cm-b', '--cm-c'].forEach((name, index) => {
+      const color = colors[index];
+      if (color) style.setProperty(name, color);
+      else style.removeProperty(name);
+    });
+  }, [coverColors]);
   const closeMoreSheet = useCallback(() => {
     setProfileMenuOpen(false);
   }, []);

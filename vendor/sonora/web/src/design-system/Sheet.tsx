@@ -18,9 +18,11 @@ import {
   useState,
 } from 'react';
 import { createPortal } from 'react-dom';
+import '../studio/color-sheet.css';
 import { CloseIcon } from '../studio/icons.js';
 import { SPRING, staggerDelay } from '../studio/motion.js';
 import { type SwipeDirection, useSwipeToClose } from '../studio/swipe-close.js';
+import { useUiPrefs } from '../studio/ui-prefs.js';
 import { triggerHapticFeedback } from '../utils/gestures.js';
 
 /** Alles, was mit der Tabulatortaste erreichbar ist. */
@@ -204,6 +206,8 @@ function SheetPanel({
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
   const isPresent = useIsPresent();
+  // Im Menü-Stil „Farbe“ sind auch die Blätter dunkel und farbig.
+  const isColor = useUiPrefs().menuLook === 'farbe';
   const reduceMotion = useReducedMotion() ?? false;
   const dragControls = useDragControls();
   const [isWide] = useState(
@@ -259,6 +263,7 @@ function SheetPanel({
         aria-label={label}
         aria-describedby={describedBy}
         tabIndex={-1}
+        data-theme={isColor ? 'dark' : undefined}
         initial={hidden}
         animate={{ y: 0, opacity: 1, scale: 1 }}
         exit={{ ...hidden, transition: { duration: 0.22, ease: 'easeIn' } }}
@@ -271,7 +276,7 @@ function SheetPanel({
         onDragEnd={handleDragEnd}
         className={`st-sheet relative flex max-h-full w-full flex-col overflow-hidden outline-none sm:max-h-[min(100%,820px)] ${SIZE_CLASS[size]} ${
           fromBottom ? 'st-sheet--bottom' : ''
-        }`}
+        } ${isColor ? 'st-sheet--color' : ''}`}
       >
         <div
           onPointerDown={startDrag}
@@ -409,7 +414,7 @@ export function SheetAction({
         {icon}
       </span>
       <span className="min-w-0 flex-1 py-1.5">
-        <span className="block font-medium">{label}</span>
+        <span className="st-row-name block font-medium">{label}</span>
         {hint ? (
           <span className="block text-[13px] text-[var(--st-text-2)]">
             {hint}
@@ -524,7 +529,9 @@ export function ChoiceSheet<T extends string>({
                   className="absolute inset-0 rounded-2xl bg-[var(--st-text)]"
                 />
               ) : null}
-              <span className="relative min-w-0">{option.label}</span>
+              <span className="st-row-name relative min-w-0">
+                {option.label}
+              </span>
               {selected ? <CheckMark /> : null}
             </motion.button>
           );

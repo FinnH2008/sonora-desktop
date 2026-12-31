@@ -74,6 +74,11 @@ export const NEWS: readonly NewsRecord[] = [
     ],
     sideB: [
       {
+        since: '1.16.2',
+        title: 'Blätter in Farbe',
+        text: 'Lautsprecherwahl, Titelmenüs und Rückfragen sehen jetzt aus wie das neue Menü. Bei „Klassisch“ bleiben sie wie früher.',
+      },
+      {
         since: '1.16.1',
         title: 'Lange Gerätenamen',
         text: 'Im Menü bleibt „Lautsprecher“ ganz lesbar. Der Name des Geräts steht darunter.',
