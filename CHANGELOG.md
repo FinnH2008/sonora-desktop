@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.16.1
+
+- Ein langer Gerätename kürzt „Lautsprecher“ im Menü nicht mehr ab.
+
 ## 1.16.0
 
 - Neue Startanimation „Name aus Licht“ aus Sonora 1.16.0. Ein Klick überspringt sie.

@@ -248,6 +248,8 @@ function ColorPanel({
         'cm-entry st-focus',
         entry.quiet ? 'cm-entry--quiet' : '',
         entry.danger ? 'cm-entry--danger' : '',
+        // Gerätenamen stehen fest unter dem Wort, Kurzes wie „läuft“ daneben.
+        (entry.note?.length ?? 0) > 8 ? 'cm-entry--below' : '',
       ].join(' ')}
       initial={
         reduceMotion

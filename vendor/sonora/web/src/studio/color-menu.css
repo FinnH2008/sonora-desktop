@@ -94,8 +94,10 @@
 }
 .cm-entry {
   display: inline-flex;
+  /* Passt das Schild nicht neben den Namen, rutscht es darunter. */
+  flex-wrap: wrap;
   align-items: flex-start;
-  gap: 8px;
+  column-gap: 8px;
   max-width: 100%;
   flex: none;
   border-radius: 12px;
@@ -107,16 +109,21 @@
   line-height: 1.3;
   text-shadow: 0 1px 14px rgba(0, 0, 0, 0.3);
 }
+.cm-entry--below {
+  flex-direction: column;
+}
+.cm-entry--below sup {
+  margin: -4px 0 4px;
+}
+/* Der Name selbst wird nie gekürzt. */
 .cm-entry > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
 .cm-entry sup {
   top: 0;
   margin-top: 10px;
   flex: none;
-  max-width: 9em;
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

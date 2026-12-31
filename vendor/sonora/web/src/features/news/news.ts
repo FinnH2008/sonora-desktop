@@ -74,6 +74,11 @@ export const NEWS: readonly NewsRecord[] = [
     ],
     sideB: [
       {
+        since: '1.16.1',
+        title: 'Lange Gerätenamen',
+        text: 'Im Menü bleibt „Lautsprecher“ ganz lesbar. Der Name des Geräts steht darunter.',
+      },
+      {
         since: '1.16.0',
         title: 'Überspringen',
         text: 'Ein Tipp auf den Bildschirm kürzt den Auftakt ab.',
