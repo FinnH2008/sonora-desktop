@@ -3,6 +3,7 @@ import type { RoomRoute } from '../spoken/route.js';
 
 /** Worum es auf einer Platte geht; danach richtet sich ihre Hülle. */
 export type SleeveMotif =
+  | 'fingerprint'
   | 'onair'
   | 'spark'
   | 'menu'
@@ -60,6 +61,20 @@ export interface NewsRecord {
  * fehl.
  */
 export const NEWS: readonly NewsRecord[] = [
+  {
+    version: '1.18',
+    title: 'Am Klang erkannt',
+    date: '2026-12-31',
+    motif: 'fingerprint',
+    sideA: [
+      {
+        since: '1.18.0',
+        title: 'AcoustID',
+        text: 'Ein Titel ohne Namen? Sonora hört hin und schlägt vor, wie er heißt. Wer den Server verwaltet, trägt dafür den Schlüssel unter „Dienste“ ein.',
+      },
+    ],
+    sideB: [],
+  },
   {
     version: '1.17',
     title: 'Auf Sendung',

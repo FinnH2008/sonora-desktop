@@ -21,6 +21,11 @@ import {
   UpdateTrackMetadataRequestSchema,
   ValidationError,
 } from '@sonora/core';
+import {
+  ACOUSTID_KEY_SETTING,
+  identifyByFingerprint,
+  resolveRealMediaPathAsync,
+} from '@sonora/scanner';
 import { serveCoverArtReply } from '../cover-http.js';
 import { resolveTrackLyrics } from '../lyrics.js';
 import {
@@ -599,6 +604,33 @@ export function registerCatalogAndCoverRoutes(ctx: ApiV1RouteContext): void {
   );
 
   // Catalog: Track Audio Features & Nearest-Neighbor Similarity
+  app.post<{ Params: { id: string } }>(
+    '/api/v1/tracks/:id/recognize',
+    { preHandler: requireAdmin },
+    async (request, reply) => {
+      const track = repos.catalog.getTrackById(request.params.id);
+      const apiKey = repos.settings
+        .listSettings()
+        .find((setting) => setting.key === ACOUSTID_KEY_SETTING)?.value;
+      if (typeof apiKey !== 'string' || !apiKey.trim()) {
+        throw new ValidationError(
+          'Trage zuerst den AcoustID-Schlüssel in der Verwaltung unter „Dienste“ ein.',
+        );
+      }
+      const library = repos.libraries.getLibraryById(track.libraryId);
+      const filePath = await resolveRealMediaPathAsync(
+        library.rootPath,
+        track.filePath,
+      );
+      const matches = await identifyByFingerprint(filePath, {
+        apiKey: apiKey.trim(),
+        durationMs: track.durationMs,
+        baseUrl: config.ACOUSTID_BASE_URL,
+      });
+      return reply.status(200).send({ matches });
+    },
+  );
+
   app.get<{ Params: { id: string } }>(
     '/api/v1/tracks/:id/features',
     { preHandler: requireAuth },

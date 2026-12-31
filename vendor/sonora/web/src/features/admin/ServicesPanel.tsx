@@ -104,6 +104,71 @@ function LastfmKeys({ settings }: { settings: readonly Setting[] }) {
   );
 }
 
+function AcoustIdKey({ settings }: { settings: readonly Setting[] }) {
+  const { busy, run } = useAdminAction();
+  const [apiKey, setApiKey] = useState('');
+  const isSet = isStored(settings, 'acoustid.api_key');
+  const store = (value: string) =>
+    run(
+      'acoustid',
+      () => sonoraApi.adminSetSetting('acoustid.api_key', value),
+      REFRESH,
+    ).then((ok) => {
+      if (ok) setApiKey('');
+    });
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        void store(apiKey.trim());
+      }}
+      className="max-w-[520px] space-y-4"
+    >
+      <p role="status" className="text-[15px] font-semibold">
+        {isSet ? 'Eingerichtet' : 'Noch nicht eingerichtet'}
+      </p>
+      <Input
+        label="AcoustID-Schlüssel"
+        type="password"
+        autoComplete="off"
+        hint="Beim Erkennen geht ein Fingerabdruck des Klangs an acoustid.org, nicht die Datei. Das Einlesen nutzt ihn nur, wenn die Online-Suche eingeschaltet ist."
+        value={apiKey}
+        onChange={(event) => {
+          setApiKey(event.target.value);
+        }}
+      />
+      <div className="flex flex-wrap gap-2">
+        <Button
+          type="submit"
+          variant="primary"
+          disabled={busy !== null || !apiKey.trim()}
+        >
+          Sichern
+        </Button>
+        {isSet ? (
+          <Button
+            variant="ghost"
+            disabled={busy !== null}
+            onClick={() => {
+              void store('');
+            }}
+          >
+            Schlüssel entfernen
+          </Button>
+        ) : null}
+      </div>
+      <a
+        className={LINK}
+        href="https://acoustid.org/new-application"
+        target="_blank"
+        rel="noreferrer"
+      >
+        Kostenlosen Schlüssel holen ↗
+      </a>
+    </form>
+  );
+}
+
 /** Schlüssel für fremde Dienste, direkt in der App statt in Portainer. */
 export function ServicesPanel({ onOpenAi }: { onOpenAi: () => void }) {
   const settingsQuery = useQuery({
@@ -131,6 +196,13 @@ export function ServicesPanel({ onOpenAi }: { onOpenAi: () => void }) {
         hint="Einmal Schlüssel eintragen. Danach verbindet jede Person ihr eigenes Konto unter „Hörverlauf“, „Scrobbeln“."
       >
         <LastfmKeys settings={settingsQuery.data.settings} />
+      </AdminBlock>
+      <AdminBlock
+        id="services-acoustid"
+        title="AcoustID"
+        hint="Erkennt Titel am Klang: beim Einlesen, wenn weder Datei noch Ordner einen Künstler nennen, und auf Knopfdruck unter „Metadaten bearbeiten“."
+      >
+        <AcoustIdKey settings={settingsQuery.data.settings} />
       </AdminBlock>
       <AdminBlock
         id="services-listenbrainz"

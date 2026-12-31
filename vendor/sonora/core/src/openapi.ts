@@ -1964,6 +1964,22 @@ export function buildOpenApiV1Spec(
           },
         },
       },
+      '/api/v1/tracks/{id}/recognize': {
+        post: {
+          tags: ['Catalog'],
+          summary:
+            'Identify a track by its audio fingerprint (AcoustID, admin)',
+          parameters: [
+            {
+              name: 'id',
+              in: 'path',
+              required: true,
+              schema: { type: 'string' },
+            },
+          ],
+          responses: { '200': { description: 'Candidate recordings' } },
+        },
+      },
       '/api/v1/lastfm': {
         get: {
           tags: ['Scrobbling'],

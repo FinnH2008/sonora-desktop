@@ -7,6 +7,7 @@ export const SLEEVE_COLORS: Record<
   { paper: string; ink: string; label: string }
 > = {
   spark: { paper: '#05040a', ink: '#f3efe8', label: '#ffb08a' },
+  fingerprint: { paper: '#06191c', ink: '#e8fffb', label: '#4fe0c4' },
   onair: { paper: '#2a0a10', ink: '#fff1ea', label: '#ff5a4d' },
   menu: { paper: '#141029', ink: '#ffffff', label: '#ff8a5c' },
   guide: { paper: '#1a2340', ink: '#eef2ff', label: '#ffd27a' },
@@ -82,6 +83,22 @@ const DISC_RINGS = [
 ] as const;
 
 const MOTIFS: Record<SleeveMotif, ReactNode> = {
+  // Ein Fingerabdruck aus Schallwellen.
+  fingerprint: (
+    <g stroke="#e8fffb" strokeWidth="6" strokeLinecap="round">
+      {[22, 48, 82, 118, 140, 104, 132, 88, 56, 34, 62, 30].map(
+        (height, index) => (
+          <path
+            key={index}
+            className="nw-wave"
+            style={{ animationDelay: `${String(index * 0.1)}s` }}
+            d={`M${String(28 + index * 13)} ${String(100 - height / 2)}v${String(height)}`}
+            stroke={index % 4 === 3 ? '#4fe0c4' : '#e8fffb'}
+          />
+        ),
+      )}
+    </g>
+  ),
   // Ein Sendemast, der Ringe in die Nacht schickt.
   onair: (
     <g fill="none" stroke="#fff1ea" strokeLinecap="round">

@@ -108,6 +108,11 @@ export const EnvConfigSchema = z.object({
     .trim()
     .min(1)
     .default('https://api.listenbrainz.org'),
+  ACOUSTID_BASE_URL: z
+    .string()
+    .trim()
+    .min(1)
+    .default('https://api.acoustid.org'),
   LASTFM_BASE_URL: z
     .string()
     .trim()

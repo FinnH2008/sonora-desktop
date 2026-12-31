@@ -150,6 +150,14 @@ import type {
   WebhookPublic,
 } from '@sonora/core';
 
+export interface AcoustIdMatchDto {
+  score: number;
+  recordingMbid: string;
+  title: string;
+  artists: string[];
+  album: string | null;
+}
+
 export type {
   CatalogSortBy,
   Collection,
@@ -2348,6 +2356,13 @@ export function createSonoraApiClient(options: SonoraClientOptions = {}) {
           method: 'POST',
           body: JSON.stringify(body),
         },
+      );
+    },
+
+    recognizeTrack(trackId: string): Promise<{ matches: AcoustIdMatchDto[] }> {
+      return requestJson<{ matches: AcoustIdMatchDto[] }>(
+        `/api/v1/tracks/${encodeURIComponent(trackId)}/recognize`,
+        { method: 'POST', body: JSON.stringify({}) },
       );
     },
 

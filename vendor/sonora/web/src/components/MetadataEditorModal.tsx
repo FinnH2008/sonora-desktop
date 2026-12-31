@@ -6,6 +6,7 @@ import type {
   OnlineArtistCandidate,
   Track,
 } from '@sonora/core';
+import { SoundMatch } from './SoundMatch.js';
 import { useQueryClient } from '@tanstack/react-query';
 import { type ChangeEvent, type FormEvent, useEffect, useState } from 'react';
 import { bumpCoverCacheVersion, sonoraApi } from '../client.js';
@@ -308,6 +309,20 @@ export function MetadataEditorModal({
       <form onSubmit={handleSubmit} className="space-y-4">
         {target.kind === 'track' ? (
           <div className="space-y-3.5">
+            <SoundMatch
+              key={target.track.id}
+              trackId={target.track.id}
+              onPick={(match) => {
+                setTrackTitle(match.title);
+                setTrackArtistName(match.artists.join(', '));
+                if (match.album) setTrackAlbumTitle(match.album);
+                setLockedFields((prev) => {
+                  const next = new Set(prev).add('title').add('artistName');
+                  if (match.album) next.add('albumTitle');
+                  return next;
+                });
+              }}
+            />
             <Input
               label="Titel"
               value={trackTitle}

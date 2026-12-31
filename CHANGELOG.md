@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.18.0
+
+- Titel am Klang erkennen mit AcoustID (aus Sonora 1.18.0).
+
 ## 1.17.0
 
 - Last.fm und die Seite „Dienste“ für Schlüssel (aus Sonora 1.17.0).

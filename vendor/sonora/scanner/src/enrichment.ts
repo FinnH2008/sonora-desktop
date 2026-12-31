@@ -1,3 +1,4 @@
+import { ACOUSTID_KEY_SETTING, identifyByFingerprint } from './acoustid.js';
 import path from 'node:path';
 import {
   isVariousArtists,
@@ -175,6 +176,8 @@ export interface EnrichmentRunCaches {
   onlineAlbumCache: Map<string, CachedOnlineAlbumEntry>;
   onlineAlbumCoverCache: Map<string, Promise<OnlineCoverArtResult | null>>;
   onlineArtistCache: Map<string, Promise<string | null>>;
+  /** Gesetzt, wenn Titel am Klang erkannt werden dürfen. */
+  acoustId: { apiKey: string; fetchImpl?: typeof fetch } | null;
 }
 
 export function createEnrichmentRunCaches(
@@ -215,7 +218,25 @@ export function createEnrichmentRunCaches(
       Promise<OnlineCoverArtResult | null>
     >(),
     onlineArtistCache: new Map<string, Promise<string | null>>(),
+    acoustId: onlineLookupEnabled
+      ? readAcoustId(repos, options.onlineLookupFetch)
+      : null,
   };
+}
+
+/** Darunter ist eine Erkennung nur ein Vorschlag. */
+const SURE_ENOUGH = 0.9;
+
+function readAcoustId(
+  repos: SonoraRepositories,
+  fetchImpl: typeof fetch | undefined,
+): EnrichmentRunCaches['acoustId'] {
+  const apiKey = repos.settings
+    .listSettings()
+    .find((setting) => setting.key === ACOUSTID_KEY_SETTING)?.value;
+  return typeof apiKey === 'string' && apiKey.trim()
+    ? { apiKey: apiKey.trim(), ...(fetchImpl ? { fetchImpl } : {}) }
+    : null;
 }
 
 interface PreparedTrackEnrichment {
@@ -393,7 +414,24 @@ async function prepareTrackEnrichment(
     trackSidecar?.albumArtist ??
     pathFallback?.artist ??
     null;
-  const parsedArtistNames = hasEmbeddedArtist
+  // Weder Tags noch Ordner nennen jemanden: dann am Klang erkennen.
+  const sound =
+    !hasEmbeddedArtist &&
+    !fallbackArtistSource &&
+    locked.size === 0 &&
+    caches.acoustId
+      ? await identifyByFingerprint(fullPath, {
+          ...caches.acoustId,
+          durationMs,
+          signal,
+        })
+          .then((matches) =>
+            matches.find((match) => match.score >= SURE_ENOUGH),
+          )
+          .catch(() => undefined)
+      : undefined;
+
+  let parsedArtistNames = hasEmbeddedArtist
     ? splitArtistNames(common.artists, common.artist, common.albumartist)
     : fallbackArtistSource
       ? splitArtistNames(
@@ -402,6 +440,7 @@ async function prepareTrackEnrichment(
           trackSidecar?.albumArtist ?? undefined,
         )
       : ['Unknown Artist'];
+  if (sound) parsedArtistNames = sound.artists;
 
   const taggedAlbumArtist =
     common.albumartist?.trim() || trackSidecar?.albumArtist?.trim() || '';
@@ -487,12 +526,14 @@ async function prepareTrackEnrichment(
 
   const resolvedAlbumTitle =
     embeddedAlbum ??
+    sound?.album ??
     trackSidecar?.album ??
     pathFallback?.album ??
     'Unknown Album';
   const resolvedTrackTitle = locked.has('title')
     ? track.title
     : (embeddedTitle ??
+      sound?.title ??
       trackSidecar?.title ??
       pathFallback?.title ??
       track.title);

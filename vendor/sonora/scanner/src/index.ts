@@ -62,3 +62,12 @@ export {
   SPOKEN_AUDIO_EXTENSIONS,
 } from './audiobooks.js';
 export { computeMixPoints, NEUTRAL_MIX_POINTS } from './mix-points.js';
+
+export {
+  ACOUSTID_KEY_SETTING,
+  type AcoustIdMatch,
+  fingerprintFile,
+  identifyByFingerprint,
+  parseAcoustIdResponse,
+} from './acoustid.js';
+export { resolveRealMediaPathAsync } from './metadata-utils.js';
