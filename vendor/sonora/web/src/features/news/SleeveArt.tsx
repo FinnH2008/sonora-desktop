@@ -6,6 +6,7 @@ export const SLEEVE_COLORS: Record<
   SleeveMotif,
   { paper: string; ink: string; label: string }
 > = {
+  spark: { paper: '#05040a', ink: '#f3efe8', label: '#ffb08a' },
   menu: { paper: '#141029', ink: '#ffffff', label: '#ff8a5c' },
   guide: { paper: '#1a2340', ink: '#eef2ff', label: '#ffd27a' },
   intake: { paper: '#12261f', ink: '#eafff4', label: '#7be0ae' },
@@ -81,6 +82,40 @@ const DISC_RINGS = [
 
 const MOTIFS: Record<SleeveMotif, ReactNode> = {
   // Ein aufgeschlagenes Heft, das Lesezeichen zeigt die Stelle.
+  // Lichtspuren laufen auf die Mitte zu und werden zum Klangzeichen.
+  spark: (
+    <g strokeLinecap="round">
+      {Array.from({ length: 36 }, (_, index) => {
+        const angle = (index / 36) * Math.PI * 2 + (index % 3) * 0.12;
+        const near = 46 + (index % 4) * 6;
+        const far = near + 18 + (index % 5) * 5;
+        return (
+          <line
+            key={index}
+            className="nw-wave"
+            style={{ animationDelay: `${String((index % 9) * 0.14)}s` }}
+            x1={100 + Math.cos(angle) * near}
+            y1={100 + Math.sin(angle) * near}
+            x2={100 + Math.cos(angle + 0.18) * far}
+            y2={100 + Math.sin(angle + 0.18) * far}
+            stroke={['#ffbe78', '#ff603c', '#be3cbe', '#465af0'][index % 4]}
+            strokeWidth="4"
+          />
+        );
+      })}
+      {[20, 40, 54, 32, 16].map((height, index) => (
+        <rect
+          key={height}
+          x={73 + index * 12}
+          y={100 - height / 2}
+          width="6"
+          height={height}
+          rx="3"
+          fill="#f3efe8"
+        />
+      ))}
+    </g>
+  ),
   // Aus der kleinen Leiste wächst die große Fläche mit ihren Namen.
   menu: (
     <g>

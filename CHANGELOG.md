@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.16.0
+
+- Neue Startanimation „Name aus Licht“ aus Sonora 1.16.0. Ein Klick überspringt sie.
+
 ## 1.15.0
 
 - Neues Menü „Farbe“ aus Sonora 1.15.0: unten alles zum Hören, hinter dem Profil alles zum Einrichten. Das klassische Menü lässt sich unter „Konto“ wählen.

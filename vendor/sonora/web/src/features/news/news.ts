@@ -3,6 +3,7 @@ import type { RoomRoute } from '../spoken/route.js';
 
 /** Worum es auf einer Platte geht; danach richtet sich ihre Hülle. */
 export type SleeveMotif =
+  | 'spark'
   | 'menu'
   | 'guide'
   | 'intake'
@@ -58,6 +59,27 @@ export interface NewsRecord {
  * fehl.
  */
 export const NEWS: readonly NewsRecord[] = [
+  {
+    version: '1.16',
+    title: 'Name aus Licht',
+    date: '2026-12-31',
+    motif: 'spark',
+    sideA: [
+      {
+        since: '1.16.0',
+        title: 'Neue Startanimation',
+        text: 'Lichtspuren wirbeln zu Ringen, werden zum Namen und fliegen in die App.',
+        demo: 'start',
+      },
+    ],
+    sideB: [
+      {
+        since: '1.16.0',
+        title: 'Überspringen',
+        text: 'Ein Tipp auf den Bildschirm kürzt den Auftakt ab.',
+      },
+    ],
+  },
   {
     version: '1.15',
     title: 'Neues Menü',
