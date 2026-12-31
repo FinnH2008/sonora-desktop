@@ -30,7 +30,7 @@ export interface SoundCheck {
 }
 
 const COULD_NOT =
-  'Ich konnte die CD nach dem Brennen nicht noch einmal lesen. Geprüft ist sie nicht.';
+  'Die CD konnte nach dem Brennen nicht erneut gelesen werden. Sie wurde nicht geprüft.';
 
 async function readToc(check: SoundCheck) {
   for (let attempt = 1; ; attempt += 1) {

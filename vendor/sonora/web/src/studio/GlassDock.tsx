@@ -30,6 +30,7 @@ import {
   VolumeIcon,
 } from './icons.js';
 import { LAYOUT_ID, SPRING } from './motion.js';
+import { useUiPrefs } from './ui-prefs.js';
 
 export interface DockTab {
   id: string;
@@ -171,6 +172,7 @@ const SWIPE_THRESHOLD = 48;
  * Wischen nach oben öffnet den Player, seitlich wechselt den Titel.
  */
 export function GlassDock({ tabs, worldTint }: GlassDockProps) {
+  const { compactControls } = useUiPrefs();
   const player = usePlayer();
   const reduceMotion = useReducedMotion() ?? false;
   const [swipeHint, setSwipeHint] = useState<'next' | 'prev' | null>(null);
@@ -403,6 +405,8 @@ export function GlassDock({ tabs, worldTint }: GlassDockProps) {
             transition={SPRING.snappy}
             onClick={tab.onSelect}
             data-tour={`tab-${tab.id}`}
+            aria-label={compactControls ? tab.label : undefined}
+            title={compactControls ? tab.label : undefined}
             aria-current={tab.isActive ? 'page' : undefined}
             className="st-dock-tab relative flex flex-col items-center justify-center gap-[3px] text-[10px] font-semibold"
             style={{
@@ -433,7 +437,9 @@ export function GlassDock({ tabs, worldTint }: GlassDockProps) {
                 </span>
               ) : null}
             </motion.span>
-            <span className="relative">{tab.label}</span>
+            {compactControls ? null : (
+              <span className="relative">{tab.label}</span>
+            )}
           </motion.button>
         ))}
       </nav>

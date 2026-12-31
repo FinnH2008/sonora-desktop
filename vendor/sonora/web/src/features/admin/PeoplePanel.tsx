@@ -310,7 +310,7 @@ function InviteBlock() {
             className="ticket max-w-[560px]"
           >
             <p className="st-display text-[24px] font-extrabold leading-none">
-              {`Einlass für eine Person${ticket.role === 'admin' ? ' (Administrator)' : ''}`}
+              {`Einladung für eine Person${ticket.role === 'admin' ? ' (Administrator)' : ''}`}
             </p>
             <SecretCode text={ticket.token} />
             <div className="flex flex-wrap items-center gap-3">
@@ -473,7 +473,7 @@ export function PeoplePanel({ selfId }: { selfId: string }) {
           id="admin-people"
           className="st-display mb-5 text-[24px] font-bold leading-tight"
         >
-          Wer mithört
+          Personen
         </h2>
         {usersQuery.isError ? (
           <ErrorState

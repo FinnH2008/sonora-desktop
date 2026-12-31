@@ -162,9 +162,9 @@ export function RipStage({
               </>
             ) : job.phase === 'idle' || job.phase === 'looking' ? (
               <>
-                <h2 className="rip-title st-display">Ich sehe mir die CD an</h2>
+                <h2 className="rip-title st-display">CD wird gelesen</h2>
                 <p className="rip-text">
-                  Titel und Cover suche ich gleich mit heraus.
+                  Titel und Cover werden dabei gesucht.
                 </p>
               </>
             ) : job.phase === 'failed' ? (
@@ -280,7 +280,7 @@ export function RipStage({
                     ? 'Namen von MusicBrainz. Du kannst alles ändern.'
                     : job.source === 'cdtext'
                       ? 'Namen von der CD selbst. Du kannst alles ändern.'
-                      : 'Diese CD kennt niemand. Gib ihr hier Namen.'}
+                      : 'Zu dieser CD gibt es keine Angaben. Trage die Namen hier ein.'}
                 </p>
                 <ol className="rip-tracks">
                   {album.tracks.map((track, index) => (

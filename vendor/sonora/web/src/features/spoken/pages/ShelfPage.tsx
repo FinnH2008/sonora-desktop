@@ -115,7 +115,7 @@ export function ShelfPage({ isAdmin }: { isAdmin: boolean }) {
           {books.length === 0 ? (
             <div className="kk-empty">
               <div aria-hidden="true" className="kk-shelf kk-shelf--empty" />
-              <p className="kk-serif text-[22px]">Noch ist hier Platz.</p>
+              <p className="kk-serif text-[22px]">Dein Regal ist noch leer.</p>
               <button
                 type="button"
                 className="kk-cta st-focus"

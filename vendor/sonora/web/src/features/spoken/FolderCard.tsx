@@ -76,7 +76,7 @@ export function FolderCard({
             : folder.bookCount > 0
               ? `${plural(folder.bookCount, 'Buch', 'Bücher')} aus dem Ordner `
               : isUnset
-                ? 'Sag Sonora, wo deine Hörbücher liegen, am besten ein Unterordner pro Buch.'
+                ? 'Wähle den Ordner mit deinen Hörbüchern, am besten ein Unterordner pro Buch.'
                 : folder.isReadable
                   ? 'Leg deine Hörbücher in diesen Ordner, am besten ein Unterordner pro Buch: '
                   : isAdmin

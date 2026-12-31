@@ -75,9 +75,7 @@ export function StartPage() {
         <Motes />
         <Lamp
           light={lampLight(sleep, now)}
-          label={
-            sleep ? 'Licht aus: Timer läuft' : 'An der Kette ziehen: Licht aus'
-          }
+          label={sleep ? 'Schlaf-Timer läuft' : 'Schlaf-Timer stellen'}
           onPull={() => {
             setIsSleepOpen(true);
           }}
@@ -87,7 +85,7 @@ export function StartPage() {
             first
               ? 'Hier hast du aufgehört.'
               : isEmpty
-                ? 'Mach es dir bequem. Womit fangen wir an?'
+                ? 'Wähle einen Podcast oder ein Hörbuch.'
                 : 'Such dir etwas aus.'
           }
         >

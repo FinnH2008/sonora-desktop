@@ -33,7 +33,7 @@ export function ServerRow({
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div className="min-w-0">
         <p className="truncate text-[16px] font-semibold">
-          {local ? 'Lieber mit Server?' : server?.name}
+          {local ? 'Server verwenden' : server?.name}
         </p>
         <p className="[overflow-wrap:anywhere] text-[14px] text-[var(--st-text-2)]">
           {local

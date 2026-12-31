@@ -17,6 +17,7 @@ import {
 import { ForwardIcon, PlayIcon } from './icons.js';
 import { SPRING, staggerDelay } from './motion.js';
 import { QualitySeal } from './QualitySeal.js';
+import { useUiPrefs } from './ui-prefs.js';
 
 /** Cover-Farben eines Bildes, zuerst als ruhiger Ersatzton, dann aus dem Cover. */
 export function useCoverPalette(
@@ -231,21 +232,28 @@ export function HeroPlayButton({
   icon: ReactNode;
   tone?: 'solid' | 'soft';
 }) {
+  const { compactControls } = useUiPrefs();
   return (
     <motion.button
       type="button"
+      aria-label={label}
+      title={label}
       onClick={onClick}
       disabled={disabled}
       whileTap={{ scale: 0.95 }}
       transition={SPRING.bouncy}
-      className={`st-focus flex h-[50px] min-w-0 flex-1 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-full px-3 text-[16px] [&>svg]:shrink-0 font-semibold disabled:opacity-40 sm:max-w-[190px] ${
+      className={`st-focus flex h-[50px] cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-full text-[16px] [&>svg]:shrink-0 font-semibold disabled:opacity-40 ${
+        compactControls
+          ? 'w-[64px] shrink-0'
+          : 'min-w-0 flex-1 px-3 sm:max-w-[190px]'
+      } ${
         tone === 'solid'
           ? 'bg-[var(--st-text)] text-[var(--st-bg)]'
           : 'bg-[var(--st-fill)] text-[var(--st-text)]'
       }`}
     >
       {icon}
-      <span>{label}</span>
+      {compactControls ? null : <span>{label}</span>}
     </motion.button>
   );
 }

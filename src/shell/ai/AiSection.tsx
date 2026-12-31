@@ -37,7 +37,7 @@ function grownOf(ai: AiState, id: AiModelId): number {
   return begun[id] ?? 0;
 }
 
-/** Wo die KI denkt. Jedes Modell ist eine Röhre auf einem kleinen Verstärker. */
+/** Ausführungsort der KI. Jedes Modell ist eine Röhre auf einem kleinen Verstärker. */
 export function AiSection({
   ai,
   hasServer,
@@ -62,17 +62,17 @@ export function AiSection({
     <section aria-label="KI">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0 max-w-[40ch]">
-          <p className="text-[16px] font-semibold">Wo denkt die KI?</p>
+          <p className="text-[16px] font-semibold">Wo soll die KI laufen</p>
           <p className="mt-0.5 text-[14px] leading-snug text-[var(--st-text-2)]">
             {isOn
               ? 'Auf diesem PC, ohne Konto und ohne Cloud. Deine Musik bleibt, wo sie ist.'
               : hasServer
-                ? 'Auf deinem Server. Dieser PC hat vielleicht mehr Kraft, dann geht es schneller.'
+                ? 'Auf deinem Server. Dieser PC ist möglicherweise schneller.'
                 : 'In Ollama, falls das hier läuft. Einstellen kannst du es in der Verwaltung.'}
           </p>
         </div>
         <SegmentedControl
-          ariaLabel="Wo die KI denkt"
+          ariaLabel="Ausführungsort der KI"
           value={ai.place}
           onChange={(place) => {
             onAction('ai/place', { place });

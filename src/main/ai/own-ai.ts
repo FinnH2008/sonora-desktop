@@ -187,7 +187,7 @@ export class OwnAi {
     throw new DesktopError(
       'AI_MISSING',
       this.download
-        ? 'Die KI lädt noch. Sobald sie da ist, geht es los.'
+        ? 'Die KI wird noch geladen. Danach ist sie verfügbar.'
         : 'Auf diesem PC liegt noch keine KI. Such dir in den Einstellungen eine aus.',
       409,
     );

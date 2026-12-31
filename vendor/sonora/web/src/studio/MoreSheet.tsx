@@ -107,6 +107,13 @@ export function resolveMoreDestinations(isAdmin: boolean): Destination[] {
       icon: <UserIcon size={22} />,
       tint: '#7ee0a1',
     },
+    {
+      id: 'help',
+      label: 'Hilfe',
+      hint: 'Alle Funktionen erklärt',
+      icon: <HelpIcon />,
+      tint: '#8fb8ff',
+    },
   ];
   if (isAdmin) {
     list.push({
@@ -120,6 +127,26 @@ export function resolveMoreDestinations(isAdmin: boolean): Destination[] {
     });
   }
   return list;
+}
+
+/** Ein Fragezeichen im Kreis, wie die anderen Zeichen nur aus Linien. */
+function HelpIcon() {
+  return (
+    <svg
+      width="22"
+      height="22"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="12" cy="12" r="9" />
+      <path d="M9.6 9.4a2.5 2.5 0 1 1 3.4 2.4c-.7.3-1 .8-1 1.6v.3M12 16.8v.1" />
+    </svg>
+  );
 }
 
 function Row({

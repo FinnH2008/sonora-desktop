@@ -41,7 +41,7 @@ export function RefinePage({
         {
           id: 1,
           said: 'So ist sie jetzt',
-          reply: `Was soll an „${playlist.name}“ anders werden?`,
+          reply: `Änderungen an „${playlist.name}“ beschreiben`,
           tracks: [
             ...new Map(
               entries.map(({ track }) => [track.id, track] as const),

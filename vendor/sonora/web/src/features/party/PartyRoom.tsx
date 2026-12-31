@@ -231,7 +231,7 @@ export function RoomPanel({
             className={`party-pill ${showCode ? '' : 'party-pill--solid'}`}
           >
             <QrCodeIcon className="h-5 w-5" />
-            {showCode ? 'Licht zeigen' : 'Einladen'}
+            {showCode ? 'Lichtwand anzeigen' : 'Einladen'}
           </motion.button>
         ) : null}
         <motion.button
@@ -343,7 +343,7 @@ export function RoomPanel({
       <ConfirmDialog
         open={isEnding}
         title={`„${session.name}“ beenden?`}
-        description="Die Musik stoppt und alle Gäste sind draußen."
+        description="Die Musik stoppt und alle Gäste werden getrennt."
         confirmLabel="Party beenden"
         onConfirm={() => {
           setIsEnding(false);
@@ -610,8 +610,8 @@ function Queue({
       {upcoming.length === 0 ? (
         <p className="mt-3 text-[15px] text-[var(--st-text-2)]">
           {session.currentTrack
-            ? 'Danach ist Schluss. Leg noch etwas auf.'
-            : 'Hier ist es noch still. Leg den ersten Titel auf.'}
+            ? 'Keine weiteren Titel. Füge neue hinzu.'
+            : 'Noch keine Titel. Füge den ersten hinzu.'}
         </p>
       ) : isEditing ? (
         <div className="mt-2">
@@ -791,7 +791,7 @@ function AddSheet({
     <Sheet
       open={open}
       onClose={onClose}
-      title={party.canControl ? 'Musik auflegen' : 'Titel wünschen'}
+      title={party.canControl ? 'Musik hinzufügen' : 'Titel wünschen'}
     >
       {wish ? (
         <form
@@ -822,7 +822,7 @@ function AddSheet({
           </div>
           <Input
             label={`Nachricht an ${session.hostUsername}`}
-            placeholder="Muss nicht sein"
+            placeholder="Optional"
             maxLength={240}
             value={note}
             onChange={(event) => {
@@ -848,7 +848,7 @@ function AddSheet({
         <div className="space-y-4">
           {party.canControl ? (
             <FilterChips<'end' | 'next'>
-              label="Wohin damit?"
+              label="Position"
               value={place}
               onChange={setPlace}
               options={[

@@ -41,6 +41,8 @@ export interface UiPrefs {
   seasonalEffects: boolean;
   /** Seite herunterziehen, um neu zu laden. */
   pullToRefresh: boolean;
+  /** Nur Symbole in der Leiste unten und bei Abspielen, oben eine Pille. */
+  compactControls: boolean;
 }
 
 export const DEFAULT_PLAYER_PREFS: PlayerPrefs = {
@@ -62,6 +64,7 @@ export const DEFAULT_UI_PREFS: UiPrefs = {
   coverMotion: false,
   seasonalEffects: true,
   pullToRefresh: true,
+  compactControls: false,
 };
 
 function isTrackSwipeAction(value: unknown): value is TrackSwipeAction {
@@ -188,6 +191,7 @@ export function parseUiPrefs(record: Record<string, unknown>): UiPrefs {
     coverMotion,
     seasonalEffects,
     pullToRefresh,
+    compactControls,
   } = record;
   return {
     theme:
@@ -225,6 +229,10 @@ export function parseUiPrefs(record: Record<string, unknown>): UiPrefs {
       typeof pullToRefresh === 'boolean'
         ? pullToRefresh
         : DEFAULT_UI_PREFS.pullToRefresh,
+    compactControls:
+      typeof compactControls === 'boolean'
+        ? compactControls
+        : DEFAULT_UI_PREFS.compactControls,
   };
 }
 

@@ -79,7 +79,7 @@ function HomeNetwork({ status }: { status: DlnaStatusResponse }) {
               !status.enabled
                 ? 'Fernseher und Receiver sehen deine Musik nicht'
                 : status.ssdpActive
-                  ? `Geräte finden dich als „${status.friendlyName}“`
+                  ? `Geräte sehen den Server als „${status.friendlyName}“`
                   : 'Läuft, wird aber nicht von selbst gefunden'
             }
             onChange={(enabled) => {

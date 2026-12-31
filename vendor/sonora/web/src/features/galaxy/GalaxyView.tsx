@@ -440,6 +440,9 @@ export function GalaxyView({
                     <p className="truncate text-[14px] text-[var(--st-text-2)]">
                       {star.artist ?? 'Unbekannter Künstler'}
                     </p>
+                    <p className="text-[13px] text-[var(--st-text-2)]">
+                      Energie {Math.round(star.energy * 9) + 1} von 10
+                    </p>
                   </div>
                 </div>
                 <div className="mt-3 flex gap-2">
@@ -567,7 +570,7 @@ export function GalaxyView({
                   ? 'Zieh eine Linie durch die Sterne'
                   : pending > 0
                     ? `Noch ${String(pending)} Titel werden zu Sternen`
-                    : `${stars.length.toLocaleString('de-DE')} Titel, tippe einen Stern an`}
+                    : `${stars.length.toLocaleString('de-DE')} Titel. Links ruhig, rechts energiegeladen, Ähnliches liegt beieinander.`}
               </motion.p>
             )}
           </AnimatePresence>

@@ -532,25 +532,27 @@ export function BurnTable({
             </header>
 
             <div className="bt-choices">
-              <SegmentedControl
-                ariaLabel="Art der CD"
-                size="sm"
-                value={plan.format}
-                options={[
-                  { value: 'audio', label: 'Audio-CD' },
-                  { value: 'mp3', label: 'MP3-CD' },
-                ]}
-                onChange={(format) => {
-                  onChange({ ...plan, format });
-                }}
-              />
-              <span className="min-w-0 flex-1 text-[13.5px] leading-snug text-[var(--st-text-2)]">
-                {plan.format === 'audio'
-                  ? 'Läuft in jedem CD-Player.'
-                  : 'Viel mehr Platz, für Player mit MP3.'}
-              </span>
-              <span className="flex items-center gap-2.5 text-[14px] font-medium">
-                Gleich laut
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                <SegmentedControl
+                  ariaLabel="Art der CD"
+                  size="sm"
+                  value={plan.format}
+                  options={[
+                    { value: 'audio', label: 'Audio-CD' },
+                    { value: 'mp3', label: 'MP3-CD' },
+                  ]}
+                  onChange={(format) => {
+                    onChange({ ...plan, format });
+                  }}
+                />
+                <span className="min-w-0 flex-1 text-[13.5px] leading-snug text-[var(--st-text-2)]">
+                  {plan.format === 'audio'
+                    ? 'Läuft in jedem CD-Player.'
+                    : 'Viel mehr Platz, für Player mit MP3.'}
+                </span>
+              </div>
+              <div className="bt-option">
+                <span>Gleich laut</span>
                 <Switch
                   checked={plan.isLevelled}
                   ariaLabel="Alle Titel gleich laut brennen"
@@ -558,19 +560,19 @@ export function BurnTable({
                     onChange({ ...plan, isLevelled });
                   }}
                 />
-              </span>
+              </div>
+              <div className="bt-option">
+                <span>Nach dem Brennen prüfen</span>
+                <Switch
+                  checked={isVerifying}
+                  ariaLabel="Nach dem Brennen prüfen"
+                  onChange={(next) => {
+                    localStorage.setItem(VERIFY_KEY, next ? 'on' : 'off');
+                    setVerifying(next);
+                  }}
+                />
+              </div>
             </div>
-            <span className="flex items-center justify-between gap-2.5 text-[14px] font-medium">
-              Nach dem Brennen prüfen
-              <Switch
-                checked={isVerifying}
-                ariaLabel="Nach dem Brennen prüfen"
-                onChange={(next) => {
-                  localStorage.setItem(VERIFY_KEY, next ? 'on' : 'off');
-                  setVerifying(next);
-                }}
-              />
-            </span>
 
             <div className="bt-list">
               <TrackRows

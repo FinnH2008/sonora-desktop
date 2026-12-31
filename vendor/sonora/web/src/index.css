@@ -1286,6 +1286,20 @@ input[type='radio'] {
   z-index: 5;
 }
 
+.st-season-off {
+  position: fixed;
+  z-index: 40;
+  right: 12px;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 150px);
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 22px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  animation: st-season-in 1.2s 0.6s ease-out backwards;
+}
+
 @keyframes sn-heart-burst {
   0% {
     opacity: 0;

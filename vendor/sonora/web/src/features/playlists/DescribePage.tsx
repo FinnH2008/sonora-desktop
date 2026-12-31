@@ -30,7 +30,9 @@ function ModelDownload({ percent }: { percent: number | null }) {
         <span className="st-display st-tabular text-[34px] leading-none">
           {percent === null ? '…' : `${String(percent)} %`}
         </span>
-        <span className="text-[15px] font-semibold">Die KI zieht ein</span>
+        <span className="text-[15px] font-semibold">
+          KI-Modell wird geladen
+        </span>
       </p>
       <div
         role="progressbar"
@@ -135,7 +137,7 @@ export function DescribePage({
             id: 1,
             said: trimmed,
             reply: promptInjectionFiltered
-              ? `${explanation} Einen Teil deiner Eingabe habe ich aus Sicherheitsgründen ignoriert.`
+              ? `${explanation} Ein Teil deiner Eingabe wurde aus Sicherheitsgründen ignoriert.`
               : explanation,
             tracks,
             addedIds: [],
@@ -189,7 +191,8 @@ export function DescribePage({
     <div className="space-y-7">
       <ToolHeading title="Beschreiben">
         Sag in eigenen Worten, was du hören möchtest. Die KI läuft bei dir zu
-        Hause und sucht in deiner Mediathek. Danach feilt ihr zusammen daran.
+        Hause und sucht in deiner Mediathek. Danach kannst du die Playlist mit
+        ihr anpassen.
       </ToolHeading>
 
       {statusQuery.data?.enabled === false ? (
@@ -206,15 +209,15 @@ export function DescribePage({
               </button>
             }
           >
-            <h2>Hier schläft noch jemand</h2>
+            <h2>Noch kein KI-Modell</h2>
             Such dir ein Modell aus. Es läuft dann nur auf diesem PC und braucht
             kein Konto.
           </SleepingEye>
         ) : (
           <SleepingEye dreams={EXAMPLES}>
-            <h2>Die KI schläft</h2>
+            <h2>Die KI ist ausgeschaltet</h2>
             Auf diesem Server ist sie noch ausgeschaltet. Wer ihn verwaltet,
-            weckt sie in der Verwaltung unter „KI“.
+            kann sie in der Verwaltung unter „KI“ einschalten.
           </SleepingEye>
         )
       ) : (
@@ -234,7 +237,7 @@ export function DescribePage({
             winks={0}
           >
             <textarea
-              aria-label="Was möchtest du hören?"
+              aria-label="Beschreibe, was du hören möchtest"
               rows={3}
               maxLength={500}
               value={prompt}
@@ -242,7 +245,7 @@ export function DescribePage({
                 setPrompt(event.target.value);
                 setError(null);
               }}
-              placeholder="Was möchtest du hören?"
+              placeholder="Beschreibe, was du hören möchtest"
               className="wi-text"
             />
             <div
@@ -294,7 +297,7 @@ export function DescribePage({
             {chooseAi && statusQuery.data ? (
               <button
                 type="button"
-                aria-label={`Hier denkt ${statusQuery.data.model}. Ändern`}
+                aria-label={`Berechnet von ${statusQuery.data.model}. Ändern`}
                 onClick={chooseAi}
                 className="st-focus inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full px-4 text-[14px] text-[var(--st-text-2)] transition-colors hover:bg-[var(--st-fill)] hover:text-[var(--st-text)]"
               >

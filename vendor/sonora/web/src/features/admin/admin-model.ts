@@ -114,7 +114,7 @@ const JOBS: Readonly<
   analysis: {
     job: 'analysis',
     key: 'analysis',
-    headline: 'Hört sich deine Musik an',
+    headline: 'Analysiert deine Musik',
     unit: 'Titeln',
   },
 };
@@ -154,8 +154,8 @@ export function describeMachine(input: {
   if (libraries.length === 0) {
     return {
       job: 'empty',
-      headline: 'Noch kein Band eingelegt',
-      detail: 'Verbinde einen Musikordner, dann geht es los.',
+      headline: 'Noch keine Musik verbunden',
+      detail: 'Verbinde einen Musikordner, um zu beginnen.',
       progress: 0,
       percent: null,
       key: null,

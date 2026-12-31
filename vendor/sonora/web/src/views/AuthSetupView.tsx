@@ -94,26 +94,26 @@ const WIZARD_STEPS: ReadonlyArray<{
   {
     step: 3,
     name: 'Musik',
-    title: 'Wo liegt deine Musik?',
+    title: 'Musikordner auswählen',
     intro: 'Deine Dateien bleiben, wo sie sind. Es wird nichts verändert.',
   },
   {
     step: 4,
     name: 'Einlesen',
-    title: 'Wir hören uns um',
-    intro: 'Titel, Alben und Cover wandern in deine Mediathek.',
+    title: 'Musik wird eingelesen',
+    intro: 'Titel, Alben und Cover werden in deine Mediathek aufgenommen.',
   },
   {
     step: 5,
     name: 'Klang',
-    title: 'Wie soll es klingen?',
+    title: 'Klangqualität wählen',
     intro: 'Das gilt für alle Geräte. Ändern kannst du es jederzeit.',
   },
   {
     step: 6,
     name: 'Fertig',
-    title: 'Alles gestimmt',
-    intro: 'Such dir etwas aus und dreh auf.',
+    title: 'Einrichtung abgeschlossen',
+    intro: 'Wähle Musik aus und starte die Wiedergabe.',
   },
 ];
 
@@ -123,11 +123,11 @@ const SIGN_IN_INTRO: Record<SignInMode, { title: string; intro: string }> = {
     intro: 'Melde dich an und hör dort weiter, wo du aufgehört hast.',
   },
   party: {
-    title: 'Komm zur Party',
+    title: 'Party beitreten',
     intro: 'Mit dem Code vom Gastgeber wünschst du dir Titel, ganz ohne Konto.',
   },
   invite: {
-    title: 'Schön, dass du da bist',
+    title: 'Willkommen',
     intro: 'Löse deine Einladung ein und leg dein eigenes Konto an.',
   },
 };

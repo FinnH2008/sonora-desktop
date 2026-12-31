@@ -46,6 +46,8 @@ export interface UpdateState {
   progress: number;
   notes: string[];
   problem: string | null;
+  /** Wann zuletzt nachgesehen wurde, als Zeitstempel. */
+  checkedAt: number | null;
 }
 
 /** Ein Server, mit dem diese App schon verbunden war. */

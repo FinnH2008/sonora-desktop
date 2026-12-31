@@ -102,7 +102,7 @@ export function FolderGuide() {
     <div className="space-y-5">
       <CurrentPath />
       <FilterChips
-        label="Worauf läuft dein Server?"
+        label="System deines Servers"
         value={system}
         onChange={setSystem}
         options={SERVER_SYSTEMS.map(({ id, label }) => ({ id, label }))}
@@ -121,7 +121,7 @@ export function FolderGuide() {
         }}
       />
       <SegmentedControl
-        ariaLabel="Wo trägst du den Ordner ein?"
+        ariaLabel="Ordner eintragen über"
         fullWidth
         value={place}
         onChange={setPlace}

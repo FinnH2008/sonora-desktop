@@ -104,7 +104,7 @@ function EmptyShelf({
         {scan.running
           ? describeScan(scan)
           : folders.length === 0
-            ? 'Welcher Ordner darf es sein?'
+            ? 'Ordner auswählen'
             : 'Hier liegt noch keine Musik'}
       </h2>
       {scan.running ? null : (

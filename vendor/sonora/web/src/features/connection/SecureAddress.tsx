@@ -98,7 +98,7 @@ export function SecureAddress({ onLeave }: { onLeave?: () => void }) {
           description={
             isOwnPage
               ? 'Du nutzt sie gerade. Ausschalten geht nur über die normale Adresse.'
-              : 'Niemand im WLAN liest mit, und du bleibst angemeldet'
+              : 'Die Verbindung ist verschlüsselt, und du bleibst angemeldet'
           }
           onChange={(next) => {
             void toggle(next);

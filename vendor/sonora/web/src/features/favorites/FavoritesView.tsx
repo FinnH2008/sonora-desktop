@@ -122,11 +122,11 @@ export function FavoritesView({
         </span>
         <div>
           <h2 className="st-display text-[24px] font-bold">
-            Noch kein Herz vergeben
+            Noch keine Favoriten
           </h2>
           <p className="mx-auto mt-2 max-w-[36ch] text-[15px] leading-relaxed text-[var(--st-text-2)]">
-            Tippe bei einem Titel, Album oder Künstler auf das Herz. Aus den
-            Covern wächst hier dein eigenes.
+            Tippe bei einem Titel, Album oder Künstler auf das Herz. Deine
+            Favoriten erscheinen dann hier.
           </p>
         </div>
       </div>

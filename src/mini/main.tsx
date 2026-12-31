@@ -129,10 +129,10 @@ function Mini() {
               transition={SPRING.soft}
             >
               <p className="truncate text-[14px] font-semibold leading-tight">
-                {title ?? 'Gerade ist es still'}
+                {title ?? 'Keine Wiedergabe'}
               </p>
               <p className="truncate text-[12.5px] text-[#f4f2eeb0]">
-                {artist ?? 'Such dir im großen Fenster etwas aus'}
+                {artist ?? 'Wähle im großen Fenster Musik aus'}
               </p>
             </motion.div>
           </AnimatePresence>

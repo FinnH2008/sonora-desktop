@@ -83,9 +83,9 @@ function Words({
 }
 
 const PHASES: Readonly<Record<AiWishProgress['phase'], string>> = {
-  waking: 'Wacht auf',
-  reading: 'Überlegt, was du meinst',
-  choosing: 'Baut die Playlist um',
+  waking: 'Modell wird geladen',
+  reading: 'Anfrage wird ausgewertet',
+  choosing: 'Playlist wird angepasst',
 };
 
 /**
@@ -307,7 +307,7 @@ export function TalkPanel({
           enterKeyHint="send"
           autoComplete="off"
           maxLength={500}
-          aria-label="Was soll anders werden?"
+          aria-label="Gewünschte Änderung"
           value={text}
           onChange={(event) => {
             setText(event.target.value);

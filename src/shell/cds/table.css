@@ -270,11 +270,19 @@
 }
 
 .bt-choices {
+  display: grid;
+  gap: 10px;
+  margin-top: 22px;
+}
+
+/* Jede Einstellung eine Zeile: Name links, Schalter immer an derselben Kante. */
+.bt-option {
   display: flex;
   align-items: center;
-  gap: 14px;
-  min-height: 44px;
-  margin-top: 22px;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 14px;
+  font-weight: 500;
 }
 
 .bt-list {

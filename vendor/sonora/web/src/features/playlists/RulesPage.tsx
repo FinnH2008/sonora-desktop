@@ -65,7 +65,7 @@ interface Starter {
 
 const STARTERS: readonly Starter[] = [
   {
-    name: 'Frisch dabei',
+    name: 'Neu hinzugefügt',
     match: 'all',
     sortBy: 'recently_added',
     conditions: [
@@ -277,7 +277,7 @@ function RulesEditor({
         <div className="space-y-6">
           <Input
             label="Name"
-            placeholder="Frisch dabei"
+            placeholder="Neu hinzugefügt"
             value={name}
             error={nameError}
             onChange={(event) => {

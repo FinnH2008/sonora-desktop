@@ -92,7 +92,7 @@ export function AccountView({ user }: { user: PublicUserDto }) {
     <div className="space-y-14">
       <h1 className="sr-only">Konto</h1>
       <section
-        aria-label="Dein Pass"
+        aria-label="Dein Profil"
         className="acc-stage"
         style={{ '--acc-light': accent } as CSSProperties}
       >
@@ -291,7 +291,7 @@ export function AccountView({ user }: { user: PublicUserDto }) {
       <Block
         id="acc-extras"
         title="Kleine Extras"
-        hint="Dinge, die niemand braucht und trotzdem Freude machen."
+        hint="Optionale Effekte und Spielereien."
       >
         <PlayfulExtras prefs={prefs} onChange={update} />
       </Block>
@@ -301,7 +301,7 @@ export function AccountView({ user }: { user: PublicUserDto }) {
           <Block
             id="acc-password"
             title="Dein Passwort"
-            hint="Je mehr Stifte auf der Linie stehen, desto sicherer ist es."
+            hint="Die Anzeige zeigt, wie sicher das Passwort ist."
           >
             <PasswordLock user={user} />
           </Block>

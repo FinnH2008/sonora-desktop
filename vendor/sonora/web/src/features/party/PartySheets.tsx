@@ -94,7 +94,7 @@ export function RulesSheet({
             >
               <div className="space-y-7 pb-1">
                 <FilterChips<PartyPermissions['queueMode']>
-                  label="Was passiert mit einem Wunsch?"
+                  label="Umgang mit Wünschen"
                   value={rules.queueMode}
                   onChange={(queueMode) => {
                     set({ queueMode });
@@ -200,7 +200,7 @@ export function PeopleSheet({
 
   return (
     <>
-      <Sheet open={open} onClose={onClose} title="Wer ist dabei">
+      <Sheet open={open} onClose={onClose} title="Teilnehmende">
         <ul className="space-y-1">
           <AnimatePresence initial={false}>
             {people.map((person) => (

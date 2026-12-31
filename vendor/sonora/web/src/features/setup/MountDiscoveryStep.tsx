@@ -172,7 +172,7 @@ export function MountDiscoveryStep({
                 key={String(hasMusic)}
                 title={
                   hasMusic
-                    ? 'Deine Musik ist nicht dabei?'
+                    ? 'Musik fehlt in der Liste'
                     : 'So findet Sonora deine Musik'
                 }
                 summary="Ordner auf dem Server freigeben"

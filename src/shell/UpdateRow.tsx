@@ -1,7 +1,13 @@
-import { AnimatePresence, motion } from 'motion/react';
+import { motion } from 'motion/react';
 import { Switch } from '../../vendor/sonora/web/src/design-system/components.js';
 import { SPRING } from '../../vendor/sonora/web/src/studio/motion.js';
 import type { DesktopState, UpdateState } from '../shared/state.js';
+
+const clock = new Intl.DateTimeFormat('de-DE', {
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+});
 
 function describe({ status, version, problem }: UpdateState): string {
   switch (status) {
@@ -10,7 +16,7 @@ function describe({ status, version, problem }: UpdateState): string {
     case 'loading':
       return `Sonora ${version ?? ''} wird geladen`;
     case 'checking':
-      return 'Sieht nach Neuem …';
+      return 'Sucht nach Updates …';
     case 'failed':
       return problem ?? 'Das hat nicht geklappt.';
     case 'current':
@@ -35,22 +41,24 @@ export function UpdateRow({
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0" aria-live="polite">
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.p
-              key={status}
-              className="text-[16px] font-semibold"
-              initial={{ y: 10, opacity: 0 }}
-              animate={{ y: 0, opacity: 1 }}
-              exit={{ y: -10, opacity: 0 }}
-              transition={SPRING.snappy}
-            >
-              {describe(update)}
-            </motion.p>
-          </AnimatePresence>
+          {/* Ohne Ausblenden: Schnelle Wechsel dürfen nie hängen bleiben. */}
+          <motion.p
+            key={status}
+            className="text-[16px] font-semibold"
+            initial={{ y: 10, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            transition={SPRING.snappy}
+          >
+            {describe(update)}
+          </motion.p>
           <p className="text-[14px] text-[var(--st-text-2)]">
             {status === 'ready'
               ? 'Der Neustart dauert ein paar Sekunden, die Warteschlange bleibt.'
-              : `Du nutzt Sonora ${version}`}
+              : `Du nutzt Sonora ${version}${
+                  update.checkedAt
+                    ? `. Zuletzt geprüft um ${clock.format(update.checkedAt)}`
+                    : ''
+                }`}
           </p>
         </div>
         {status === 'ready' ? (
@@ -76,7 +84,7 @@ export function UpdateRow({
               onAction('update/look');
             }}
           >
-            Nach Updates suchen
+            {status === 'checking' ? 'Wird gesucht …' : 'Nach Updates suchen'}
           </button>
         )}
       </div>

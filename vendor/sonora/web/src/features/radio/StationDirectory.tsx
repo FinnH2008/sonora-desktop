@@ -98,7 +98,10 @@ export function StationDirectory({
       });
       await queryClient.invalidateQueries({ queryKey: ['radio-stations'] });
       if (play) onPlay(station);
-      pushToast(`„${station.name}“ ist jetzt auf deiner Skala`, 'success');
+      pushToast(
+        `„${station.name}“ wurde zu deinen Sendern hinzugefügt`,
+        'success',
+      );
     } catch (err) {
       pushToast(
         err instanceof Error

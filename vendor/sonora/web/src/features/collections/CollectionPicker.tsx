@@ -110,7 +110,7 @@ function CollectionPicker({
   return (
     <div className="space-y-4">
       <FilterChips<CollectionEntityType>
-        label="Was suchst du?"
+        label="Suche"
         value={type}
         onChange={setType}
         options={[

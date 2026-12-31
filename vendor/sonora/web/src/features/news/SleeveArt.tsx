@@ -6,6 +6,7 @@ export const SLEEVE_COLORS: Record<
   SleeveMotif,
   { paper: string; ink: string; label: string }
 > = {
+  guide: { paper: '#1a2340', ink: '#eef2ff', label: '#ffd27a' },
   intake: { paper: '#12261f', ink: '#eafff4', label: '#7be0ae' },
   signal: { paper: '#0e1526', ink: '#e6efff', label: '#ff7d6b' },
   tube: { paper: '#1c1014', ink: '#ffe9d3', label: '#ff8a3c' },
@@ -78,6 +79,29 @@ const DISC_RINGS = [
 ] as const;
 
 const MOTIFS: Record<SleeveMotif, ReactNode> = {
+  // Ein aufgeschlagenes Heft, das Lesezeichen zeigt die Stelle.
+  guide: (
+    <g strokeLinecap="round" strokeLinejoin="round">
+      <path
+        d="M100 46C78 32 50 32 24 40V138C50 130 78 130 100 144C122 130 150 130 176 138V40C150 32 122 32 100 46Z"
+        fill="#eef2ff"
+      />
+      <path d="M100 46V144" stroke="#1a2340" strokeWidth="3" />
+      {[60, 76, 92, 108].map((y, index) => (
+        <g key={y} stroke="#1a2340" strokeWidth="4" opacity="0.55">
+          <path
+            d={`M40 ${String(y)}Q62 ${String(y - 5)} 86 ${String(y + 2)}`}
+          />
+          <path
+            d={`M114 ${String(y + 2)}Q138 ${String(y - 5)} ${String(160 - index * 8)} ${String(y)}`}
+          />
+        </g>
+      ))}
+      <g className="nw-wave">
+        <path d="M136 34H156V92L146 82L136 92Z" fill="#ffd27a" />
+      </g>
+    </g>
+  ),
   // Die CD dreht sich, ihre Titel wandern als Karten in die Sammlung.
   intake: (
     <g>

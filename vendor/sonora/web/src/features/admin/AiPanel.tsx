@@ -584,7 +584,7 @@ export function AiPanel() {
       {chooseAi ? (
         <div className="flex flex-wrap items-center justify-between gap-4 rounded-[20px] bg-[var(--st-fill)] px-5 py-4">
           <p className="max-w-[52ch] text-[15px] leading-snug">
-            Hier geht es um{' '}
+            Diese Einstellungen gelten für{' '}
             {isStandalone()
               ? 'Ollama auf diesem Rechner'
               : 'die KI des Servers'}
@@ -641,7 +641,7 @@ export function AiPanel() {
           />
           {ai.engine.kind === 'other' ? null : (
             <ExplainedChips
-              label="Nach einem Wunsch wach bleiben"
+              label="Modell nach einer Anfrage geladen lassen"
               choices={AWAKE_CHOICES}
               value={ai.keepAwake}
               onChange={(keepAwake) => {

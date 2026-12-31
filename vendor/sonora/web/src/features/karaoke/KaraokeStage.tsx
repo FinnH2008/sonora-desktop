@@ -347,7 +347,7 @@ export function KaraokeStage({
             data-length={notice ? 'long' : undefined}
             style={{ top: '42%' }}
           >
-            {notice ?? 'Applaus!'}
+            {notice ?? 'Lied beendet'}
           </motion.p>
         ) : (
           <AnimatePresence initial={false}>

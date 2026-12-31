@@ -55,7 +55,7 @@ export const RULE_FIELD_GROUPS: readonly {
     fields: ['bpm', 'energy', 'valence', 'danceability', 'acousticness'],
   },
   {
-    title: 'Für Kenner',
+    title: 'Erweitert',
     fields: ['musicalKey', 'musicalScale', 'loudnessLufs'],
   },
 ];
@@ -64,7 +64,7 @@ export const RULE_FIELD_GROUPS: readonly {
 const RATIO_HINTS: Partial<Record<SmartPlaylistConditionField, string>> = {
   energy: '0 % ist ruhig, 100 % treibend',
   valence: '0 % ist düster, 100 % fröhlich',
-  danceability: '100 % geht direkt in die Beine',
+  danceability: '100 % ist sehr tanzbar',
   acousticness: '0 % ist elektronisch, 100 % akustisch',
 };
 

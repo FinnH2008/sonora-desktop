@@ -56,7 +56,7 @@ export function readoutFor(ai: AiState, model: AiModel): Readout {
     const { loaded, total, bytesPerSecond } = download;
     return {
       ...base,
-      text: 'Das läuft im Hintergrund weiter. Reißt die Verbindung ab, geht es später an derselben Stelle los.',
+      text: 'Das läuft im Hintergrund weiter. Nach einem Verbindungsabbruch wird später an derselben Stelle fortgesetzt.',
       facts: [
         name,
         `${formatGigabytes(loaded)} von ${formatGigabytes(total)}`,
@@ -91,11 +91,11 @@ export function readoutFor(ai: AiState, model: AiModel): Readout {
 function describeMind({ mind }: AiState): string {
   switch (mind) {
     case 'waking':
-      return 'Wärmt sich auf';
+      return 'Wird geladen';
     case 'awake':
       return 'Hellwach';
     case 'thinking':
-      return 'Denkt nach';
+      return 'Antwort wird berechnet';
     case 'asleep':
       return 'Bereit';
   }

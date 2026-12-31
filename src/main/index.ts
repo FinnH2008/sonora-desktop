@@ -631,6 +631,7 @@ function startUpdater(directory: string, store: SettingsStore): void {
     feed: feed ?? UPDATE_FEED,
     fetch: webFetch,
     isAutomatic: () => store.current.autoUpdate,
+    showForMs: 900,
     onChange: () => {
       desktop?.refresh();
     },

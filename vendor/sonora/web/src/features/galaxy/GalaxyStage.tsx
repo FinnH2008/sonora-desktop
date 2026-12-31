@@ -227,7 +227,8 @@ export function GalaxyStage({
       const view = { width: box.clientWidth, height: box.clientHeight };
       if (view.width === 0 || view.height === 0) return;
       viewRef.current = view;
-      const ratio = Math.min(2, window.devicePixelRatio || 1);
+      // Mehr Bildpunkte sieht man bei weichen Sternen nicht, sie kosten nur Tempo.
+      const ratio = Math.min(1.5, window.devicePixelRatio || 1);
       renderer.resize(view, ratio);
       lines.width = Math.round(view.width * ratio);
       lines.height = Math.round(view.height * ratio);
@@ -260,18 +261,8 @@ export function GalaxyStage({
       }
 
       const seconds = now / 1000;
-      const camera = reduceMotion
-        ? cameraRef.current
-        : {
-            // Die Kamera schwebt immer ein wenig, damit der Raum Tiefe zeigt.
-            x:
-              cameraRef.current.x +
-              Math.sin(seconds * 0.23) * 0.012 * cameraRef.current.z,
-            y:
-              cameraRef.current.y +
-              Math.cos(seconds * 0.19) * 0.012 * cameraRef.current.z,
-            z: cameraRef.current.z,
-          };
+      // Ohne eigenes Schweben: Die Karte bewegt sich nur, wenn man sie bewegt.
+      const camera = cameraRef.current;
       const opening = Math.min(1, (now - startedAt) / REVEAL_MS);
       const reveal = reduceMotion ? 1 : 1 - (1 - opening) ** 4;
       const beat = readPulse('--st-beat');
@@ -595,8 +586,8 @@ export function GalaxyStage({
         })}
       </div>
       <div ref={poleRef} aria-hidden="true" className="galaxy-poles">
-        <span>Ruhig</span>
-        <span>Wild</span>
+        <span>← ruhiger</span>
+        <span>energiegeladener →</span>
       </div>
     </div>
   );

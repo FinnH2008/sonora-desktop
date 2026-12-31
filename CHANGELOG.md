@@ -1,5 +1,13 @@
 # Änderungen
 
+## 1.14.0
+
+- Neue Hilfeseite unter „Mehr“, die alle Funktionen erklärt.
+- Alle Texte sind neutraler und erklärender formuliert.
+- „Nach Updates suchen“ zeigt jetzt bei jedem Drücken, dass gesucht wurde, und wann zuletzt.
+- Das Menü zum Brennen ist aufgeräumt.
+- Die Galaxie ruckelt weniger. Neue Einstellung „Nur Symbole“, und Feuerwerk oder Schnee lassen sich direkt ausschalten.
+
 ## 1.13.1
 
 - Liegt ein Rohling im Brenner, fragt die App den Brenner selbst und zeigt schon vor dem Brennen, ob er Titelnamen (CD-Text) schreiben kann.

@@ -67,10 +67,10 @@ void main() {
   }
   vec2 screen = (p.xy - uCamera.xy) * uScale / depth;
   gl_Position = vec4(screen.x / (uView.x * 0.5), -screen.y / (uView.y * 0.5), 0.0, 1.0);
-  float twinkle = 0.78 + 0.22 * sin(uTime * (0.7 + aSeed.y) + aSeed.x);
+  float twinkle = 0.92 + 0.08 * sin(uTime * (0.5 + aSeed.y * 0.5) + aSeed.x);
   float size = (2.2 + aSeed.y * 3.4) * uDensity;
   size += min(26.0, (0.42 + aSeed.y * 0.5) / depth);
-  size *= 1.0 + uBeat * 0.55 * aSeed.y;
+  size *= 1.0 + uBeat * 0.2 * aSeed.y;
   float light = twinkle * (0.72 + 0.28 * uDensity);
   light *= smoothstep(${NEAR_PLANE.toFixed(3)}, 0.045, depth);
   light *= 1.0 - 0.72 * uDim;
@@ -79,7 +79,7 @@ void main() {
     light = 0.4 * twinkle * uReveal;
   }
   if (fog > 0.5) {
-    size = min(420.0, uScale * 0.34 / depth);
+    size = min(300.0, uScale * 0.34 / depth);
     light = 0.05 * uReveal * (1.0 + uBeat * 0.9) * smoothstep(0.1, 0.5, depth) * (1.0 - 0.5 * uDim);
   }
   gl_PointSize = size * uRatio;

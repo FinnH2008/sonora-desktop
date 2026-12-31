@@ -3,6 +3,7 @@ import type { RoomRoute } from '../spoken/route.js';
 
 /** Worum es auf einer Platte geht; danach richtet sich ihre Hülle. */
 export type SleeveMotif =
+  | 'guide'
   | 'intake'
   | 'signal'
   | 'tube'
@@ -56,6 +57,47 @@ export interface NewsRecord {
  * fehl.
  */
 export const NEWS: readonly NewsRecord[] = [
+  {
+    version: '1.14',
+    title: 'Klarer und ruhiger',
+    date: '2026-12-31',
+    motif: 'guide',
+    sideA: [
+      {
+        since: '1.14.0',
+        title: 'Hilfe in der App',
+        text: 'Unter „Mehr“ findest du jetzt eine Seite, die alle Funktionen erklärt. Du kannst darin suchen.',
+      },
+      {
+        since: '1.14.0',
+        title: 'Nur Symbole',
+        text: 'Auf Wunsch stehen die Leiste unten und die Knöpfe zum Abspielen ohne Beschriftung. Du schaltest das beim Aussehen ein.',
+      },
+      {
+        since: '1.14.0',
+        title: 'Feuerwerk ausschalten',
+        text: 'Läuft Schnee oder Feuerwerk, gibt es oben rechts einen Knopf zum Ausschalten.',
+      },
+    ],
+    sideB: [
+      {
+        since: '1.14.0',
+        title: 'Verständliche Texte',
+        text: 'Überschriften und Hinweise sagen jetzt direkt, worum es geht.',
+      },
+      {
+        since: '1.14.0',
+        title: 'Ruhigere Galaxie',
+        text: 'Sie ruckelt weniger. Links stehen ruhige Titel, rechts energiegeladene.',
+      },
+      {
+        since: '1.14.0',
+        title: 'Brennen und Updates',
+        text: 'Das Menü zum Brennen ist übersichtlicher. Die Suche nach Updates zeigt jedes Mal ihr Ergebnis.',
+        only: 'desktop',
+      },
+    ],
+  },
   {
     version: '1.13',
     title: 'Aus dem Regal geholt',

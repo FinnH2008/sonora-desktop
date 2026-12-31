@@ -89,8 +89,8 @@ export interface DriveWords {
 
 /** Was der Brenner zu Titelnamen auf Audio-CDs sagt. */
 function describeNames(names: boolean | null | undefined): string {
-  if (names === true) return ', Titelnamen gehen';
-  if (names === false) return ', leider ohne Titelnamen';
+  if (names === true) return ', mit Titelnamen';
+  if (names === false) return ', ohne Titelnamen';
   return '';
 }
 
@@ -105,12 +105,12 @@ export function describeDrive(
     };
   }
   if (burner.drives === null) {
-    return { title: 'Ich suche deinen Brenner', hint: 'Einen Moment.' };
+    return { title: 'Brenner wird gesucht', hint: 'Einen Moment.' };
   }
   if (!drive) {
     return {
       title: 'Kein CD-Brenner gefunden',
-      hint: 'Ein Brenner am USB-Anschluss reicht völlig.',
+      hint: 'Ein Brenner mit USB-Anschluss genügt.',
     };
   }
   switch (drive.disc) {
@@ -122,7 +122,7 @@ export function describeDrive(
     case 'rewritable':
       return {
         title: 'CD-RW ist nicht leer',
-        hint: 'Ich leere sie vorher.',
+        hint: 'Sie wird vorher geleert.',
       };
     case 'used':
       return {

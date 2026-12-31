@@ -9,7 +9,7 @@ export interface MoodAura {
 const DEFAULT_AURA: MoodAura = {
   colors: ['#8a2f5c', '#3a2a7a', '#5a2340'],
   speedSeconds: 11,
-  reply: 'Ich höre zu.',
+  reply: 'Beschreibe deinen Wunsch.',
 };
 
 const MOODS: readonly { words: RegExp; aura: MoodAura }[] = [
@@ -18,7 +18,7 @@ const MOODS: readonly { words: RegExp; aura: MoodAura }[] = [
     aura: {
       colors: ['#2c5f8a', '#26406e', '#4a7f91'],
       speedSeconds: 15,
-      reply: 'Klingt nach Regenwetter.',
+      reply: 'Stimmung: regnerisch',
     },
   },
   {
@@ -26,7 +26,7 @@ const MOODS: readonly { words: RegExp; aura: MoodAura }[] = [
     aura: {
       colors: ['#e0402a', '#c4247c', '#f08a24'],
       speedSeconds: 3.5,
-      reply: 'Das geht nach vorn.',
+      reply: 'Stimmung: energiegeladen',
     },
   },
   {
@@ -34,7 +34,7 @@ const MOODS: readonly { words: RegExp; aura: MoodAura }[] = [
     aura: {
       colors: ['#c9772b', '#8f3d22', '#d9a441'],
       speedSeconds: 10,
-      reply: 'Das wird gemütlich.',
+      reply: 'Stimmung: gemütlich',
     },
   },
   {
@@ -42,7 +42,7 @@ const MOODS: readonly { words: RegExp; aura: MoodAura }[] = [
     aura: {
       colors: ['#e8b03a', '#3aa38f', '#e87a4a'],
       speedSeconds: 7,
-      reply: 'Klingt nach Sonne.',
+      reply: 'Stimmung: sonnig',
     },
   },
   {
@@ -50,7 +50,7 @@ const MOODS: readonly { words: RegExp; aura: MoodAura }[] = [
     aura: {
       colors: ['#3b2a8c', '#16245c', '#6a3a9c'],
       speedSeconds: 18,
-      reply: 'Eher was für die Nacht.',
+      reply: 'Stimmung: nächtlich',
     },
   },
   {
@@ -58,7 +58,7 @@ const MOODS: readonly { words: RegExp; aura: MoodAura }[] = [
     aura: {
       colors: ['#3f7d74', '#2c4f7a', '#6a8f7a'],
       speedSeconds: 16,
-      reply: 'Ganz ruhig also.',
+      reply: 'Stimmung: ruhig',
     },
   },
 ];
@@ -104,9 +104,9 @@ export function findKnownArtist(
 
 /** Kurze Antwort beim Tippen, damit man merkt, dass jemand zuhört. */
 export function replyTo(text: string, artistNames: readonly string[]): string {
-  if (text.trim().length < 3) return 'Ich bin ganz Ohr.';
+  if (text.trim().length < 3) return 'Beschreibe deinen Wunsch.';
   const artist = findKnownArtist(text, artistNames);
-  return artist ? `${artist} kenne ich.` : resolveMoodAura(text).reply;
+  return artist ? `Künstler erkannt: ${artist}` : resolveMoodAura(text).reply;
 }
 
 /** Je mehr Worte, desto besser der Empfang. */

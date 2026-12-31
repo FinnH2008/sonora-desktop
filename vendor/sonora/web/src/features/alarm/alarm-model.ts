@@ -115,13 +115,13 @@ export function outcomeNote(
   speaker: string,
 ): string | null {
   if (outcome === 'speaker_missing') {
-    return `Letztes Mal blieb es still: ${speaker} war nicht erreichbar.`;
+    return `Letzter Wecker ohne Ton: ${speaker} war nicht erreichbar.`;
   }
   if (outcome === 'failed') {
-    return `Letztes Mal blieb es still: ${speaker} hat die Musik nicht angenommen.`;
+    return `Letzter Wecker ohne Ton: ${speaker} hat die Musik nicht angenommen.`;
   }
   if (outcome === 'missed') {
-    return 'Letztes Mal blieb es still: Der Server war zur Weckzeit aus.';
+    return 'Letzter Wecker ohne Ton: Der Server war zur Weckzeit aus.';
   }
   return null;
 }

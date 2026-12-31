@@ -54,7 +54,7 @@ function useConnectionNote(connection: Connection | null): string | null {
     if (before === null || connection === null || before === connection) return;
     setNote(
       connection === 'lost'
-        ? 'Der Server ist weg. Du hörst jetzt aus deinem Koffer.'
+        ? 'Server nicht erreichbar. Die Wiedergabe läuft aus dem Koffer.'
         : connection === 'chosen'
           ? 'Offline-Modus: nur, was im Koffer liegt.'
           : 'Wieder verbunden.',
@@ -230,7 +230,7 @@ function Shell() {
       {state?.local?.broken ? (
         <main className="sh-app flex flex-col items-center justify-center gap-5 bg-[var(--st-bg)] px-8 text-center">
           <h1 className="text-[34px] font-bold tracking-tight">
-            Sonora kommt nicht in Gang
+            Sonora konnte nicht starten
           </h1>
           <p className="max-w-[46ch] text-[16px] leading-relaxed text-[var(--st-text-2)]">
             Deine Musik und deine Playlists sind noch da. Oft hilft ein neuer

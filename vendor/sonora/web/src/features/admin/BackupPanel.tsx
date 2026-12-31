@@ -83,7 +83,7 @@ function Rewinding({ backup, bootId }: { backup: Backup; bootId: string }) {
     <motion.div
       role="alertdialog"
       aria-modal="true"
-      aria-label="Sonora spult zurück"
+      aria-label="Sicherung wird wiederhergestellt"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ duration: 0.35 }}
@@ -112,7 +112,7 @@ function Rewinding({ backup, bootId }: { backup: Backup; bootId: string }) {
             ? `Das dauert länger als sonst. ${isStandalone() ? 'Beende die App und öffne sie noch einmal.' : 'Schau ins Protokoll des Containers oder lade die Seite neu.'}`
             : isRestarting
               ? 'Sonora startet neu, die App öffnet sich gleich von selbst.'
-              : 'Der jetzige Stand wird noch schnell gesichert. Lass die Seite offen.'}
+              : 'Der jetzige Stand wird vorher gesichert. Lass die Seite offen.'}
         </p>
       </div>
       {isLate ? (
@@ -198,7 +198,7 @@ function BackupSheet({
         open={asking === 'restore'}
         title={`Zurück zum Stand von ${backupTimeInText(backup.createdAt, now)}?`}
         description={`${isStandalone() ? 'Playlists, Favoriten und Verlauf' : 'Playlists, Favoriten, Verlauf und Konten'} sind dann wieder wie damals. Was ${missingSpan(backup.createdAt, now)} dazukam, fehlt, deine Musikdateien bleiben unberührt. Der jetzige Stand wird vorher gesichert. Sonora startet kurz neu${isStandalone() ? '' : ', vielleicht meldest du dich danach mit dem Passwort von damals an'}.`}
-        confirmLabel="Zurückspulen"
+        confirmLabel="Wiederherstellen"
         onCancel={() => {
           setAsking(null);
         }}
@@ -336,7 +336,7 @@ export function BackupPanel() {
   return (
     <div className="space-y-14">
       <section
-        aria-label="Kassettendeck"
+        aria-label="Stand der Sicherung"
         className="deck"
         data-working={isBusy}
       >
@@ -355,7 +355,7 @@ export function BackupPanel() {
                 }
                 title={
                   job || !latest
-                    ? 'Neue Aufnahme'
+                    ? 'Neue Sicherung'
                     : backupTime(latest.createdAt, new Date())
                 }
                 note={job || !latest ? '' : reasonOf(latest.reason).label}
@@ -424,7 +424,7 @@ export function BackupPanel() {
       <AdminBlock
         id="admin-backups"
         title="Regal"
-        hint="Tipp eine Kassette an, um zu ihr zurückzukehren. Vor jedem Update legt Sonora von selbst eine hinein."
+        hint="Tippe auf eine Sicherung, um diesen Stand wiederherzustellen. Vor jedem Update legt Sonora automatisch eine an."
       >
         {data.backups.length > 0 ? (
           <Shelf backups={data.backups} onOpen={setOpenId} />
@@ -437,8 +437,8 @@ export function BackupPanel() {
 
       <AdminBlock
         id="admin-backup-move"
-        title="Aufheben und umziehen"
-        hint="Lade ab und zu eine Kassette herunter. Geht der Datenträger kaputt, hilft nur, was woanders liegt."
+        title="Sicherungen herunterladen"
+        hint="Lade regelmäßig eine Sicherung herunter. Fällt der Datenträger aus, hilft nur eine Kopie an einem anderen Ort."
       >
         <div className="space-y-4">
           <p className="max-w-[60ch] text-[16px]">
@@ -451,9 +451,9 @@ export function BackupPanel() {
             <span className="font-semibold [overflow-wrap:anywhere] text-[var(--st-text)]">
               {data.directory}
             </span>
-            . Auf einem neuen {isStandalone() ? 'Computer' : 'Server'} holst du
-            hier eine heruntergeladene Kassette ins Regal und spielst sie
-            zurück.
+            . Auf einem neuen {isStandalone() ? 'Computer' : 'Server'} lädst du
+            hier eine heruntergeladene Sicherung hoch und stellst sie wieder
+            her.
           </p>
           <input
             ref={fileInput}

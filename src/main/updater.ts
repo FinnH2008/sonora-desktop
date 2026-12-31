@@ -83,6 +83,7 @@ export class Updater {
     progress: 0,
     notes: [],
     problem: null,
+    checkedAt: null,
   };
   private file: string | null = null;
   private looking: Promise<void> | null = null;
@@ -98,6 +99,8 @@ export class Updater {
       fetch: FetchLike;
       isAutomatic: () => boolean;
       onChange: () => void;
+      /** So lange bleibt die Suche mindestens zu sehen. */
+      showForMs?: number;
     },
   ) {}
 
@@ -140,6 +143,9 @@ export class Updater {
     if (before.status !== 'ready') {
       this.set({ status: 'checking', problem: null });
     }
+    const seen = new Promise<void>((resolve) => {
+      setTimeout(resolve, this.options.showForMs ?? 0);
+    });
     try {
       const response = await this.options.fetch(feed, {
         headers: { accept: 'application/vnd.github+json' },
@@ -151,6 +157,8 @@ export class Updater {
       });
       if (!response.ok) throw new TypeError(String(response.status));
       const offer = readOffer(await response.json(), kind);
+      await seen;
+      this.set({ checkedAt: Date.now() });
       if (!offer || !isNewer(offer.version, version)) {
         await fs.promises.rm(directory, { recursive: true, force: true });
         this.file = null;
@@ -171,6 +179,7 @@ export class Updater {
     } catch (error) {
       if (this.abort.signal.aborted) return;
       console.warn('Kein Update möglich:', error);
+      await seen;
       // Eine fertige Fassung bleibt gültig, auch wenn GitHub gerade schweigt.
       if (before.status === 'ready') {
         this.set(before);

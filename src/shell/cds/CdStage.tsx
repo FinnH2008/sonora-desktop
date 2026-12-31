@@ -351,7 +351,7 @@ export function CdStage({
 
       <MusicPicker
         open={isPicking && !job}
-        title={draft ? 'Musik dazulegen' : 'Was soll auf die CD?'}
+        title={draft ? 'Musik dazulegen' : 'Musik für die CD auswählen'}
         taken={taken}
         onProblem={onProblem}
         onAskAi={draft ? undefined : askAi}

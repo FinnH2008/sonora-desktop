@@ -137,7 +137,7 @@ export function MixStage({
             exit={{ opacity: 0 }}
             className="absolute inset-x-6 bottom-6 text-center text-[15px]"
           >
-            Tippe unten auf Cover, sie kommen in die Umlaufbahn.
+            Tippe unten auf Cover, um sie hinzuzufügen.
           </motion.p>
         ) : null}
       </AnimatePresence>

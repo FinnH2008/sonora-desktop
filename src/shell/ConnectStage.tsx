@@ -106,7 +106,7 @@ export function ConnectStage({ state }: { state: DesktopState }) {
           {...rise(0.1)}
           className="st-display text-[clamp(38px,4.6vw,62px)] font-semibold leading-[0.98]"
         >
-          Wo steht deine Musik?
+          Musikquelle wählen
         </motion.h1>
         <motion.p
           {...rise(0.2)}

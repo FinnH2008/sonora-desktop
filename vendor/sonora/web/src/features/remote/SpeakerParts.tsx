@@ -176,13 +176,13 @@ export function VolumeRing({
 export function ScanNote({ className = '' }: { className?: string }) {
   const { isScanning, scanOutcome, renderers } = useUpnpCast();
   const text = isScanning
-    ? 'Ich höre mich im Heimnetz um.'
+    ? 'Lautsprecher werden gesucht …'
     : scanOutcome === 'found'
       ? renderers.length === 1
         ? 'Ein Lautsprecher gefunden.'
         : `${String(renderers.length)} Lautsprecher gefunden.`
       : scanOutcome === 'none'
-        ? 'Kein Lautsprecher hat sich gemeldet. Ist er an und im selben WLAN wie Sonora?'
+        ? 'Kein Lautsprecher gefunden. Prüfe, ob er eingeschaltet und im selben WLAN wie Sonora ist.'
         : null;
   return (
     <p role="status" className={`text-[15px] ${className}`.trim()}>

@@ -68,7 +68,11 @@ describe('Was unter den Röhren steht', () => {
     const installed = { installed: ['gemma-e2b' as const] };
     expect(
       readoutFor(state({ ...installed, mind: 'thinking' }), recommended),
-    ).toMatchObject({ title: 'Denkt nach', action: 'none', canRemove: true });
+    ).toMatchObject({
+      title: 'Antwort wird berechnet',
+      action: 'none',
+      canRemove: true,
+    });
     expect(
       readoutFor(state({ ...installed, place: 'server' }), recommended),
     ).toMatchObject({ title: 'Empfohlen', action: 'use' });

@@ -134,7 +134,7 @@ export function SleepSheet({
     <Sheet
       open={open}
       onClose={onClose}
-      title="Licht aus"
+      title="Schlaf-Timer"
       subtitle="Zum Schluss wird es langsam leiser."
       size="sm"
     >
@@ -152,7 +152,7 @@ export function SleepSheet({
                 choose(null);
               }}
             >
-              Licht anlassen
+              Timer ausschalten
             </Button>
           </div>
         ) : null}

@@ -362,7 +362,7 @@ export function PlaylistDetail({
           <SheetAction
             icon={<MagicEyeIcon size={20} />}
             label="Mit der KI weiterarbeiten"
-            hint="Sag einfach, was anders werden soll"
+            hint="Beschreibe die gewünschte Änderung"
             onClick={() => {
               setMoreOpen(false);
               onRefine();

@@ -33,14 +33,14 @@ import { useUpnpCast } from './UpnpCastContext.js';
 /** Zeit, in der man sieht, wie die Musik ankommt, bevor das Blatt zugeht. */
 const CLOSE_AFTER_MS = 900;
 
-/** Wo spielt die Musik? Dieses Gerät oder ein Lautsprecher im Haus. */
+/** Lautsprecher wählen Dieses Gerät oder ein Lautsprecher im Haus. */
 export function CastSheet({ isAdmin }: { isAdmin: boolean }) {
   const { isDrawerOpen, closeCastDrawer, pendingTarget } = useUpnpCast();
   return (
     <Sheet
       open={isDrawerOpen}
       onClose={closeCastDrawer}
-      title="Wo spielt die Musik?"
+      title="Lautsprecher wählen"
       {...(pendingTarget
         ? {
             subtitle: `${pendingTarget.label}, ${
@@ -195,7 +195,7 @@ function CastPanel({
                   name={device.friendlyName}
                   hint={
                     isMoving
-                      ? 'Musik ist unterwegs'
+                      ? 'Musik wird übertragen'
                       : describeSpeaker(seen, seen !== null)
                   }
                   picture={

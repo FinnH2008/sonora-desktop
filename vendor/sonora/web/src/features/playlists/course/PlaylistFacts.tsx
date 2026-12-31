@@ -115,7 +115,7 @@ function Artists({ groups, filter, onFilter }: PickProps) {
     .slice(0, MAX_ARTISTS);
   const others = groups.length - shown.length;
   return (
-    <Fact title="Wer dabei ist">
+    <Fact title="Künstler">
       <div className="mt-2 flex-1">
         {shown.map((group, index) => {
           const isActive = isSameFilter(filter, group);

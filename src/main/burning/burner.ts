@@ -70,7 +70,7 @@ const PROBLEMS: Record<string, string> = {
   C0AA0406: 'Mit dieser CD kann das Laufwerk nichts anfangen.',
   C0AA0607: 'Dafür braucht es eine leere CD-R oder CD-RW.',
   'no-audio':
-    'Ich finde keine Musik-CD. Leg eine ein und versuch es noch einmal.',
+    'Keine Musik-CD gefunden. Leg eine ein und versuch es noch einmal.',
   unreadable:
     'Diese CD lässt sich nicht sauber lesen. Mach sie vorsichtig sauber. Ist sie kopiergeschützt, darf und kann Sonora sie nicht kopieren.',
   unstable:

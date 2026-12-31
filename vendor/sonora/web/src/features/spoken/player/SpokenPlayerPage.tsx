@@ -153,9 +153,7 @@ function Stage({
         </button>
         <Lamp
           light={light}
-          label={
-            sleep ? 'Licht aus: Timer läuft' : 'An der Kette ziehen: Licht aus'
-          }
+          label={sleep ? 'Schlaf-Timer läuft' : 'Schlaf-Timer stellen'}
           onPull={() => {
             setSheet('sleep');
           }}
@@ -318,7 +316,7 @@ function Stage({
                 ? `${String(Math.max(1, Math.ceil((sleep.until - now) / 60_000)))} Min.`
                 : sleep
                   ? 'Kapitelende'
-                  : 'Licht aus'
+                  : 'Schlaf-Timer'
             }
             hint="Schlaf-Timer"
             onClick={() => {

@@ -296,7 +296,7 @@ export function HomeCatalogView(props: CatalogSharedProps) {
     queryFn: () => sonoraApi.listHistory(30),
   });
 
-  // Discovery Hubs: Stimmungs-Stationen, Dekaden-Zeitreise, Vergessene Schätze & Sammlungen
+  // Discovery Hubs: Stimmungs-Stationen, Dekaden-Zeitreise, Lange nicht gehört & Sammlungen
   const discoveryQuery = useQuery({
     queryKey: ['catalog', 'discover', 'hubs', props.libraryId ?? 'all'],
     queryFn: () => sonoraApi.getDiscoveryHubs(props.libraryId),
@@ -766,11 +766,11 @@ export function HomeCatalogView(props: CatalogSharedProps) {
 
       {forgottenGems.length > 0 ? (
         <Shelf
-          title="Vergessene Schätze"
+          title="Lange nicht gehört"
           actionLabel="Abspielen"
           onAction={() => {
             player.playTrackList(forgottenGems, 0, metaByTrackId);
-            pushToast('Mix „Vergessene Schätze“ gestartet', 'success');
+            pushToast('Mix „Lange nicht gehört“ gestartet', 'success');
           }}
         >
           {forgottenGems.slice(0, 12).map((gem, idx) => (

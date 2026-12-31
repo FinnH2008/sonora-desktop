@@ -74,7 +74,7 @@ export const FILTER_WORLDS: readonly FilterWorld[] = [
     name: 'Nightcore',
     shortName: 'Nightcore',
     tagline: 'Schnell und hell',
-    description: 'Schneller und höher. Lichtstreifen jagen über das Cover.',
+    description: 'Schneller und höher. Lichtstreifen laufen über das Cover.',
     tint: '#7FE8FF',
     auraA: '#0E2438',
     auraB: '#C23D9E',
@@ -88,7 +88,7 @@ export const FILTER_WORLDS: readonly FilterWorld[] = [
     shortName: 'Lo-Fi',
     tagline: 'Warm, mit Rauschen',
     description:
-      'Bandeiern, Knistern, weiche Höhen. Das Cover rauscht und leiert mit.',
+      'Bandeiern, Knistern, weiche Höhen. Das Cover zeigt Bildrauschen.',
     tint: '#F2C27A',
     auraA: '#2A1E12',
     auraB: '#6B4A22',
@@ -116,7 +116,7 @@ export const FILTER_WORLDS: readonly FilterWorld[] = [
     shortName: 'Bass',
     tagline: 'Mehr Druck',
     description:
-      'Mehr Fundament, kontrolliert durch einen Kompressor. Jeder Schlag stößt das Cover an.',
+      'Mehr Fundament, kontrolliert durch einen Kompressor. Das Cover bewegt sich im Takt.',
     tint: '#FF8A62',
     auraA: '#2A1210',
     auraB: '#8C2A1A',
@@ -130,7 +130,7 @@ export const FILTER_WORLDS: readonly FilterWorld[] = [
     shortName: 'Vaporwave',
     tagline: 'Schwebend',
     description:
-      'Verlangsamt und schwebend. Der Chorus spaltet das Cover in Farbschichten.',
+      'Verlangsamt mit Chorus. Das Cover wird in Farbschichten dargestellt.',
     tint: '#FF9BE9',
     auraA: '#2A1438',
     auraB: '#1A6A8C',
@@ -144,7 +144,7 @@ export const FILTER_WORLDS: readonly FilterWorld[] = [
     shortName: 'Wasser',
     tagline: 'Gedämpft',
     description:
-      'Alles klingt wie unter der Oberfläche. Licht bricht sich, Blasen steigen auf.',
+      'Alles klingt wie unter der Oberfläche. Mit Unterwasser-Animation.',
     tint: '#8FF0FF',
     auraA: '#06242E',
     auraB: '#0E5A6A',
@@ -172,7 +172,7 @@ export const FILTER_WORLDS: readonly FilterWorld[] = [
     shortName: 'Halle',
     tagline: 'Weit und tief',
     description:
-      'Großer Raum mit langem Nachhall. Das Cover rückt auf die Bühne, Licht fällt von oben.',
+      'Großer Raum mit langem Nachhall. Mit Bühnenlicht auf dem Cover.',
     tint: '#FFE6B8',
     auraA: '#1A160E',
     auraB: '#5A4A2A',
@@ -185,7 +185,7 @@ export const FILTER_WORLDS: readonly FilterWorld[] = [
     name: 'Karaoke',
     shortName: 'Karaoke',
     tagline: 'Stimme leiser',
-    description: 'Die Stimme tritt zurück, der Songtext tritt nach vorn.',
+    description: 'Die Stimme wird leiser, der Songtext wird hervorgehoben.',
     tint: '#F4F4F2',
     auraA: '#14141E',
     auraB: '#3A2A5A',

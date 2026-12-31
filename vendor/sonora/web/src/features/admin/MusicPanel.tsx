@@ -662,7 +662,7 @@ export function MusicPanel() {
                 </Button>
               </div>
               <Disclosure
-                title="Musik liegt woanders?"
+                title="Anderer Speicherort"
                 summary="Speicherort als Umgebungsvariable eintragen"
               >
                 <FolderGuide />

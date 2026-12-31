@@ -137,7 +137,7 @@ export async function downloadPinned(
       if (isDiskFull(error)) {
         throw new DesktopError(
           'DISK_FULL',
-          'Auf der Festplatte ist kein Platz mehr. Mach etwas frei, dann geht es genau hier weiter.',
+          'Auf der Festplatte ist kein Platz mehr. Gib Speicher frei, dann wird der Download fortgesetzt.',
         );
       }
       const isDamaged = error instanceof ChecksumError;
@@ -152,8 +152,8 @@ export async function downloadPinned(
         throw new DesktopError(
           'DOWNLOAD',
           isDamaged
-            ? 'Die Datei kam beschädigt an. Versuch es später noch einmal.'
-            : 'Die Verbindung ist abgerissen. Was schon da ist, bleibt liegen.',
+            ? 'Die Datei wurde beschädigt übertragen. Versuch es später noch einmal.'
+            : 'Die Verbindung ist abgerissen. Der bisherige Download bleibt gespeichert.',
           503,
           { cause: error },
         );

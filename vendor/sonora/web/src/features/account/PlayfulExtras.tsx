@@ -39,8 +39,8 @@ export function PlayfulExtras({
       <div>
         <Switch
           checked={prefs.seasonalEffects}
-          label="Besondere Tage"
-          description="Auf „Jetzt hören“ und im Player: Schnee zu Weihnachten, Feuerwerk im Takt zu Silvester"
+          label="Schnee und Feuerwerk"
+          description="An Weihnachten fällt Schnee, an Silvester gibt es Feuerwerk. Sichtbar auf „Jetzt hören“ und im Player."
           onChange={(seasonalEffects) => {
             onChange({ seasonalEffects });
           }}
@@ -64,6 +64,14 @@ export function PlayfulExtras({
           </Button>
         </div>
       </div>
+      <Switch
+        checked={prefs.compactControls}
+        label="Nur Symbole"
+        description="Die Leiste unten und die Knöpfe zum Abspielen zeigen keine Beschriftung. Oben rechts stehen die Knöpfe in einer gemeinsamen Pille."
+        onChange={(compactControls) => {
+          onChange({ compactControls });
+        }}
+      />
       <Switch
         checked={prefs.pullToRefresh}
         label="Saiten ziehen"

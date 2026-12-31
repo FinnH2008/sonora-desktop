@@ -83,7 +83,7 @@ async function load(query: string, signal: AbortSignal): Promise<Pick[]> {
         kind: 'favorites',
         id: '',
         title: 'Favoriten',
-        subtitle: 'Alles mit Herz',
+        subtitle: 'Alle Favoriten',
         cover: null,
       },
       ...lists,
@@ -223,14 +223,14 @@ export function MusicPicker({
               Von der KI zusammenstellen
             </span>
             <span className="block text-[13.5px] text-[var(--st-text-2)]">
-              Sag ihr, was auf die Scheibe soll
+              Musik für die CD beschreiben
             </span>
           </span>
         </motion.button>
       ) : null}
       {picks?.length === 0 ? (
         <p className="py-10 text-center text-[15px] text-[var(--st-text-2)]">
-          Dazu finde ich nichts.
+          Keine Treffer.
         </p>
       ) : null}
       <ul className="min-h-[46vh]">

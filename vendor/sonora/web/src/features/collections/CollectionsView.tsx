@@ -97,11 +97,11 @@ export function CollectionsView({
             <CollectionFan cards={[]} max={3} spread={42} />
           </div>
           <h2 className="st-display text-[24px] font-bold">
-            Leg dir einen Fächer an
+            Noch keine Sammlung
           </h2>
           <p className="max-w-[38ch] text-[15px] leading-relaxed text-[var(--st-text-2)]">
-            Eine Sammlung hält Alben, Künstler und einzelne Titel zusammen, die
-            für dich zusammengehören.
+            In einer Sammlung kannst du Alben, Künstler und einzelne Titel
+            gemeinsam ablegen.
           </p>
           <Button
             variant="primary"

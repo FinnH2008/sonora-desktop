@@ -339,7 +339,7 @@ export function SignalPathSheet({
 
       {speakerName ? (
         <p className="mt-4 text-[15px] text-[var(--st-text-2)]">
-          {`${speakerName} holt sich die Musik selbst vom Server. Filter, Tempo und Übergänge gibt es nur auf diesem Gerät.`}
+          {`${speakerName} lädt die Musik direkt vom Server. Filter, Tempo und Übergänge gibt es nur auf diesem Gerät.`}
         </p>
       ) : (
         <>

@@ -293,7 +293,7 @@ export function describeTempo(stops: readonly CourseStop[]): string {
     return `Steigert sich zur Mitte und klingt ruhig aus, ${range}`;
   }
   if (start - middle > clear && end - middle > clear) {
-    return `Holt in der Mitte Luft und zieht dann wieder an, ${range}`;
+    return `Wird in der Mitte ruhiger und dann wieder schneller, ${range}`;
   }
   if (end - start > clear) return `Wird nach und nach schneller, ${range}`;
   if (start - end > clear) return `Kommt nach und nach zur Ruhe, ${range}`;

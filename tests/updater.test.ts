@@ -125,6 +125,19 @@ describe('Neue Fassungen', () => {
     expect(after.state.status).toBe('current');
     expect(fs.existsSync(path.join(directory, 'updates'))).toBe(false);
   });
+
+  it('lässt sich beliebig oft von Hand anstoßen', async () => {
+    release = makeRelease('1.1.0');
+    const same = updater();
+    await same.look();
+    const first = same.state.checkedAt ?? 0;
+    expect(first).toBeGreaterThan(0);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    await same.look();
+    expect(same.state.status).toBe('current');
+    expect(same.state.checkedAt).toBeGreaterThan(first);
+    expect(requests).toHaveLength(2);
+  });
 });
 
 describe('Einspielen', () => {

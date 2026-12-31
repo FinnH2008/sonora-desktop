@@ -233,7 +233,7 @@ export function PlaylistTalk({
         onClose={() => {
           setChooseOpen(false);
         }}
-        title="Wie sichern?"
+        title="Speichern"
       >
         {savedAs && !isFirst ? (
           <SheetAction

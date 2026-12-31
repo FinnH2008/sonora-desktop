@@ -25,12 +25,12 @@ const SPOILING: BurnPhase[] = ['erasing', 'starting', 'burning', 'closing'];
 // Beim Prüfen ist die CD fertig: Abbrechen kostet nur die Prüfung.
 
 const HEADLINES: Record<BurnPhase, string> = {
-  loading: 'Ich hole deine Titel',
-  erasing: 'Die CD-RW wird leer',
-  starting: 'Der Laser stellt sich ein',
+  loading: 'Titel werden geladen',
+  erasing: 'CD-RW wird geleert',
+  starting: 'Laser wird kalibriert',
   burning: '',
-  closing: 'Noch der Abschluss',
-  checking: 'Ich lese die CD zurück',
+  closing: 'CD wird abgeschlossen',
+  checking: 'CD wird geprüft',
   waiting: 'Leg den nächsten Rohling ein',
   done: 'Fertig',
   failed: 'Das hat nicht geklappt',

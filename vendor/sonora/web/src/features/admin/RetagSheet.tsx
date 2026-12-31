@@ -6,11 +6,11 @@ type RetagStatus = Pick<EnrichmentStatus, 'albums'>;
 const STEPS = [
   {
     title: 'Dateien lesen',
-    text: 'Titel, Künstler, Cover und Kennungen kommen frisch aus deinen Dateien.',
+    text: 'Titel, Künstler, Cover und Kennungen werden neu aus deinen Dateien gelesen.',
   },
   {
     title: 'Alben zusammenführen',
-    text: 'Was in Teile zerfallen ist, wird wieder ein Album. Sampler erkennt Sonora an ihren Künstlern.',
+    text: 'Aufgeteilte Alben werden wieder zusammengeführt. Sampler erkennt Sonora an ihren Künstlern.',
   },
   {
     title: 'Mit MusicBrainz vergleichen',

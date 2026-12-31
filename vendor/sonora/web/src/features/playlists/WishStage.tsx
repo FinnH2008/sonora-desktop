@@ -108,8 +108,8 @@ function useSteps(isRunning: boolean): number {
 }
 
 const STATUS: Readonly<Record<WishPhase, string>> = {
-  waking: 'Wacht auf',
-  reading: 'Liest deinen Wunsch',
+  waking: 'Modell wird geladen',
+  reading: 'Anfrage wird gelesen',
   choosing: 'Stellt die Reihenfolge zusammen',
 };
 

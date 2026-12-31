@@ -25,7 +25,7 @@ export const TOUR_CHAPTERS: readonly { id: TourChapterId; title: string }[] = [
   { id: 'player', title: 'Der Player' },
   { id: 'sound', title: 'Klang' },
   { id: 'house', title: 'Zusammen hören' },
-  { id: 'you', title: 'Deins daraus machen' },
+  { id: 'you', title: 'Anpassen' },
 ];
 
 export interface TourStep {
@@ -83,7 +83,7 @@ function librarySteps(hasKeyboard: boolean, hasMusic: boolean): TourStep[] {
         id: 'galaxy',
         chapter: 'library',
         title: 'Die Galaxie',
-        text: 'Jeder Titel ist ein Stern. Was ähnlich klingt, liegt nah beieinander. Zieh dich durch den Himmel und tippe einen Stern an, um ihn zu hören.',
+        text: 'Jeder Titel ist ein Stern. Was ähnlich klingt, liegt nah beieinander. Verschiebe die Ansicht und tippe auf einen Stern, um den Titel zu hören.',
         stage: 'pages',
         page: 'galaxy',
         showsPage: true,
@@ -148,7 +148,7 @@ function playerSteps(hasLyrics: boolean): TourStep[] {
       id: 'wave',
       chapter: 'player',
       target: 'player-wave',
-      title: 'Das ist dein Lied',
+      title: 'Die Wellenform',
       text: 'Die Wellenform zeigt, wo es laut und wo es leise wird. So findest du den Refrain mit einem Blick.',
       tryIt: 'Probier es: Tippe irgendwo in die Welle.',
       stage: 'player',
@@ -175,7 +175,7 @@ function playerSteps(hasLyrics: boolean): TourStep[] {
       id: 'look',
       chapter: 'player',
       target: 'player-look',
-      title: 'Sieh ihn, wie du magst',
+      title: 'Aussehen wählen',
       text: 'Hier wählst du das Aussehen: Cover, Plattenspieler, Spektrum, eine Kugel, einen Receiver oder ein Tischradio. Alle bewegen sich zur Musik.',
       stage: 'player',
     },
@@ -242,8 +242,8 @@ function soundSteps(hasSpeaker: boolean): TourStep[] {
       chapter: 'sound',
       target: 'lab-worlds',
       title: 'Zwölf Filterwelten',
-      text: 'Dein Lied ist gerade unter Wasser getaucht. Jede Welt verändert den Klang und taucht den ganzen Player in ihre Stimmung.',
-      tryIt: 'Probier es: Tippe eine andere Welt an.',
+      text: 'Gerade ist der Unterwasser-Filter aktiv. Jeder Filter verändert den Klang und das Aussehen des Players.',
+      tryIt: 'Probier es: Tippe einen anderen Filter an.',
       stage: 'lab',
       sound: 'underwater',
     },
@@ -251,8 +251,8 @@ function soundSteps(hasSpeaker: boolean): TourStep[] {
       id: 'lab-pad',
       chapter: 'sound',
       target: 'lab-pad',
-      title: 'Den Klang anfassen',
-      text: 'Der Punkt auf dem Cover formt die Welt: Jede Richtung verändert etwas anderes.',
+      title: 'Klang direkt anpassen',
+      text: 'Der Punkt auf dem Cover stellt den Filter ein: Jede Richtung verändert etwas anderes.',
       tryIt: 'Probier es: Zieh den Punkt herum.',
       stage: 'lab',
       sound: 'underwater',
@@ -292,8 +292,8 @@ export function tourSteps(situation: TourSituation): TourStep[] {
     {
       id: 'welcome',
       chapter: 'start',
-      title: 'Schön, dass du da bist',
-      text: 'Ich führe dich einmal durch alles, was Sonora kann. Du kannst jederzeit aufhören oder gleich zu dem springen, was dich interessiert.',
+      title: 'Willkommen',
+      text: 'Dieser Rundgang zeigt dir alles, was Sonora kann. Du kannst jederzeit aufhören oder gleich zu dem springen, was dich interessiert.',
       stage: 'pages',
       page: 'overview',
     },
@@ -310,7 +310,7 @@ export function tourSteps(situation: TourSituation): TourStep[] {
       id: 'tabs',
       chapter: 'start',
       target: 'dock',
-      title: 'Vier Wege',
+      title: 'Vier Bereiche',
       text: 'Jetzt hören, Mediathek, Suche und Mehr. Von hier kommst du überall hin.',
       stage: 'pages',
       page: 'overview',
@@ -321,7 +321,7 @@ export function tourSteps(situation: TourSituation): TourStep[] {
     steps.push({
       id: 'no-music',
       chapter: 'player',
-      title: 'Noch ist es still',
+      title: 'Noch keine Musik',
       text: isAdmin
         ? 'Unter „Mehr“ und dann „Verwaltung“ verbindest du deinen Musikordner. Schau den Rundgang danach noch einmal an, dann zeigt er dir auch Player und Klang.'
         : 'Sobald Musik da ist, lohnt sich der Rundgang noch einmal. Dann zeigt er dir auch Player und Klang.',
@@ -332,8 +332,8 @@ export function tourSteps(situation: TourSituation): TourStep[] {
     steps.push({
       id: 'play',
       chapter: 'player',
-      title: 'Und jetzt mit Musik',
-      text: 'Der Player ist das Herz von Sonora. Am besten siehst und hörst du ihn, wenn etwas läuft.',
+      title: 'Der Player mit Musik',
+      text: 'Den Player siehst du am besten, während Musik läuft.',
       stage: 'pages',
       page: 'overview',
       playsMusic: true,
@@ -347,7 +347,7 @@ export function tourSteps(situation: TourSituation): TourStep[] {
       title: 'Auf einen Lautsprecher',
       text: hasSpeaker
         ? 'Deine Musik läuft gerade dort, und dieser Player ist die Fernbedienung. Tippe hier und wähle „Dieses Gerät“, um sie an derselben Stelle zurückzuholen.'
-        : 'Wähle hier einen Lautsprecher in deinem WLAN, und die Musik zieht an derselben Stelle dorthin um. Der Player wird dann zur Fernbedienung, mit Lautstärke. „Dieses Gerät“ holt sie zurück.',
+        : 'Wähle hier einen Lautsprecher in deinem WLAN, und die Wiedergabe wechselt an derselben Stelle dorthin. Der Player wird dann zur Fernbedienung, mit Lautstärke. „Dieses Gerät“ holt sie zurück.',
       stage: 'player',
     });
   }
@@ -356,7 +356,7 @@ export function tourSteps(situation: TourSituation): TourStep[] {
       id: 'party',
       chapter: 'house',
       title: 'Party',
-      text: 'Starte eine Party und zeig den Code, der im Cover steckt. Gäste scannen ihn, wünschen sich Lieder, stimmen ab und schicken Reaktionen. Ganz ohne Konto.',
+      text: 'Starte eine Party und zeige den Code im Cover. Gäste scannen ihn, wünschen sich Lieder, stimmen ab und schicken Reaktionen. Ganz ohne Konto.',
       stage: 'pages',
       page: 'jam',
       showsPage: true,
@@ -367,7 +367,7 @@ export function tourSteps(situation: TourSituation): TourStep[] {
       id: 'radio',
       chapter: 'house',
       title: 'Radio',
-      text: 'Sender aus der ganzen Welt. Such nach Name oder Richtung, speichere deine liebsten und dreh dann am Regler durch sie hindurch.',
+      text: 'Sender aus der ganzen Welt. Such nach Name oder Richtung, speichere deine liebsten und wechsle mit dem Regler zwischen ihnen.',
       stage: 'pages',
       page: 'radio',
       showsPage: true,
@@ -393,7 +393,7 @@ export function tourSteps(situation: TourSituation): TourStep[] {
     {
       id: 'account',
       chapter: 'you',
-      title: 'So, wie du es magst',
+      title: 'Persönliche Einstellungen',
       text: 'Farbe, Logo und Aussehen des Players, die Wischgesten in Listen und kleine Spielereien stellst du hier ein. Hier verbindest du auch andere Musik-Apps.',
       stage: 'pages',
       page: 'account',
@@ -416,8 +416,8 @@ export function tourSteps(situation: TourSituation): TourStep[] {
       id: 'spoken',
       chapter: 'you',
       target: 'spoken-room',
-      title: 'Eine Tür weiter',
-      text: 'Hinter dieser Tür liegt Kopfkino: Podcasts und Hörbücher in einem eigenen Raum. Ein Knopf bringt dich jederzeit zurück zur Musik.',
+      title: 'Podcasts und Hörbücher',
+      text: 'Kopfkino ist der eigene Bereich für Podcasts und Hörbücher. Ein Knopf bringt dich jederzeit zurück zur Musik.',
       stage: 'more',
     },
     {
@@ -431,8 +431,8 @@ export function tourSteps(situation: TourSituation): TourStep[] {
     {
       id: 'end',
       chapter: 'you',
-      title: 'Viel Freude damit',
-      text: 'Jetzt kennst du dich aus. Leg etwas auf.',
+      title: 'Ende des Rundgangs',
+      text: 'Du kennst jetzt die wichtigsten Funktionen.',
       stage: 'pages',
       page: 'overview',
     },

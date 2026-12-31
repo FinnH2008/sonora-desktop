@@ -47,7 +47,8 @@ export function StartPanel({
         Party
       </h1>
       <p className="mt-2 max-w-[34ch] text-[17px] text-[#f4f4f2]/80">
-        Alle wünschen sich Musik vom eigenen Handy. Du hast das letzte Wort.
+        Alle wünschen sich Musik vom eigenen Handy. Du entscheidest, was
+        gespielt wird.
       </p>
       <form
         data-theme="dark"
@@ -92,7 +93,7 @@ export function StartPanel({
           {party.isRestoring
             ? 'Deine Party wird geladen'
             : isStarting
-              ? 'Licht geht an'
+              ? 'Wird gestartet'
               : 'Party starten'}
         </motion.button>
       </form>
@@ -151,7 +152,7 @@ export function PartyEntrances({
           />
         ) : sessions.length === 0 ? (
           <p className="mt-3 text-[15px] text-[var(--st-text-2)]">
-            {isLoading ? 'Wird geladen' : 'Noch nichts los. Fang du an.'}
+            {isLoading ? 'Wird geladen' : 'Noch keine Party. Starte die erste.'}
           </p>
         ) : (
           <ul className="mt-2">

@@ -500,7 +500,7 @@ function AlarmEditor({
 
         <section aria-labelledby="alarm-rise" className="space-y-4">
           <h2 id="alarm-rise" className="st-display text-[22px] font-bold">
-            So wird es lauter
+            Lautstärkeverlauf
           </h2>
           <SunriseCurve volume={draft.volume} fadeMinutes={draft.fadeMinutes} />
           <Slider

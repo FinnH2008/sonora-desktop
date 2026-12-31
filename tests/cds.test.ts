@@ -147,7 +147,7 @@ describe('Die Worte am Brenntisch', () => {
   it('nimmt das Laufwerk mit dem Rohling', () => {
     expect(pickDrive(burner(['empty', 'blank']))?.id).toBe('1');
     expect(pickDrive(burner([]))).toBeNull();
-    expect(describeDrive(burner(null), null).title).toMatch(/suche/);
+    expect(describeDrive(burner(null), null).title).toMatch(/gesucht/);
     expect(describeDrive(burner([]), null).hint).toMatch(/USB/);
   });
 

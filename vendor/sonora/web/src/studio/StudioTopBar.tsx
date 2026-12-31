@@ -8,6 +8,7 @@ import { type ReactNode, useState } from 'react';
 import type { LiveIngestStatusPillInfo } from '../features/shell/StudioShellChrome.js';
 import { BackIcon, CommandIcon, ForwardIcon, SyncIcon } from './icons.js';
 import { SPRING } from './motion.js';
+import { useUiPrefs } from './ui-prefs.js';
 
 export interface StudioTopBarProps {
   /** Die Ansicht darunter ist immer dunkel, auch im hellen Modus. */
@@ -115,6 +116,7 @@ export function StudioTopBar({
   onQuickSync,
   ingestStatus,
 }: StudioTopBarProps) {
+  const { compactControls } = useUiPrefs();
   const { scrollY } = useScroll();
   const [scrolled, setScrolled] = useState(false);
   const [titleVisible, setTitleVisible] = useState(false);
@@ -209,72 +211,80 @@ export function StudioTopBar({
           ) : null}
         </AnimatePresence>
 
-        {isAdmin ? (
-          <div className="relative">
-            <IconButton
-              label="Mediathek abgleichen"
-              onClick={onQuickSync}
-              disabled={isSyncing}
-            >
-              <span
-                className="flex"
-                style={{
-                  animation:
-                    isSyncing || ingest.active
-                      ? 'st-spin 1.1s linear infinite'
-                      : undefined,
-                }}
-              >
-                <SyncIcon size={20} />
-              </span>
-            </IconButton>
-            {ingest.active && ingest.ratio > 0 ? (
-              <svg
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 -rotate-90"
-                viewBox="0 0 40 40"
-              >
-                <circle
-                  cx="20"
-                  cy="20"
-                  r="17"
-                  fill="none"
-                  stroke="var(--st-accent)"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeDasharray={ringCircumference}
-                  strokeDashoffset={ringCircumference * (1 - ingest.ratio)}
-                  style={{ transition: 'stroke-dashoffset 600ms ease' }}
-                />
-              </svg>
-            ) : null}
-          </div>
-        ) : null}
-
-        <div className="hidden sm:block">
-          <IconButton
-            label="Befehle und Schnellsuche (⌘K)"
-            onClick={onOpenCommandPalette}
-          >
-            <CommandIcon size={20} />
-          </IconButton>
-        </div>
-
-        <motion.button
-          type="button"
-          whileTap={{ scale: 0.88 }}
-          transition={SPRING.snappy}
-          onClick={onOpenProfile}
-          aria-label="Profil und Einstellungen"
-          className="ml-1 flex h-9 w-9 items-center justify-center rounded-full text-[12px] font-semibold text-[var(--st-text)]"
-          style={{
-            background:
-              'linear-gradient(140deg, var(--st-accent) -40%, var(--st-raised) 70%)',
-            border: '1px solid var(--st-hairline-strong)',
-          }}
+        <div
+          className={
+            compactControls
+              ? 'st-top-pill flex items-center rounded-full'
+              : 'contents'
+          }
         >
-          {userInitials}
-        </motion.button>
+          {isAdmin ? (
+            <div className="relative">
+              <IconButton
+                label="Mediathek abgleichen"
+                onClick={onQuickSync}
+                disabled={isSyncing}
+              >
+                <span
+                  className="flex"
+                  style={{
+                    animation:
+                      isSyncing || ingest.active
+                        ? 'st-spin 1.1s linear infinite'
+                        : undefined,
+                  }}
+                >
+                  <SyncIcon size={20} />
+                </span>
+              </IconButton>
+              {ingest.active && ingest.ratio > 0 ? (
+                <svg
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 -rotate-90"
+                  viewBox="0 0 40 40"
+                >
+                  <circle
+                    cx="20"
+                    cy="20"
+                    r="17"
+                    fill="none"
+                    stroke="var(--st-accent)"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeDasharray={ringCircumference}
+                    strokeDashoffset={ringCircumference * (1 - ingest.ratio)}
+                    style={{ transition: 'stroke-dashoffset 600ms ease' }}
+                  />
+                </svg>
+              ) : null}
+            </div>
+          ) : null}
+
+          <div className="hidden sm:block">
+            <IconButton
+              label="Befehle und Schnellsuche (⌘K)"
+              onClick={onOpenCommandPalette}
+            >
+              <CommandIcon size={20} />
+            </IconButton>
+          </div>
+
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.88 }}
+            transition={SPRING.snappy}
+            onClick={onOpenProfile}
+            aria-label="Profil und Einstellungen"
+            className="ml-1 flex h-9 w-9 items-center justify-center rounded-full text-[12px] font-semibold text-[var(--st-text)]"
+            style={{
+              background:
+                'linear-gradient(140deg, var(--st-accent) -40%, var(--st-raised) 70%)',
+              border: '1px solid var(--st-hairline-strong)',
+            }}
+          >
+            {userInitials}
+          </motion.button>
+        </div>
       </div>
     </header>
   );

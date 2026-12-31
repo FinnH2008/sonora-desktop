@@ -67,7 +67,7 @@ function ForgotPassword() {
               ein neues.
             </p>
             <p className="pt-2">
-              Du verwaltest es selbst? Trag in Portainer die Variable{' '}
+              Wenn du Sonora selbst verwaltest, trag in Portainer die Variable{' '}
               <code className="font-semibold text-[var(--st-text)]">
                 RESET_PASSWORD_FOR
               </code>{' '}

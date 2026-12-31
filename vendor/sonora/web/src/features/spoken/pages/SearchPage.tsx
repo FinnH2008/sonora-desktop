@@ -44,7 +44,7 @@ export function SearchPage({ tab }: { tab: SearchTab }) {
       <PageTitle>Stöbern</PageTitle>
       <div className="pt-4">
         <SegmentedControl
-          ariaLabel="Was suchst du?"
+          ariaLabel="Suche"
           value={tab}
           onChange={(next) => {
             goTo({ page: 'search', tab: next }, { isReplacing: true });
@@ -139,8 +139,8 @@ function PodcastSearch() {
           ) : null}
           {results.data && items.length === 0 ? (
             <p className="py-3 text-[15px] text-[var(--st-text-2)]">
-              Dazu gibt es nichts. Versuch es mit weniger Wörtern oder der
-              Adresse des Feeds.
+              Keine Treffer. Versuch es mit weniger Wörtern oder der Adresse des
+              Feeds.
             </p>
           ) : null}
           <ol

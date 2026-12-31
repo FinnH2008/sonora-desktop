@@ -47,8 +47,8 @@ export function RecentPage({ ui }: { ui: PlaylistUi }) {
   if (items.length === 0) {
     return (
       <EmptyState
-        title="Hier beginnt deine Geschichte"
-        description="Sobald du etwas gehört hast, kannst du hier in der Zeit zurückreisen."
+        title="Noch kein Hörverlauf"
+        description="Sobald du etwas gehört hast, erscheint es hier im Verlauf."
       />
     );
   }

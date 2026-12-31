@@ -33,13 +33,13 @@ const KNOWN_MODELS = [
   {
     name: 'qwen3:4b-instruct',
     label: 'Qwen 3 4B',
-    hint: 'Für Server mit wenig Speicher. Lässt sich mehr Zeit.',
+    hint: 'Für Server mit wenig Speicher. Antwortet langsamer.',
     sizeBytes: 2.5 * GB,
   },
   {
     name: 'gemma4:e4b',
     label: 'Gemma 4 E4B',
-    hint: 'Der große Bruder. Lohnt sich mit Grafikkarte.',
+    hint: 'Größeres Modell. Sinnvoll mit Grafikkarte.',
     sizeBytes: 6.6 * GB,
   },
 ] as const;
@@ -125,7 +125,7 @@ export function describeAi(
       ai.engine.kind === 'ollama' && !choice?.isInstalled && choice?.sizeBytes;
     return face(
       'off',
-      'Die KI schläft',
+      'Die KI ist ausgeschaltet',
       needsDownload
         ? `Beim Einschalten lädt Sonora ${label}, einmalig ${formatGigabytes(needsDownload)}.`
         : 'Schalte sie ein, dann macht sie aus deinen Beschreibungen Playlists.',
@@ -134,7 +134,7 @@ export function describeAi(
   if (ai.engine.kind === 'unreachable') {
     return face(
       'trouble',
-      'Kein Empfang',
+      'Nicht erreichbar',
       isStandalone
         ? 'Sonora findet kein Ollama auf diesem Rechner. Installiere es von ollama.com und starte es.'
         : `Unter ${ai.baseUrl} antwortet niemand. Läuft der Container „sonora-ollama“?`,
@@ -143,7 +143,7 @@ export function describeAi(
   if (ai.download) {
     return face(
       'loading',
-      `${label} zieht ein`,
+      `${label} wird geladen`,
       'Das passiert nur einmal. Du kannst die Seite verlassen.',
       ai.download.percent ?? 0,
     );
@@ -152,10 +152,10 @@ export function describeAi(
   if (thinkingSeconds !== null) {
     const since = `Seit ${String(thinkingSeconds)} ${thinkingSeconds === 1 ? 'Sekunde' : 'Sekunden'}`;
     return ai.awake || ai.engine.kind === 'other'
-      ? face('thinking', 'Denkt nach', since)
+      ? face('thinking', 'Antwort wird berechnet', since)
       : face(
           'thinking',
-          'Wacht auf',
+          'Wird geladen',
           `${since}. ${label} lädt in den Arbeitsspeicher, danach geht es schneller.`,
         );
   }
@@ -163,8 +163,8 @@ export function describeAi(
     'ready',
     ai.awake ? 'Hellwach' : 'Bereit',
     ai.awake
-      ? `${label} liegt im Arbeitsspeicher und legt gleich los.`
-      : `${label} wacht beim nächsten Wunsch auf.`,
+      ? `${label} liegt im Arbeitsspeicher und ist bereit.`
+      : `${label} wird bei der nächsten Anfrage geladen.`,
   );
 }
 

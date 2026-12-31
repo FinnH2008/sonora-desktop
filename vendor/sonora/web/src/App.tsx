@@ -108,12 +108,16 @@ const MORE_NAV_SECTIONS = new Set<StudioNavSection>([
   'jam',
   'alarm',
   'account',
+  'help',
   'admin',
 ]);
 
 // Heavy secondary views are split into their own chunks and loaded on demand.
 const AdminView = lazy(async () => ({
   default: (await import('./features/admin/AdminView.js')).AdminView,
+}));
+const HelpView = lazy(async () => ({
+  default: (await import('./features/help/HelpView.js')).HelpView,
 }));
 const AccountView = lazy(async () => ({
   default: (await import('./features/account/AccountView.js')).AccountView,
@@ -185,6 +189,7 @@ export type StudioNavSection =
   | 'favorites'
   | 'history'
   | 'account'
+  | 'help'
   | 'admin';
 
 export interface StudioBreadcrumbInfo {
@@ -233,7 +238,7 @@ const SECTION_META: Record<
   galaxy: {
     category: 'Mediathek',
     label: 'Galaxie',
-    subtitle: 'Deine Musik als Sternenhimmel',
+    subtitle: 'Musik nach Ähnlichkeit erkunden',
   },
   collections: {
     category: 'Mediathek',
@@ -269,6 +274,11 @@ const SECTION_META: Record<
     category: 'Mehr',
     label: 'Wecker',
     subtitle: 'Mit Musik aus dem Lautsprecher aufwachen',
+  },
+  help: {
+    category: 'Konto',
+    label: 'Hilfe',
+    subtitle: 'Alle Funktionen erklärt',
   },
   account: {
     category: 'Konto',
@@ -1666,6 +1676,8 @@ function StudioShellFrame({
                       onSelectAlbum={sharedCatalogProps.onSelectAlbum}
                       onSelectArtist={sharedCatalogProps.onSelectArtist}
                     />
+                  ) : activeNav === 'help' ? (
+                    <HelpView />
                   ) : activeNav === 'account' ? (
                     <AccountView user={user} />
                   ) : activeNav === 'admin' && isAdmin ? (

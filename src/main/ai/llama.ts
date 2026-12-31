@@ -276,7 +276,7 @@ export class Llama {
         'AI_ANSWER',
         error instanceof Error && error.name === 'TimeoutError'
           ? 'Das Modell braucht auf diesem PC zu lange. Mit einem kleineren geht es schneller.'
-          : 'Die KI auf diesem PC ist mitten in der Antwort ausgestiegen. Versuch es noch einmal.',
+          : 'Die KI auf diesem PC hat die Antwort abgebrochen. Versuch es noch einmal.',
         503,
         { cause: error },
       );

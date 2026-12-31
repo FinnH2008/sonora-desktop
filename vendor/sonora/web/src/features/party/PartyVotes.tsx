@@ -115,8 +115,8 @@ export function VoteRace({
     <section aria-label="Abstimmung">
       <p className="text-[clamp(16px,1.5vw,22px)] text-[#f4f4f2]/75">
         {highest === 0 && canVote
-          ? 'Was kommt als Nächstes? Stimmt am Handy ab.'
-          : 'Was kommt als Nächstes?'}
+          ? 'Nächster Titel: Abstimmung am Handy.'
+          : 'Nächsten Titel wählen'}
       </p>
       <ol className="party-race">
         <AnimatePresence initial={false} mode="popLayout">

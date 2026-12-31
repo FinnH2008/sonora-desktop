@@ -327,7 +327,7 @@ export function SpeakerStage({
 
   const headline =
     names.length === 0
-      ? 'Wo soll es klingen?'
+      ? 'Lautsprecher wählen'
       : names.length === 1
         ? `Spielt über ${names[0] ?? ''}`
         : `Spielt in ${String(names.length)} Räumen`;
@@ -369,7 +369,7 @@ export function SpeakerStage({
         <p className="mt-2 truncate text-[16px] text-[var(--st-text-2)]">
           {player.title
             ? [player.title, player.artist].filter(Boolean).join(', ')
-            : 'Tippe auf einen Lautsprecher, gern auch auf mehrere.'}
+            : 'Tippe auf einen Lautsprecher, auch auf mehrere.'}
         </p>
       </header>
 
@@ -387,7 +387,7 @@ export function SpeakerStage({
             isOn={!speakers.active}
             isBusy={false}
             label="Dieser Rechner"
-            note={speakers.active ? 'Schweigt solange' : 'Spielt hier'}
+            note={speakers.active ? 'Währenddessen stumm' : 'Spielt hier'}
             isProblem={false}
             onToggle={() => {
               if (speakers.active) onAction('speakers/off');
@@ -459,11 +459,11 @@ export function SpeakerStage({
       >
         {speakers.found.length > 0
           ? speakers.active
-            ? 'Lautsprecher brauchen etwa zwei Sekunden Anlauf.'
+            ? 'Lautsprecher starten mit etwa zwei Sekunden Verzögerung.'
             : ''
           : speakers.searching
-            ? 'Ich höre mich im Heimnetz um …'
-            : 'Kein AirPlay-Lautsprecher hat sich gemeldet. Ist er an und im selben Netz?'}
+            ? 'Lautsprecher werden gesucht …'
+            : 'Kein AirPlay-Lautsprecher gefunden. Prüfe, ob er eingeschaltet und im selben Netz ist.'}
       </p>
     </motion.div>
   );

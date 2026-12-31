@@ -228,7 +228,7 @@ function FolderLevel({
       ) : null}
       {directories.length === 0 && tracks.length === 0 ? (
         <EmptyState
-          title="Hier ist nichts"
+          title="Ordner ist leer"
           description="In diesem Ordner liegt keine Musik mehr."
         />
       ) : null}

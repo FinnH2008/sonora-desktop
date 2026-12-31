@@ -145,11 +145,11 @@ function askSonora(route) {
 async function endTour() {
   // Die Platte vom Auftakt gibt den Blick frei, sobald die Musik da ist.
   await run.ui().locator('#start').waitFor({ state: 'detached' });
-  await run.ui().getByText('Schön, dass du da bist').waitFor();
+  await run.ui().getByText('Willkommen', { exact: true }).waitFor();
   await run.ui().getByRole('button', { name: 'Beenden' }).click();
   await run
     .ui()
-    .getByText('Schön, dass du da bist')
+    .getByText('Willkommen', { exact: true })
     .waitFor({ state: 'detached' });
 }
 
@@ -261,7 +261,7 @@ try {
 
   await step('startet mit der Frage nach der Musik', async () => {
     run = await launch('lokal');
-    await run.page.getByText('Wo steht deine Musik?').waitFor();
+    await run.page.getByText('Musikquelle wählen').waitFor();
     await run.page.waitForTimeout(1200);
     await run.shot('1-start');
   });
@@ -380,7 +380,7 @@ try {
 
   await step('holt sich eine eigene KI und feilt mit ihr', async () => {
     await open('playlists/neu-beschreiben');
-    await run.ui().getByText('Hier schläft noch jemand').waitFor();
+    await run.ui().getByText('Noch kein KI-Modell').waitFor();
     await run.ui().getByRole('button', { name: 'KI aussuchen' }).click();
     ai.line.bytesPerSecond = 900_000;
     await run.page.getByRole('button', { name: 'Laden', exact: true }).click();
@@ -393,13 +393,16 @@ try {
     assert.ok(ai.line.requests.at(-1).start > 0, 'fängt nicht von vorn an');
     await run.shot('7a-ki-wach');
     await closeSettings();
-    await run.ui().getByLabel('Was möchtest du hören?').fill('Die Übung');
     await run
       .ui()
-      .getByRole('button', { name: /^Hier denkt Gemma/ })
+      .getByLabel('Beschreibe, was du hören möchtest')
+      .fill('Die Übung');
+    await run
+      .ui()
+      .getByRole('button', { name: /^Berechnet von Gemma/ })
       .waitFor();
     await run.ui().getByRole('button', { name: 'Aussuchen lassen' }).click();
-    const wish = run.ui().getByLabel('Was soll anders werden?');
+    const wish = run.ui().getByLabel('Gewünschte Änderung');
     await wish.fill('ruhiger bitte');
     await wish.press('Enter');
     await run.ui().getByText('Take 2').waitFor();
@@ -519,7 +522,7 @@ try {
       .ui()
       .getByRole('button', { name: 'Zurück zu diesem Stand' })
       .click();
-    await run.ui().getByRole('button', { name: 'Zurückspulen' }).click();
+    await run.ui().getByRole('button', { name: 'Wiederherstellen' }).click();
     await untilReady(async () => {
       const list = await askSonora('/api/v1/admin/backups').catch(() => null);
       return list?.bootId && list.bootId !== bootId;
@@ -788,7 +791,7 @@ try {
       .first()
       .click();
     await run.page.getByRole('button', { name: 'Server wechseln' }).click();
-    await run.page.getByText('Wo steht deine Musik?').waitFor();
+    await run.page.getByText('Musikquelle wählen').waitFor();
     await run.shot('11-server');
     await run.page.getByRole('button', { name: /als mia/ }).click();
     await untilReady(async () => (await run.call('state')).userName === 'mia');

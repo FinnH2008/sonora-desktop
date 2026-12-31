@@ -273,7 +273,7 @@ export function PartyGuestView({
       .sendPartyGuestReaction(code, { guestId: identity.guestId, reaction })
       .catch((error: unknown) => {
         pushToast(
-          error instanceof Error ? error.message : 'Das kam nicht an',
+          error instanceof Error ? error.message : 'Senden fehlgeschlagen',
           'danger',
         );
       });
@@ -326,7 +326,7 @@ export function PartyGuestView({
               <>
                 <NowTitle
                   track={track}
-                  fallback="Noch still. Wünsch dir was!"
+                  fallback="Noch keine Musik. Wünsche dir einen Titel."
                 />
                 {track ? (
                   <PartyProgress
@@ -400,10 +400,10 @@ export function PartyGuestView({
             }}
           >
             <h1 className="st-display text-[38px] font-bold leading-[1.05]">
-              Schön, dass du da bist.
+              Willkommen.
             </h1>
             <Input
-              label="Wie heißt du?"
+              label="Dein Name"
               autoComplete="given-name"
               maxLength={40}
               value={nickname}
@@ -423,7 +423,7 @@ export function PartyGuestView({
               transition={SPRING.soft}
               className="party-pill !min-h-[58px] w-full !text-[17px] !text-[#0b0b0e]"
             >
-              {isJoining ? 'Tür geht auf' : 'Mitfeiern'}
+              {isJoining ? 'Beitritt läuft' : 'Mitfeiern'}
             </motion.button>
           </motion.form>
         ) : (
@@ -555,7 +555,7 @@ function WishBudget({
   const text = isBlocked
     ? 'Du kannst gerade keine Titel wünschen.'
     : left === 0
-      ? 'Alle deine Wünsche sind raus.'
+      ? 'Du hast keine Wünsche mehr frei.'
       : cooldown > 0
         ? `Nächster Wunsch in ${cooldown < 60 ? `${String(cooldown)} Sekunden` : `${String(Math.floor(cooldown / 60))}:${String(cooldown % 60).padStart(2, '0')}`}`
         : left === 1
@@ -654,7 +654,7 @@ function WishList({
       />
       {tracks.length === 0 ? (
         <p className="py-8 text-center text-[16px] text-[var(--st-text-2)]">
-          Das gibt es hier leider nicht.
+          Keine Treffer.
         </p>
       ) : (
         <ul aria-label="Titel zum Wünschen">

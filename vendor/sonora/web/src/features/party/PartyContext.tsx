@@ -442,7 +442,7 @@ export function PartyProvider({
           note: note.trim() || null,
         });
         return sonoraApi.getJamSession(id);
-      }, 'Der Wunsch kam nicht an');
+      }, 'Der Wunsch konnte nicht gesendet werden');
       if (!result) return false;
       keep(result.session);
       pushToast(`„${track.title}“ gewünscht`, 'success');
@@ -534,7 +534,7 @@ export function PartyProvider({
     async (trackId: string, isOn: boolean) => {
       const result = await act(
         (id) => sonoraApi.voteForJamTrack(id, { trackId, isOn }),
-        'Deine Stimme kam nicht an',
+        'Deine Stimme konnte nicht gesendet werden',
       );
       if (result) keep(result.session);
     },
@@ -545,7 +545,7 @@ export function PartyProvider({
     (reaction: PartyReaction) => {
       void act(
         (id) => sonoraApi.sendJamReaction(id, reaction),
-        'Das kam nicht an',
+        'Senden fehlgeschlagen',
       );
     },
     [act],
@@ -585,7 +585,7 @@ export function PartyProvider({
     async (username: string) => {
       const result = await act(
         (id) => sonoraApi.inviteJamUser(id, { username: username.trim() }),
-        'Die Einladung ging nicht raus',
+        'Die Einladung konnte nicht gesendet werden',
       );
       if (!result) return false;
       keep(result.session);

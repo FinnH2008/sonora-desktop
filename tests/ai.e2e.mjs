@@ -120,7 +120,7 @@ try {
   }, music);
   await page.getByRole('button', { name: /Ohne Server starten/ }).click();
   const ui = page.frameLocator('iframe');
-  await ui.getByText('Schön, dass du da bist').waitFor();
+  await ui.getByText('Willkommen', { exact: true }).waitFor();
   await ui.getByRole('button', { name: 'Beenden' }).click();
   const frame = page.frames().find((item) => item.url().includes('ui.'));
 

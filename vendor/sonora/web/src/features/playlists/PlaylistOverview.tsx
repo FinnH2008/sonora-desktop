@@ -295,11 +295,11 @@ export function PlaylistOverview({
       ) : entries.length === 0 ? (
         <div className="py-10 text-center">
           <p className="st-display text-[24px] font-bold">
-            Hier ist noch Platz
+            Noch keine Playlists
           </p>
           <p className="mx-auto mt-2 max-w-[38ch] text-[15px] leading-relaxed text-[var(--st-text-2)]">
             Stell dir eine Playlist zusammen oder lass Sonora aus deinen
-            Lieblingen einen Mix machen.
+            Favoriten einen Mix machen.
           </p>
         </div>
       ) : visible.length === 0 ? (

@@ -11,6 +11,7 @@ import {
   seasonFor,
   type Spark,
 } from './season-model.js';
+import { saveUiPrefs } from '../prefs.js';
 import { useUiPrefs } from './ui-prefs.js';
 
 const PREVIEW_EVENT = 'sonora:season-preview';
@@ -40,7 +41,8 @@ function useSeason(isStage: boolean): Season | null {
     let timer = 0;
     const show = (event: Event) => {
       const detail: unknown = (event as CustomEvent<unknown>).detail;
-      if (detail !== 'snow' && detail !== 'fireworks') return;
+      if (detail !== 'snow' && detail !== 'fireworks' && detail !== null)
+        return;
       window.clearTimeout(timer);
       setPreview(detail);
       timer = window.setTimeout(() => {
@@ -65,7 +67,25 @@ export function SeasonScene({ isStage }: { isStage: boolean }) {
   const season = useSeason(isStage);
   const reduceMotion = useReducedMotion() ?? false;
   if (!season || reduceMotion) return null;
-  return <SeasonCanvas key={season} season={season} />;
+  return (
+    <>
+      <SeasonCanvas key={season} season={season} />
+      {/* Ausschalten dort, wo es stört, ohne in die Einstellungen zu suchen. */}
+      <button
+        type="button"
+        className="st-glass st-focus st-season-off"
+        onClick={() => {
+          saveUiPrefs({ seasonalEffects: false });
+          // Beendet auch eine laufende Vorschau.
+          window.dispatchEvent(
+            new CustomEvent(PREVIEW_EVENT, { detail: null }),
+          );
+        }}
+      >
+        {season === 'snow' ? 'Schnee ausschalten' : 'Feuerwerk ausschalten'}
+      </button>
+    </>
+  );
 }
 
 const FLAKE_SPRITE_PX = 32;
