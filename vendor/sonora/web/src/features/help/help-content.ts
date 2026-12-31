@@ -36,7 +36,7 @@ export const HELP: readonly HelpGroup[] = [
         paragraphs: [
           'Unten liegen vier Bereiche: „Jetzt hören“, „Mediathek“, „Suche“ und „Mehr“.',
           'In der Mediathek wechselst du oben zwischen Alben, Künstlern, Titeln, Playlists, Galaxie, Sammlungen, Ordnern und Hörverlauf. Die Reihe lässt sich zur Seite schieben.',
-          'Unter „Mehr“ findest du Radio, Party, Lautsprecher, Wecker, Hörverlauf, dein Konto und Kopfkino.',
+          'Unter „Mehr“ findest du Radio, Party, Lautsprecher, Wecker, Hörverlauf und Kopfkino. Konto, Verwaltung und Hilfe liegen hinter deinem Profil oben rechts.',
         ],
         keywords: 'menü tabs navigation startseite',
       },
@@ -44,7 +44,7 @@ export const HELP: readonly HelpGroup[] = [
         id: 'tour',
         title: 'Rundgang',
         paragraphs: [
-          'Unter „Mehr“ startet „Rundgang durch die App“ eine Führung. Vieles probierst du dabei gleich aus. Du kannst jederzeit aufhören.',
+          'Über dein Profil oben rechts startet „Rundgang“ eine Führung. Vieles probierst du dabei gleich aus. Du kannst jederzeit aufhören.',
         ],
         keywords: 'tutorial einführung anleitung',
       },
@@ -52,7 +52,7 @@ export const HELP: readonly HelpGroup[] = [
         id: 'music-folder',
         title: 'Musik hinzufügen',
         paragraphs: [
-          'Die Musik kommt aus Ordnern. Wer verwaltet, verbindet sie unter „Mehr“, „Verwaltung“, „Musik“.',
+          'Die Musik kommt aus Ordnern. Wer verwaltet, verbindet sie über das Profil unter „Verwaltung“, „Musik“.',
           'Neue Dateien erkennt Sonora von selbst, wenn die Ordnerbeobachtung an ist. „Neue Musik suchen“ liest sofort nach.',
           'Titel sind schnell abspielbar. Cover, Liedtexte und die Klanganalyse folgen im Hintergrund.',
         ],
@@ -72,7 +72,7 @@ export const HELP: readonly HelpGroup[] = [
         id: 'look',
         title: 'Aussehen ändern',
         paragraphs: [
-          'Unter „Mehr“ wechselt „Darstellung“ zwischen Dunkel und Hell. Dort wählst du auch Akzentfarbe und Logo.',
+          'Im Profil wechselst du zwischen „Hell“ und „Dunkel“. Unter „Konto“ wählst du Akzentfarbe, Logo und das Menü: „Farbe“ oder „Klassisch“.',
           'Das Aussehen des Players änderst du im großen Player oder auf der Seite deines Kontos.',
           'Dort schaltest du auch „Nur Symbole“ ein, wenn die Knöpfe ohne Beschriftung stehen sollen, und „Schnee und Feuerwerk“ aus.',
         ],
@@ -300,7 +300,7 @@ export const HELP: readonly HelpGroup[] = [
         id: 'admin-area',
         title: 'Wo ist die Verwaltung?',
         paragraphs: [
-          '„Mehr“, „Verwaltung“. Nur Administratoren sehen diesen Bereich.',
+          'Profil, „Verwaltung“. Nur Administratoren sehen diesen Bereich.',
           'Er enthält unter anderem Musik, Geräte & Apps, KI, Einstellungen, Sicherung und Protokoll.',
         ],
         keywords: 'admin server einstellungen',
@@ -320,7 +320,7 @@ export const HELP: readonly HelpGroup[] = [
         title: 'Passwort ändern',
         needsServer: true,
         paragraphs: [
-          'Unter „Mehr“, „Konto & Zugänge“ tippst du auf „Passwort ändern“. Alle anderen Geräte werden dabei abgemeldet.',
+          'Im Profil unter „Konto“ tippst du auf „Passwort ändern“. Alle anderen Geräte werden dabei abgemeldet.',
         ],
         keywords: 'kennwort sicherheit',
       },
@@ -417,7 +417,7 @@ export const HELP: readonly HelpGroup[] = [
         id: 'news',
         title: 'Was ist neu?',
         paragraphs: [
-          'Nach einem Update zeigt die App die Neuigkeiten. Du findest sie jederzeit unter „Mehr“, „Neuigkeiten“. Dort steht auch die Versionsnummer.',
+          'Nach einem Update zeigt die App die Neuigkeiten. Du findest sie jederzeit im Profil unter „Neuigkeiten“. Dort steht auch die Versionsnummer.',
         ],
         keywords: 'update version änderungen',
       },

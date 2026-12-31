@@ -189,6 +189,40 @@ export function AccountView({ user }: { user: PublicUserDto }) {
       </section>
 
       <Block
+        id="acc-menu"
+        title="Menü"
+        hint="„Farbe“ wächst aus der Leiste und dem Profil und nimmt die Farben vom Cover. „Klassisch“ ist das Blatt von früher."
+      >
+        <div
+          role="radiogroup"
+          aria-label="Menü"
+          className="grid max-w-[420px] grid-cols-2 gap-3"
+        >
+          {(['farbe', 'klassisch'] as const).map((look) => (
+            <motion.button
+              key={look}
+              type="button"
+              role="radio"
+              aria-checked={prefs.menuLook === look}
+              whileTap={{ scale: 0.96 }}
+              onClick={() => {
+                update({ menuLook: look });
+              }}
+              className={`acc-menu acc-menu--${look} st-focus`}
+            >
+              <span aria-hidden="true" className="acc-menu__art">
+                <i />
+                <i />
+                <i />
+                <i />
+              </span>
+              <span>{look === 'farbe' ? 'Farbe' : 'Klassisch'}</span>
+            </motion.button>
+          ))}
+        </div>
+      </Block>
+
+      <Block
         id="acc-swipe"
         title="Titel wischen"
         hint="Zieh die Zeile nach links oder rechts. So verhält sich jeder Titel in deinen Listen."

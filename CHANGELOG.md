@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.15.0
+
+- Neues Menü „Farbe“ aus Sonora 1.15.0: unten alles zum Hören, hinter dem Profil alles zum Einrichten. Das klassische Menü lässt sich unter „Konto“ wählen.
+
 ## 1.14.0
 
 - Neue Hilfeseite unter „Mehr“, die alle Funktionen erklärt.

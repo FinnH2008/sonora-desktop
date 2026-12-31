@@ -7,9 +7,11 @@ import {
   useReducedMotion,
 } from 'motion/react';
 import {
+  type ComponentProps,
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
+  type RefObject,
   useEffect,
   useId,
   useRef,
@@ -18,6 +20,7 @@ import {
 import { createPortal } from 'react-dom';
 import { CloseIcon } from '../studio/icons.js';
 import { SPRING, staggerDelay } from '../studio/motion.js';
+import { type SwipeDirection, useSwipeToClose } from '../studio/swipe-close.js';
 import { triggerHapticFeedback } from '../utils/gestures.js';
 
 /** Alles, was mit der Tabulatortaste erreichbar ist. */
@@ -53,71 +56,12 @@ function centerInScroller(el: HTMLElement): void {
   scroller.scrollTop += offset - (scroller.clientHeight - el.offsetHeight) / 2;
 }
 
-interface SheetShellProps {
-  open: boolean;
-  onClose: () => void;
-  /** Name des Blatts für Vorleseprogramme. */
-  label: string;
-  role?: 'dialog' | 'alertdialog';
-  describedBy?: string | undefined;
-  /** „top“ lässt unten Platz für die Bildschirmtastatur. */
-  placement?: 'sheet' | 'top';
-  /** Schmal für Fragen, breit für Suche und Übersichten. */
-  size?: 'sm' | 'md' | 'lg';
-  /** Fester Kopf; an ihm lässt sich das Blatt nach unten wegziehen. */
-  header?: ReactNode;
-  footer?: ReactNode;
-  children: ReactNode;
-}
-
-const SIZE_CLASS = {
-  sm: 'sm:max-w-[420px]',
-  md: 'sm:max-w-[560px]',
-  lg: 'sm:max-w-[680px]',
-} as const;
-
-/**
- * Das eine Glas-Blatt der App. Alle Menüs, Auswahlen, Fragen und Fenster
- * liegen darauf: auf dem Handy von unten hereinfedernd und nach unten
- * wegziehbar, auf großen Bildschirmen mittig. Es hält den Fokus, schließt mit
- * Escape und gibt den Fokus danach zurück.
- *
- * Ein Element mit `data-autofocus` erhält beim Öffnen den Fokus.
- */
-export function SheetShell({ open, ...panel }: SheetShellProps) {
-  const node = (
-    <AnimatePresence>{open ? <SheetPanel {...panel} /> : null}</AnimatePresence>
-  );
-  return typeof document !== 'undefined'
-    ? createPortal(node, document.body)
-    : node;
-}
-
-function SheetPanel({
-  onClose,
-  label,
-  role = 'dialog',
-  describedBy,
-  placement = 'sheet',
-  size = 'md',
-  header,
-  footer,
-  children,
-}: Omit<SheetShellProps, 'open'>) {
-  const panelRef = useRef<HTMLDivElement | null>(null);
-  const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
-  const isPresent = useIsPresent();
-  const reduceMotion = useReducedMotion() ?? false;
-  const dragControls = useDragControls();
-  const [isWide] = useState(
-    () =>
-      typeof window !== 'undefined' &&
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia(WIDE_QUERY).matches,
-  );
-  const fromBottom = placement === 'sheet' && !isWide;
-
+/** Fokus halten, mit Escape schließen, Seite sperren, Fokus zurückgeben. */
+function useDialogFocus(
+  panelRef: RefObject<HTMLDivElement | null>,
+  onCloseRef: RefObject<() => void>,
+  isPresent: boolean,
+): void {
   useEffect(() => {
     const panel = panelRef.current;
     if (!isPresent || !panel) return;
@@ -160,7 +104,118 @@ function SheetPanel({
       unlock();
       previousFocus?.focus({ preventScroll: true });
     };
-  }, [isPresent]);
+  }, [isPresent, panelRef, onCloseRef]);
+}
+
+/**
+ * Eine Dialogfläche mit eigener Form, etwa das Menü, das aus der Leiste
+ * wächst. Verhält sich sonst wie jedes Blatt.
+ */
+export function DialogSurface({
+  label,
+  onClose,
+  swipe,
+  children,
+  ...surface
+}: ComponentProps<typeof motion.div> & {
+  label: string;
+  onClose: () => void;
+  /** Richtungen, in die ein kräftiger Wisch schließt. */
+  swipe: readonly SwipeDirection[];
+}) {
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  const isPresent = useIsPresent();
+  useDialogFocus(panelRef, onCloseRef, isPresent);
+  useSwipeToClose(panelRef, onClose, swipe);
+  return (
+    <motion.div
+      {...surface}
+      ref={panelRef}
+      role="dialog"
+      aria-modal={isPresent}
+      aria-label={label}
+      tabIndex={-1}
+    >
+      {children}
+    </motion.div>
+  );
+}
+
+interface SheetShellProps {
+  open: boolean;
+  onClose: () => void;
+  /** Name des Blatts für Vorleseprogramme. */
+  label: string;
+  role?: 'dialog' | 'alertdialog';
+  describedBy?: string | undefined;
+  /** „top“ lässt unten Platz für die Bildschirmtastatur. */
+  placement?: 'sheet' | 'top';
+  /** Schmal für Fragen, breit für Suche und Übersichten. */
+  size?: 'sm' | 'md' | 'lg';
+  /** Fester Kopf; an ihm lässt sich das Blatt nach unten wegziehen. */
+  header?: ReactNode;
+  footer?: ReactNode;
+  children: ReactNode;
+  /** Ein kräftiger Wisch nach unten schließt, egal wo er beginnt. */
+  swipeAnywhere?: boolean;
+}
+
+const DOWN: readonly SwipeDirection[] = ['down'];
+const NONE: readonly SwipeDirection[] = [];
+
+const SIZE_CLASS = {
+  sm: 'sm:max-w-[420px]',
+  md: 'sm:max-w-[560px]',
+  lg: 'sm:max-w-[680px]',
+} as const;
+
+/**
+ * Das eine Glas-Blatt der App. Alle Menüs, Auswahlen, Fragen und Fenster
+ * liegen darauf: auf dem Handy von unten hereinfedernd und nach unten
+ * wegziehbar, auf großen Bildschirmen mittig. Es hält den Fokus, schließt mit
+ * Escape und gibt den Fokus danach zurück.
+ *
+ * Ein Element mit `data-autofocus` erhält beim Öffnen den Fokus.
+ */
+export function SheetShell({ open, ...panel }: SheetShellProps) {
+  const node = (
+    <AnimatePresence>{open ? <SheetPanel {...panel} /> : null}</AnimatePresence>
+  );
+  return typeof document !== 'undefined'
+    ? createPortal(node, document.body)
+    : node;
+}
+
+function SheetPanel({
+  onClose,
+  label,
+  role = 'dialog',
+  describedBy,
+  placement = 'sheet',
+  size = 'md',
+  header,
+  footer,
+  children,
+  swipeAnywhere = false,
+}: Omit<SheetShellProps, 'open'>) {
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  const isPresent = useIsPresent();
+  const reduceMotion = useReducedMotion() ?? false;
+  const dragControls = useDragControls();
+  const [isWide] = useState(
+    () =>
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia(WIDE_QUERY).matches,
+  );
+  const fromBottom = placement === 'sheet' && !isWide;
+
+  useDialogFocus(panelRef, onCloseRef, isPresent);
+  useSwipeToClose(panelRef, onClose, swipeAnywhere ? DOWN : NONE);
 
   const startDrag = (event: ReactPointerEvent) => {
     if (fromBottom && !reduceMotion) dragControls.start(event);

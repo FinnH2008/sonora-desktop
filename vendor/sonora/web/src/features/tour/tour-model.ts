@@ -425,7 +425,7 @@ export function tourSteps(situation: TourSituation): TourStep[] {
       chapter: 'you',
       target: 'more-places',
       title: 'Alles unter „Mehr“',
-      text: 'Was du eben gesehen hast, findest du hier wieder. Auch diesen Rundgang.',
+      text: 'Hier findest du alles rund ums Hören. Konto, Hilfe und diesen Rundgang erreichst du über dein Profil oben rechts.',
       stage: 'more',
     },
     {

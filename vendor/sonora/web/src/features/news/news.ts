@@ -3,6 +3,7 @@ import type { RoomRoute } from '../spoken/route.js';
 
 /** Worum es auf einer Platte geht; danach richtet sich ihre Hülle. */
 export type SleeveMotif =
+  | 'menu'
   | 'guide'
   | 'intake'
   | 'signal'
@@ -58,6 +59,36 @@ export interface NewsRecord {
  */
 export const NEWS: readonly NewsRecord[] = [
   {
+    version: '1.15',
+    title: 'Neues Menü',
+    date: '2026-12-31',
+    motif: 'menu',
+    sideA: [
+      {
+        since: '1.15.0',
+        title: 'Menü in Farbe',
+        text: 'Die Leiste unten wächst jetzt zum Menü, in den Farben des Covers, das gerade läuft.',
+      },
+      {
+        since: '1.15.0',
+        title: 'Zwei Knöpfe, zwei Aufgaben',
+        text: 'Unter „Mehr“ liegt alles zum Hören. Konto, Verwaltung und Hilfe findest du hinter deinem Profil oben rechts.',
+      },
+    ],
+    sideB: [
+      {
+        since: '1.15.0',
+        title: 'Wegwischen',
+        text: 'Ein kräftiger Wisch schließt das Menü, egal wo du ansetzt.',
+      },
+      {
+        since: '1.15.0',
+        title: 'Zurück zum alten Menü',
+        text: 'Im Profil unter „Konto“ wählst du bei „Menü“ zwischen „Farbe“ und „Klassisch“.',
+      },
+    ],
+  },
+  {
     version: '1.14',
     title: 'Klarer und ruhiger',
     date: '2026-12-31',
@@ -76,7 +107,7 @@ export const NEWS: readonly NewsRecord[] = [
       {
         since: '1.14.0',
         title: 'Feuerwerk ausschalten',
-        text: 'Läuft Schnee oder Feuerwerk, gibt es oben rechts einen Knopf zum Ausschalten.',
+        text: 'Läuft Schnee oder Feuerwerk, gibt es über der unteren Leiste einen Knopf zum Ausschalten.',
       },
     ],
     sideB: [

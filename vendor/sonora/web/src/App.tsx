@@ -88,6 +88,7 @@ import {
   SearchIcon as StudioSearchIcon,
 } from './studio/icons.js';
 import { LibrarySegments } from './studio/LibrarySegments.js';
+import { ColorMenu, type ColorMenuPanel } from './studio/ColorMenu.js';
 import { MoreSheet } from './studio/MoreSheet.js';
 import { useLiveTab } from './studio/live-tab.js';
 import { PullStrings } from './studio/pull-strings/PullStrings.js';
@@ -99,6 +100,7 @@ import {
 import { isStandalone } from './utils/app-features.js';
 import { StudioBackdrop } from './studio/StudioBackdrop.js';
 import { StudioTopBar } from './studio/StudioTopBar.js';
+import { useUiPrefs } from './studio/ui-prefs.js';
 import { loadWizardStep } from './features/setup/wizard-progress.js';
 import { ViewStage } from './studio/ViewStage.js';
 
@@ -886,6 +888,9 @@ function StudioShellFrame({
   const [globalSearchQuery, setGlobalSearchQuery] = useState('');
   const [isSyncingLibrary, setIsSyncingLibrary] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  /** Im Menü „Farbe“: von unten geöffnet oder über das Profil. */
+  const [menuPanel, setMenuPanel] = useState<ColorMenuPanel>('listen');
+  const { menuLook } = useUiPrefs();
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [isNewcomer] = useState(() => !hasSeenTour(user.id, tourStorage()));
   const [isTourOpen, setIsTourOpen] = useState(
@@ -1515,6 +1520,7 @@ function StudioShellFrame({
             setCommandPaletteOpen(true);
           }}
           onOpenProfile={() => {
+            setMenuPanel('setup');
             setProfileMenuOpen(true);
           }}
           isAdmin={isAdmin}
@@ -1730,47 +1736,86 @@ function StudioShellFrame({
               isActive: profileMenuOpen || isMoreNavActive,
               badge: player.activeRadioStation ? 'Live' : undefined,
               onSelect: () => {
+                setMenuPanel('listen');
                 setProfileMenuOpen(true);
               },
             },
           ]}
         />
 
-        <MoreSheet
-          open={profileMenuOpen}
-          onClose={closeMoreSheet}
-          user={user}
-          isAdmin={isAdmin}
-          activeNav={activeNav}
-          radioLive={Boolean(player.activeRadioStation)}
-          partyLive={party.session !== null}
-          theme={theme}
-          onToggleTheme={onToggleTheme}
-          onNavigate={(next) => {
-            navigateTo(next);
-          }}
-          onOpenSpeakers={() => {
-            openCastDrawer();
-          }}
-          onOpenCommandPalette={() => {
-            setCommandPaletteOpen(true);
-          }}
-          onOpenShortcuts={() => {
-            setShortcutsHelpOpen(true);
-          }}
-          onStartTour={() => {
-            setIsTourOpen(true);
-          }}
-          isSyncing={isSyncingLibrary}
-          onQuickSync={() => {
-            void handleQuickSync();
-          }}
-          onLogout={() => {
-            void sonoraApi.logout().finally(() => {
-              onSignedOut();
-            });
-          }}
-        />
+        {menuLook === 'klassisch' ? (
+          <MoreSheet
+            open={profileMenuOpen}
+            onClose={closeMoreSheet}
+            user={user}
+            isAdmin={isAdmin}
+            activeNav={activeNav}
+            radioLive={Boolean(player.activeRadioStation)}
+            partyLive={party.session !== null}
+            theme={theme}
+            onToggleTheme={onToggleTheme}
+            onNavigate={(next) => {
+              navigateTo(next);
+            }}
+            onOpenSpeakers={() => {
+              openCastDrawer();
+            }}
+            onOpenCommandPalette={() => {
+              setCommandPaletteOpen(true);
+            }}
+            onOpenShortcuts={() => {
+              setShortcutsHelpOpen(true);
+            }}
+            onStartTour={() => {
+              setIsTourOpen(true);
+            }}
+            isSyncing={isSyncingLibrary}
+            onQuickSync={() => {
+              void handleQuickSync();
+            }}
+            onLogout={() => {
+              void sonoraApi.logout().finally(() => {
+                onSignedOut();
+              });
+            }}
+          />
+        ) : (
+          <ColorMenu
+            panel={profileMenuOpen ? menuPanel : null}
+            onClose={closeMoreSheet}
+            user={user}
+            isAdmin={isAdmin}
+            activeNav={activeNav}
+            radioLive={Boolean(player.activeRadioStation)}
+            partyLive={party.session !== null}
+            theme={theme}
+            onToggleTheme={onToggleTheme}
+            onNavigate={(next) => {
+              navigateTo(next);
+            }}
+            onOpenSpeakers={() => {
+              openCastDrawer();
+            }}
+            onOpenCommandPalette={() => {
+              setCommandPaletteOpen(true);
+            }}
+            onOpenShortcuts={() => {
+              setShortcutsHelpOpen(true);
+            }}
+            onStartTour={() => {
+              setIsTourOpen(true);
+            }}
+            isSyncing={isSyncingLibrary}
+            onQuickSync={() => {
+              void handleQuickSync();
+            }}
+            onLogout={() => {
+              void sonoraApi.logout().finally(() => {
+                onSignedOut();
+              });
+            }}
+          />
+        )}
 
         {commandPaletteOpen ? (
           <CommandPalette
@@ -1832,7 +1877,10 @@ function StudioShellFrame({
                 onOpenPage={(page) => {
                   if (activeNav !== page || hasDetail) navigateTo(page);
                 }}
-                onOpenMore={setProfileMenuOpen}
+                onOpenMore={(open) => {
+                  setMenuPanel('listen');
+                  setProfileMenuOpen(open);
+                }}
                 onClose={() => {
                   markTourSeen(user.id, tourStorage());
                   setIsTourOpen(false);

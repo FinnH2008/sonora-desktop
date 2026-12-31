@@ -6,6 +6,7 @@ export const SLEEVE_COLORS: Record<
   SleeveMotif,
   { paper: string; ink: string; label: string }
 > = {
+  menu: { paper: '#141029', ink: '#ffffff', label: '#ff8a5c' },
   guide: { paper: '#1a2340', ink: '#eef2ff', label: '#ffd27a' },
   intake: { paper: '#12261f', ink: '#eafff4', label: '#7be0ae' },
   signal: { paper: '#0e1526', ink: '#e6efff', label: '#ff7d6b' },
@@ -80,6 +81,34 @@ const DISC_RINGS = [
 
 const MOTIFS: Record<SleeveMotif, ReactNode> = {
   // Ein aufgeschlagenes Heft, das Lesezeichen zeigt die Stelle.
+  // Aus der kleinen Leiste wächst die große Fläche mit ihren Namen.
+  menu: (
+    <g>
+      <circle cx="56" cy="52" r="58" fill="#ff5a36" opacity="0.8" />
+      <circle cx="160" cy="92" r="54" fill="#8b2fc9" opacity="0.85" />
+      <circle cx="80" cy="156" r="60" fill="#1746d1" opacity="0.85" />
+      {[104, 132, 86, 118].map((width, index) => (
+        <g
+          key={width}
+          className="nw-wave"
+          style={{ animationDelay: `${String(index * 0.18)}s` }}
+        >
+          <rect
+            x="34"
+            y={34 + index * 27}
+            width={width}
+            height="15"
+            rx="7.5"
+            fill="#fff"
+          />
+        </g>
+      ))}
+      <rect x="62" y="150" width="76" height="24" rx="12" fill="#0b0b12" />
+      {[84, 100, 116].map((x) => (
+        <circle key={x} cx={x} cy="162" r="3.5" fill="#fff" />
+      ))}
+    </g>
+  ),
   guide: (
     <g strokeLinecap="round" strokeLinejoin="round">
       <path

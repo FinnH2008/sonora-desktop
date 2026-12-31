@@ -232,7 +232,7 @@ export function MoreSheet({
   let rowIndex = 0;
 
   return (
-    <SheetShell open={open} onClose={onClose} label="Mehr">
+    <SheetShell open={open} onClose={onClose} label="Mehr" swipeAnywhere>
       <div className="flex items-center gap-3 px-1 pb-4 pt-2">
         <span
           className="flex h-12 w-12 items-center justify-center rounded-full text-[15px] font-semibold"

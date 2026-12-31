@@ -43,7 +43,11 @@ export interface UiPrefs {
   pullToRefresh: boolean;
   /** Nur Symbole in der Leiste unten und bei Abspielen, oben eine Pille. */
   compactControls: boolean;
+  /** „farbe“ wächst aus Leiste und Profil, „klassisch“ ist das Blatt von früher. */
+  menuLook: MenuLook;
 }
+
+export type MenuLook = 'farbe' | 'klassisch';
 
 export const DEFAULT_PLAYER_PREFS: PlayerPrefs = {
   volumePercent: 85,
@@ -65,6 +69,7 @@ export const DEFAULT_UI_PREFS: UiPrefs = {
   seasonalEffects: true,
   pullToRefresh: true,
   compactControls: false,
+  menuLook: 'farbe',
 };
 
 function isTrackSwipeAction(value: unknown): value is TrackSwipeAction {
@@ -192,6 +197,7 @@ export function parseUiPrefs(record: Record<string, unknown>): UiPrefs {
     seasonalEffects,
     pullToRefresh,
     compactControls,
+    menuLook,
   } = record;
   return {
     theme:
@@ -233,6 +239,8 @@ export function parseUiPrefs(record: Record<string, unknown>): UiPrefs {
       typeof compactControls === 'boolean'
         ? compactControls
         : DEFAULT_UI_PREFS.compactControls,
+    menuLook:
+      menuLook === 'klassisch' ? 'klassisch' : DEFAULT_UI_PREFS.menuLook,
   };
 }
 

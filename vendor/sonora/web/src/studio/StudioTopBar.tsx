@@ -212,6 +212,7 @@ export function StudioTopBar({
         </AnimatePresence>
 
         <div
+          data-menu-origin={compactControls ? 'profile' : undefined}
           className={
             compactControls
               ? 'st-top-pill flex items-center rounded-full'
@@ -274,6 +275,7 @@ export function StudioTopBar({
             whileTap={{ scale: 0.88 }}
             transition={SPRING.snappy}
             onClick={onOpenProfile}
+            data-menu-origin={compactControls ? undefined : 'profile'}
             aria-label="Profil und Einstellungen"
             className="ml-1 flex h-9 w-9 items-center justify-center rounded-full text-[12px] font-semibold text-[var(--st-text)]"
             style={{
