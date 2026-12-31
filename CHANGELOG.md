@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.17.0
+
+- Last.fm und die Seite „Dienste“ für Schlüssel (aus Sonora 1.17.0).
+
 ## 1.16.3
 
 - Links zu Urheberrecht und Haftung in der Hilfe und beim CD-Einlesen.

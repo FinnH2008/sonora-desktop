@@ -63,6 +63,11 @@ import {
   submitListenBrainzPlayingNow,
 } from './scrobbler.js';
 import {
+  enqueueLastfmScrobble,
+  flushLastfmQueue,
+  sendLastfmNowPlaying,
+} from './lastfm.js';
+import {
   buildAttachmentContentDisposition,
   resolveAudioContentType,
   serveSeekableAudioFileAsync,
@@ -2424,6 +2429,15 @@ export function registerSubsonicRoutes(
             });
             if (submission) {
               if (
+                enqueueLastfmScrobble(user.id, track.id, entry.playedAt, repos)
+              ) {
+                void flushLastfmQueue({ config, repos }, user.id).catch(
+                  (err: unknown) => {
+                    request.log.warn({ err }, 'Last.fm delivery failed');
+                  },
+                );
+              }
+              if (
                 enqueueListenBrainzScrobbleIfEnabled({
                   userId: user.id,
                   trackId: track.id,
@@ -2436,6 +2450,12 @@ export function registerSubsonicRoutes(
                 anyEnqueued = true;
               }
             } else {
+              void sendLastfmNowPlaying(user.id, track.id, {
+                config,
+                repos,
+              }).catch((err: unknown) => {
+                request.log.warn({ err }, 'Last.fm now playing failed');
+              });
               void submitListenBrainzPlayingNow({
                 userId: user.id,
                 trackId: track.id,

@@ -17,6 +17,7 @@ import {
   registerRemotePlayerRoutes,
 } from './api-v1/remote-player-routes.js';
 import { registerRadioRoutes } from './api-v1/radio-routes.js';
+import { registerLastfmRoutes } from './api-v1/lastfm-routes.js';
 import { registerSpokenRoutes } from './api-v1/spoken-routes.js';
 import {
   type ApiV1RouteContext,
@@ -202,6 +203,7 @@ export function registerApiV1Routes(
   registerUserMediaRoutes(ctx);
   registerJamAndPartyRoutes(ctx);
   registerRadioRoutes(ctx);
+  registerLastfmRoutes(ctx);
   registerUpnpRemoteRoutes(ctx);
   registerRemotePlayerRoutes(ctx);
   if (options.backups) registerBackupRoutes(ctx, options.backups);

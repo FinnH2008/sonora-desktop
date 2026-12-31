@@ -9,6 +9,7 @@ import { createPodcastRepository } from './repositories/podcast-repos.js';
 import { createGalaxyRepository } from './repositories/galaxy-repos.js';
 import { createOccasionRepository } from './repositories/occasion-repos.js';
 import { createJamRepositories } from './repositories/jam-repos.js';
+import { createLastfmRepository } from './repositories/lastfm-repos.js';
 import { createMediaAndStatsRepositories } from './repositories/media-stats-repos.js';
 import { createRadioStationRepositories } from './repositories/radio-repos.js';
 
@@ -128,6 +129,8 @@ export function createRepositories(db: SqliteDatabase) {
   const { lyrics, scrobbling, stats, audioPresets } =
     createMediaAndStatsRepositories(db);
 
+  const lastfm = createLastfmRepository(db);
+
   const { jams } = createJamRepositories(db, users, catalog);
 
   const { collections, webhooks } = createCollectionsAndWebhooksRepositories(
@@ -167,6 +170,7 @@ export function createRepositories(db: SqliteDatabase) {
     aiPlaylists,
     lyrics,
     scrobbling,
+    lastfm,
     stats,
     jams,
     audioPresets,

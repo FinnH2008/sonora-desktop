@@ -7,6 +7,7 @@ export const SLEEVE_COLORS: Record<
   { paper: string; ink: string; label: string }
 > = {
   spark: { paper: '#05040a', ink: '#f3efe8', label: '#ffb08a' },
+  onair: { paper: '#2a0a10', ink: '#fff1ea', label: '#ff5a4d' },
   menu: { paper: '#141029', ink: '#ffffff', label: '#ff8a5c' },
   guide: { paper: '#1a2340', ink: '#eef2ff', label: '#ffd27a' },
   intake: { paper: '#12261f', ink: '#eafff4', label: '#7be0ae' },
@@ -81,6 +82,25 @@ const DISC_RINGS = [
 ] as const;
 
 const MOTIFS: Record<SleeveMotif, ReactNode> = {
+  // Ein Sendemast, der Ringe in die Nacht schickt.
+  onair: (
+    <g fill="none" stroke="#fff1ea" strokeLinecap="round">
+      {[26, 48, 72].map((radius, index) => (
+        <circle
+          key={radius}
+          className="nw-wave"
+          style={{ animationDelay: `${String(index * 0.25)}s` }}
+          cx="100"
+          cy="72"
+          r={radius}
+          strokeWidth="5"
+          opacity={0.85 - index * 0.25}
+        />
+      ))}
+      <path d="M72 180L100 78l28 102M82 144h36M90 114h20" strokeWidth="7" />
+      <circle cx="100" cy="72" r="11" fill="#ff5a4d" stroke="none" />
+    </g>
+  ),
   // Ein aufgeschlagenes Heft, das Lesezeichen zeigt die Stelle.
   // Lichtspuren laufen auf die Mitte zu und werden zum Klangzeichen.
   spark: (

@@ -108,6 +108,11 @@ export const EnvConfigSchema = z.object({
     .trim()
     .min(1)
     .default('https://api.listenbrainz.org'),
+  LASTFM_BASE_URL: z
+    .string()
+    .trim()
+    .min(1)
+    .default('https://ws.audioscrobbler.com/2.0/'),
   MAX_CONCURRENT_RENDERS: z.coerce.number().int().min(1).max(32).default(2),
   MAX_RENDER_QUEUE_SIZE: z.coerce.number().int().min(1).max(256).default(16),
   RENDER_CACHE_DIR: z.string().trim().min(1).default('./data/render-cache'),

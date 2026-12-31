@@ -1964,6 +1964,44 @@ export function buildOpenApiV1Spec(
           },
         },
       },
+      '/api/v1/lastfm': {
+        get: {
+          tags: ['Scrobbling'],
+          summary: 'Get the Last.fm connection of the authenticated user',
+          responses: { '200': { description: 'Last.fm status' } },
+        },
+        put: {
+          tags: ['Scrobbling'],
+          summary: 'Turn Last.fm scrobbling on or off',
+          responses: { '200': { description: 'Last.fm status' } },
+        },
+        delete: {
+          tags: ['Scrobbling'],
+          summary: 'Disconnect Last.fm and drop queued listens',
+          responses: { '200': { description: 'Last.fm status' } },
+        },
+      },
+      '/api/v1/lastfm/connect': {
+        post: {
+          tags: ['Scrobbling'],
+          summary: 'Start the Last.fm login and return the page to approve',
+          responses: { '200': { description: 'Approval URL' } },
+        },
+      },
+      '/api/v1/lastfm/finish': {
+        post: {
+          tags: ['Scrobbling'],
+          summary: 'Finish the Last.fm login after approval',
+          responses: { '200': { description: 'Last.fm status' } },
+        },
+      },
+      '/api/v1/lastfm/flush': {
+        post: {
+          tags: ['Scrobbling'],
+          summary: 'Send queued listens to Last.fm now',
+          responses: { '200': { description: 'Sent and failed counts' } },
+        },
+      },
       '/api/v1/scrobbling/status': {
         get: {
           operationId: 'getScrobbleStatus',

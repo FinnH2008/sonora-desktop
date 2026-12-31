@@ -6,13 +6,14 @@ import { Tabs } from '../../design-system/components.js';
 import { useCatalogLookup } from '../catalog/useCatalogLookup.js';
 import type { PlaylistUi } from '../playlists/playlist-helpers.js';
 import { RecentPage } from './RecentPage.js';
+import { LastfmCard } from './LastfmCard.js';
 import { ScrobblePage } from './ScrobblePage.js';
 import { StatsPage } from './StatsPage.js';
 
 const PAGES = [
   { id: 'recent', label: 'Zuletzt' },
   { id: 'stats', label: 'Rückblick' },
-  { id: 'scrobbling', label: 'ListenBrainz' },
+  { id: 'scrobbling', label: 'Scrobbeln' },
 ] as const;
 
 type PageId = (typeof PAGES)[number]['id'];
@@ -27,7 +28,7 @@ export interface HistoryViewProps {
   onSelectArtist: (artistId: string) => void;
 }
 
-/** Hörverlauf: Zeitmaschine, Rückblick und die Verbindung zu ListenBrainz. */
+/** Hörverlauf: Zeitmaschine, Rückblick und die Verbindungen zum Mitschreiben. */
 export function HistoryView({
   libraryId,
   playlists,
@@ -71,7 +72,10 @@ export function HistoryView({
         ) : page === 'stats' ? (
           <StatsPage ui={ui} />
         ) : (
-          <ScrobblePage />
+          <div className="space-y-10">
+            <LastfmCard />
+            <ScrobblePage />
+          </div>
         )}
       </TabPanelTransition>
     </div>

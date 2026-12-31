@@ -255,3 +255,5 @@ export {
   type WebhookRow,
 } from './repositories.js';
 export type { TrackTraits } from './repositories/discovery-repos.js';
+
+export type { LastfmAccount, LastfmJob } from './repositories/lastfm-repos.js';

@@ -97,6 +97,7 @@ import type {
   ScanRun,
   ScrobbleFlushResponse,
   ScrobbleStatusResponse,
+  LastfmStatusResponse,
   SearchResponse,
   Setting,
   SimilarArtistsResponse,
@@ -1029,6 +1030,37 @@ export function createSonoraApiClient(options: SonoraClientOptions = {}) {
         year: params?.year,
       });
       return requestJson<ListeningStatsResponse>(`/api/v1/stats${qs}`);
+    },
+
+    getLastfm(): Promise<LastfmStatusResponse> {
+      return requestJson<LastfmStatusResponse>('/api/v1/lastfm');
+    },
+
+    connectLastfm(): Promise<{ url: string }> {
+      return requestJson<{ url: string }>('/api/v1/lastfm/connect', {
+        method: 'POST',
+        body: JSON.stringify({}),
+      });
+    },
+
+    finishLastfm(): Promise<LastfmStatusResponse> {
+      return requestJson<LastfmStatusResponse>('/api/v1/lastfm/finish', {
+        method: 'POST',
+        body: JSON.stringify({}),
+      });
+    },
+
+    setLastfmEnabled(enabled: boolean): Promise<LastfmStatusResponse> {
+      return requestJson<LastfmStatusResponse>('/api/v1/lastfm', {
+        method: 'PUT',
+        body: JSON.stringify({ enabled }),
+      });
+    },
+
+    disconnectLastfm(): Promise<LastfmStatusResponse> {
+      return requestJson<LastfmStatusResponse>('/api/v1/lastfm', {
+        method: 'DELETE',
+      });
     },
 
     getScrobbleStatus(): Promise<ScrobbleStatusResponse> {

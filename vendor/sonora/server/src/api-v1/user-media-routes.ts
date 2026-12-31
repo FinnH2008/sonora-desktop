@@ -28,6 +28,11 @@ import {
   submitListenBrainzPlayingNow,
 } from '../scrobbler.js';
 import {
+  enqueueLastfmScrobble,
+  flushLastfmQueue,
+  sendLastfmNowPlaying,
+} from '../lastfm.js';
+import {
   type ApiV1RouteContext,
   assertTrackLibraryAccess,
   resolveAllowedLibraries,
@@ -330,6 +335,17 @@ export function registerUserMediaRoutes(ctx: ApiV1RouteContext): void {
         clientName: entry.clientName,
       });
 
+      if (
+        entry.completed &&
+        enqueueLastfmScrobble(authCtx.user.id, track.id, entry.playedAt, repos)
+      ) {
+        void flushLastfmQueue({ config, repos }, authCtx.user.id).catch(
+          (err: unknown) => {
+            request.log.warn({ err }, 'Last.fm delivery failed');
+          },
+        );
+      }
+
       const enqueued = enqueueListenBrainzScrobbleIfEnabled({
         userId: authCtx.user.id,
         trackId: track.id,
@@ -591,6 +607,12 @@ export function registerUserMediaRoutes(ctx: ApiV1RouteContext): void {
         parsed.data.trackId,
       );
       assertTrackLibraryAccess(allowedLibraryIds, track.libraryId);
+      void sendLastfmNowPlaying(authCtx.user.id, track.id, {
+        config,
+        repos,
+      }).catch((err: unknown) => {
+        request.log.warn({ err }, 'Last.fm now playing failed');
+      });
       const result = await submitListenBrainzPlayingNow({
         userId: authCtx.user.id,
         trackId: track.id,

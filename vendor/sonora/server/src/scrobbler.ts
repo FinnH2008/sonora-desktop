@@ -6,6 +6,7 @@ import {
   type ScrobbleStatusResponse,
 } from '@sonora/core';
 import type { SonoraRepositories } from '@sonora/db';
+import { flushLastfmQueue } from './lastfm.js';
 import { buildPoliteUserAgent } from './lyrics.js';
 import { validateAndResolveExternalUrl } from './url-guard.js';
 import type { WebhookDispatcher } from './webhooks.js';
@@ -404,11 +405,14 @@ export function startScrobbleBackgroundRetries(options: {
       return;
     }
     running = true;
-    void flushScrobbleQueue({
-      config: options.config,
-      repos: options.repos,
-      webhookDispatcher: options.webhookDispatcher,
-    })
+    void Promise.all([
+      flushScrobbleQueue({
+        config: options.config,
+        repos: options.repos,
+        webhookDispatcher: options.webhookDispatcher,
+      }),
+      flushLastfmQueue({ config: options.config, repos: options.repos }),
+    ])
       .catch((err: unknown) => {
         if (!closed) {
           options.logger?.warn(

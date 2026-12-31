@@ -3,6 +3,7 @@ import type { RoomRoute } from '../spoken/route.js';
 
 /** Worum es auf einer Platte geht; danach richtet sich ihre Hülle. */
 export type SleeveMotif =
+  | 'onair'
   | 'spark'
   | 'menu'
   | 'guide'
@@ -59,6 +60,29 @@ export interface NewsRecord {
  * fehl.
  */
 export const NEWS: readonly NewsRecord[] = [
+  {
+    version: '1.17',
+    title: 'Auf Sendung',
+    date: '2026-12-31',
+    motif: 'onair',
+    sideA: [
+      {
+        since: '1.17.0',
+        title: 'Last.fm',
+        text: 'Sonora zeigt bei Last.fm, was gerade läuft, und trägt ein, was du zu Ende hörst.',
+        needsServer: true,
+        place: { section: 'history' },
+      },
+      {
+        since: '1.17.0',
+        title: 'Seite „Dienste“',
+        text: 'Schlüssel trägst du jetzt in der Verwaltung ein, nicht in Portainer.',
+        isForAdmins: true,
+        place: { section: 'admin' },
+      },
+    ],
+    sideB: [],
+  },
   {
     version: '1.16',
     title: 'Name aus Licht',

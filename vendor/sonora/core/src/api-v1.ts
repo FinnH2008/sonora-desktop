@@ -744,6 +744,22 @@ export const TrackLyricsResponseSchema = z.object({
 });
 export type TrackLyricsResponse = z.infer<typeof TrackLyricsResponseSchema>;
 
+export const UpdateLastfmRequestSchema = z.object({ enabled: z.boolean() });
+export type UpdateLastfmRequest = z.infer<typeof UpdateLastfmRequestSchema>;
+
+export interface LastfmStatusResponse {
+  /** Hat der Verwalter Schlüssel und Geheimnis eingetragen? */
+  configured: boolean;
+  connected: boolean;
+  /** Die Zustimmung bei Last.fm steht noch aus. */
+  waiting: boolean;
+  username: string | null;
+  enabled: boolean;
+  lastScrobbledAt: string | null;
+  lastError: string | null;
+  counts: { pending: number; sent: number; failed: number };
+}
+
 export const UpdateUserScrobbleSettingsRequestSchema = z.object({
   listenbrainzEnabled: z.boolean().optional(),
   listenbrainzToken: z.string().trim().max(256).nullable().optional(),

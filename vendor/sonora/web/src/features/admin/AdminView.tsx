@@ -12,12 +12,14 @@ import { DevicesPanel } from './DevicesPanel.js';
 import { LogPanel } from './LogPanel.js';
 import { MusicPanel } from './MusicPanel.js';
 import { PeoplePanel } from './PeoplePanel.js';
+import { ServicesPanel } from './ServicesPanel.js';
 import { SettingsPanel } from './SettingsPanel.js';
 
 const SECTIONS = [
   { id: 'music', label: 'Musik' },
   { id: 'people', label: 'Personen' },
   { id: 'devices', label: 'Geräte & Apps' },
+  { id: 'services', label: 'Dienste' },
   { id: 'ai', label: 'KI' },
   { id: 'settings', label: 'Einstellungen' },
   { id: 'backup', label: 'Sicherung' },
@@ -65,6 +67,13 @@ export function AdminView({
           <PeoplePanel selfId={user.id} />
         ) : section === 'devices' ? (
           <DevicesPanel />
+        ) : section === 'services' ? (
+          <ServicesPanel
+            onOpenAi={() => {
+              setDirection('forward');
+              setSection('ai');
+            }}
+          />
         ) : section === 'ai' ? (
           <AiPanel />
         ) : section === 'settings' ? (
