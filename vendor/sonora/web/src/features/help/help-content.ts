@@ -10,6 +10,8 @@ export interface HelpTopic {
   needsServer?: boolean;
   /** Weitere Suchwörter, die nicht im Text stehen. */
   keywords?: string;
+  /** Seiten zum Nachlesen, öffnen im Browser. */
+  links?: readonly { label: string; href: string }[];
 }
 
 export interface HelpGroup {
@@ -406,6 +408,40 @@ export const HELP: readonly HelpGroup[] = [
           'Für Windows gibt es eine eigene App, „sonora-desktop“ auf GitHub. Sie kann zusätzlich CDs brennen und einlesen und Musik an AirPlay-Geräte senden.',
         ],
         keywords: 'airplay cd pc download desktop',
+      },
+    ],
+  },
+  {
+    id: 'legal',
+    title: 'Rechtliches',
+    topics: [
+      {
+        id: 'copyright',
+        title: 'Urheberrecht und Haftung',
+        paragraphs: [
+          'Sonora bringt keine Musik mit. Nutze nur Inhalte, die du verwenden darfst, und gib Zugänge nicht an Fremde weiter.',
+          'Kopiere nur eigene CDs ohne Kopierschutz und nur für den privaten Gebrauch.',
+          'Sonora kommt ohne Gewähr. Für deine Nutzung haften die Entwickler nicht, soweit das Gesetz das zulässt. Das ist keine Rechtsberatung.',
+        ],
+        links: [
+          {
+            label: 'Rechtliches und Copyright',
+            href: 'https://github.com/FinnH2008/Sonora/blob/main/docs/rechtliches.md',
+          },
+          {
+            label: 'Lizenz (AGPL-3.0)',
+            href: 'https://github.com/FinnH2008/Sonora/blob/main/LICENSE',
+          },
+          {
+            label: 'Lizenzen der Bausteine',
+            href: 'https://github.com/FinnH2008/Sonora/blob/main/THIRD-PARTY.md',
+          },
+          {
+            label: 'Privatkopie, § 53 UrhG',
+            href: 'https://www.gesetze-im-internet.de/urhg/__53.html',
+          },
+        ],
+        keywords: 'copyright disclaimer haftung lizenz recht gema',
       },
     ],
   },

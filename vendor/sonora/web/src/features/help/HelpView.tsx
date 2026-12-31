@@ -23,6 +23,18 @@ function Topic({ topic, isOpen }: { topic: HelpTopic; isOpen: boolean }) {
           {paragraph}
         </p>
       ))}
+      {topic.links?.map((link) => (
+        <a
+          key={link.href}
+          href={link.href}
+          target="_blank"
+          rel="noreferrer"
+          className="st-focus flex min-h-11 items-center gap-2 rounded-lg text-[15px] font-semibold underline underline-offset-4"
+        >
+          {link.label}
+          <span aria-hidden="true">↗</span>
+        </a>
+      ))}
     </Disclosure>
   );
 }

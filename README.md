@@ -129,6 +129,10 @@ Eine neue Version erscheint, sobald ein Tag wie `v1.1.0` hochgeladen ist. GitHub
 
 Nach dem Update zeigt die App, was neu ist. Die Einträge dafür stehen in Sonora (`packages/web/src/features/news/news.ts`), und beide Apps tragen dieselbe Versionsnummer. Fehlt ein Eintrag oder passt die Nummer nicht, schlägt ein Test fehl.
 
+## Rechtliches & Urheberrecht
+
+Sonora bringt keine Musik mit. Nutze nur Inhalte, die du verwenden darfst, und kopiere nur eigene CDs ohne Kopierschutz für den privaten Gebrauch. Ohne Gewähr; die Entwickler haften nicht für deine Nutzung, soweit das Gesetz das zulässt. Alles dazu: [Rechtliches, Urheberrecht und Haftung](https://github.com/FinnH2008/Sonora/blob/main/docs/rechtliches.md).
+
 ## Lizenz
 
 [AGPL-3.0-only](LICENSE). Die Lizenzen der enthaltenen Pakete stehen in [THIRD-PARTY.txt](THIRD-PARTY.txt). FFmpeg liegt als eigenes Programm unter der GPL-3.0 bei; `pnpm ffmpeg` holt es mit fester Prüfsumme.

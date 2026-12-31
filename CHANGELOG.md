@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.16.3
+
+- Links zu Urheberrecht und Haftung in der Hilfe und beim CD-Einlesen.
+
 ## 1.16.2
 
 - Alle Blätter sehen aus wie das neue Menü (aus Sonora 1.16.2).

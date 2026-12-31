@@ -222,3 +222,11 @@
     overflow: visible;
   }
 }
+
+.rip-legal {
+  display: inline-block;
+  padding: 6px 0;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

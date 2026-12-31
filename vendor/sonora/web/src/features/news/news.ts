@@ -74,6 +74,11 @@ export const NEWS: readonly NewsRecord[] = [
     ],
     sideB: [
       {
+        since: '1.16.3',
+        title: 'Rechtliches nachlesen',
+        text: 'In der Hilfe steht jetzt ein Abschnitt zu Urheberrecht und Haftung, mit Links zu den ganzen Seiten.',
+      },
+      {
         since: '1.16.2',
         title: 'Blätter in Farbe',
         text: 'Lautsprecherwahl, Titelmenüs und Rückfragen sehen jetzt aus wie das neue Menü. Bei „Klassisch“ bleiben sie wie früher.',

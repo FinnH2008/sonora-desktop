@@ -150,6 +150,7 @@ export function RipStage({
               <>
                 <h2 className="rip-title st-display">Bevor es losgeht</h2>
                 <p className="rip-text">{RIP_NOTICE}</p>
+                <LegalLink />
                 <button
                   type="button"
                   className="bt-burn"
@@ -401,11 +402,26 @@ export function RipStage({
                     : `${String(numbers.size)} Titel einlesen`}
                 </button>
                 <p className="rip-fine">{RIP_NOTICE}</p>
+                <LegalLink />
               </>
             ) : null}
           </motion.div>
         </AnimatePresence>
       </div>
     </div>
+  );
+}
+
+/** Die ganze Seite zu Urheberrecht und Haftung, im Browser. */
+function LegalLink() {
+  return (
+    <a
+      className="rip-fine rip-legal"
+      href="https://github.com/FinnH2008/Sonora/blob/main/docs/rechtliches.md"
+      target="_blank"
+      rel="noreferrer"
+    >
+      Rechtliches und Copyright ↗
+    </a>
   );
 }
