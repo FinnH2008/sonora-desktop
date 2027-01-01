@@ -3,6 +3,7 @@ import type { RoomRoute } from '../spoken/route.js';
 
 /** Worum es auf einer Platte geht; danach richtet sich ihre Hülle. */
 export type SleeveMotif =
+  | 'wide'
   | 'twins'
   | 'puck'
   | 'fingerprint'
@@ -63,6 +64,32 @@ export interface NewsRecord {
  * fehl.
  */
 export const NEWS: readonly NewsRecord[] = [
+  {
+    version: '1.21',
+    title: 'Große Bühne',
+    date: '2027-01-01',
+    motif: 'wide',
+    sideA: [
+      {
+        since: '1.21.0',
+        title: 'Der ganze Bildschirm',
+        text: 'Auf großen und breiten Bildschirmen nutzt Sonora jetzt die volle Fläche. Die Menüs öffnen sich als Bühne mit großen Namen, und im Player steht das Cover links neben Titel und Reglern.',
+      },
+      {
+        since: '1.21.0',
+        title: 'Leuchten und flüssiges Metall',
+        text: 'Wo die KI zuhört, läuft ein farbiges Licht um den Kasten. Die Knöpfe dazu glänzen wie flüssiges Metall.',
+      },
+      {
+        since: '1.21.0',
+        title: 'Neues Bandgerät',
+        text: 'Beim Einlesen drehen sich Metallspulen, das Band läuft über den Tonkopf, und zwei Zeiger schlagen mit aus.',
+        isForAdmins: true,
+        place: { section: 'admin' },
+      },
+    ],
+    sideB: [],
+  },
   {
     version: '1.20',
     title: 'Neu oder Klassisch',

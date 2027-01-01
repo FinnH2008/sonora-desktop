@@ -1,5 +1,10 @@
 # Änderungen
 
+## 1.21.0
+
+- Breitbild: Die Oberfläche nutzt den ganzen Bildschirm, die Menüs füllen ihn als Bühne, der Player ordnet Cover und Regler nebeneinander (aus Sonora 1.21.0).
+- Der neue Look gilt jetzt auch vollständig in der Windows-App, dazu Leuchtrand um KI-Felder, Flüssigmetall und ein neues Bandgerät.
+
 ## 1.20.0
 
 - Neuer Look mit Wisch-Vorschau beim ersten Start, „Klassisch“ bleibt wählbar (aus Sonora 1.20.0).

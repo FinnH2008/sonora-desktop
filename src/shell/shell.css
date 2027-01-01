@@ -1,6 +1,7 @@
 @import '../../vendor/sonora/web/src/index.css';
 @import '../../vendor/sonora/web/src/studio/studio.css';
 
+@import '../../vendor/sonora/web/src/studio/glow.css';
 @import './record.css';
 @import '../shared/quiet.css';
 
@@ -787,5 +788,59 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .sh-new::after {
     display: none;
+  }
+}
+
+/* Breitbild: Die Einstellungen stehen in zwei Spalten. */
+@media (min-width: 1200px) {
+  .sh-settings {
+    max-width: 1500px;
+    columns: 2;
+    column-gap: 72px;
+  }
+
+  .sh-settings > li {
+    break-inside: avoid;
+  }
+
+  .sh-settings-foot {
+    max-width: 1500px;
+  }
+}
+
+/* Neuer Look: dieselben wandernden Farben wie in der Oberfläche darunter. */
+[data-look='neu'] .sh-stage {
+  background-image:
+    radial-gradient(
+      50% 60% at 20% 20%,
+      rgba(255, 138, 92, 0.34),
+      transparent 70%
+    ),
+    radial-gradient(
+      55% 65% at 85% 35%,
+      rgba(139, 92, 246, 0.34),
+      transparent 70%
+    ),
+    radial-gradient(
+      65% 55% at 35% 95%,
+      rgba(59, 130, 246, 0.34),
+      transparent 70%
+    );
+  background-size: 170% 170%;
+  animation: sh-drift 22s ease-in-out infinite alternate;
+}
+
+@keyframes sh-drift {
+  from {
+    background-position: 0% 0%;
+  }
+  to {
+    background-position: 100% 60%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-look='neu'] .sh-stage {
+    animation: none;
   }
 }

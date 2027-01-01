@@ -76,6 +76,36 @@ const PER_SERVER = [
   'sonora.search.recent.v1',
 ];
 
+/** Der Rahmen trägt denselben Look wie die Oberfläche darunter. */
+function useLook(): void {
+  useEffect(() => {
+    const apply = () => {
+      let look = 'neu';
+      try {
+        const saved: unknown = JSON.parse(
+          localStorage.getItem('sonora.ui.prefs.v1') ?? '{}',
+        );
+        if (
+          typeof saved === 'object' &&
+          saved !== null &&
+          'look' in saved &&
+          saved.look === 'klassisch'
+        ) {
+          look = 'klassisch';
+        }
+      } catch {
+        // Unlesbar heißt: noch nichts gewählt.
+      }
+      document.documentElement.dataset.look = look;
+    };
+    apply();
+    window.addEventListener('storage', apply);
+    return () => {
+      window.removeEventListener('storage', apply);
+    };
+  }, []);
+}
+
 /** `true`, solange in der Oberfläche die Anmeldung wartet. */
 function useSignInWaiting(isSignedOut: boolean): boolean {
   const [isWaiting, setWaiting] = useState(false);
@@ -102,6 +132,7 @@ function useSignInWaiting(isSignedOut: boolean): boolean {
 function Shell() {
   const [burnRequest, setBurnRequest] = useState<DiscPlan | null>(null);
   const [panel, setPanel] = useState<Panel | null>(null);
+  useLook();
   const [isAboutAi, setAboutAi] = useState(false);
   const state = useDesktopState({
     onBurn: (plan) => {

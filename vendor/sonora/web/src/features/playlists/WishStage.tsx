@@ -167,7 +167,7 @@ export function WishStage({
 
   return (
     <div
-      className="wi"
+      className="wi ai-glow"
       data-busy={isBusy}
       style={{ '--wi-speed': `${String(aura.speedSeconds)}s` } as CSSProperties}
     >

@@ -1,6 +1,8 @@
 @import '../../vendor/sonora/web/src/index.css';
 @import '../../vendor/sonora/web/src/studio/studio.css';
 @import '../../vendor/sonora/web/src/studio/worlds.css';
+@import '../../vendor/sonora/web/src/studio/look-neu.css';
+@import '../../vendor/sonora/web/src/studio/glow.css';
 
 @import '../shared/quiet.css';
 

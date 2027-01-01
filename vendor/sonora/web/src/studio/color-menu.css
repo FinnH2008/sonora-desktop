@@ -215,6 +215,85 @@
   translate: -50% 0;
 }
 
+/* Auf großen Bildschirmen eine Bühne über die ganze Fläche. */
+.cm-panel--wide {
+  border: 0;
+  box-shadow: none;
+}
+.cm-panel--wide .cm-blob {
+  width: 90vmax;
+  height: 90vmax;
+}
+.cm-panel--wide .cm-blob--a {
+  left: -36vmax;
+  top: -44vmax;
+}
+.cm-panel--wide .cm-blob--b {
+  right: -40vmax;
+  top: -8vmax;
+}
+.cm-panel--wide .cm-blob--c {
+  left: 4vw;
+  bottom: -58vmax;
+}
+.cm-panel--wide .cm-content {
+  padding: 7vh 7vw 5vh;
+}
+.cm-panel--wide .cm-big {
+  display: grid;
+  grid-template-columns: repeat(2, max-content);
+  justify-content: space-between;
+  align-content: center;
+  flex: 1;
+  gap: 3vh 6vw;
+}
+.cm-panel--wide .cm-entry {
+  justify-self: start;
+  font-size: clamp(54px, min(6.4vw, 11vh), 132px);
+  line-height: 1.08;
+  transition:
+    opacity 0.25s,
+    translate 0.35s cubic-bezier(0.2, 1.4, 0.3, 1);
+}
+.cm-panel--wide .cm-entry--below {
+  flex-direction: row;
+}
+.cm-panel--wide .cm-entry sup {
+  margin-top: 0.5em;
+  font-size: 14px;
+}
+/* Wer zeigt, hebt einen Namen hervor, die anderen treten zurück. */
+.cm-panel--wide .cm-big:has(.cm-entry:hover) .cm-entry:not(:hover) {
+  opacity: 0.32;
+}
+.cm-panel--wide .cm-big .cm-entry:hover {
+  translate: 18px 0;
+}
+.cm-panel--wide .cm-quiet {
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  grid-auto-rows: 64px;
+  gap: 12px;
+}
+.cm-panel--wide .cm-entry--quiet {
+  justify-self: stretch;
+  font-size: 17px;
+}
+.cm-panel--wide .cm-entry--quiet:last-child:nth-child(odd) {
+  grid-column: auto;
+}
+.cm-panel--wide .cm-entry--quiet:hover {
+  background: rgba(255, 255, 255, 0.24);
+}
+.cm-panel--wide .cm-close {
+  position: absolute;
+  top: 28px;
+  right: 32px;
+  width: 64px;
+}
+.cm-panel--wide .cm-who b {
+  font-size: 22px;
+}
+
 /* Solange das Menü offen ist, ist seine Quelle das Menü selbst. */
 [data-studio-dock='true'][data-menu-open],
 [data-menu-origin='profile'][data-menu-open] {

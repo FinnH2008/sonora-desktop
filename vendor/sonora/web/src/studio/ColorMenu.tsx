@@ -141,12 +141,30 @@ const SOURCE: Record<ColorMenuPanel, string> = {
   setup: '[data-menu-origin="profile"]',
 };
 
+/** Ab dieser Breite füllt das Menü den Bildschirm statt eines Handy-Kastens. */
+export const WIDE_MENU_PX = 1024;
+
 /** Wo das Menü herauswächst und wie groß es am Ende ist. */
 function measure(panel: ColorMenuPanel): { from: Box; to: Box } {
   const width = window.innerWidth;
   const height = window.innerHeight;
   const source = document.querySelector<HTMLElement>(SOURCE[panel]);
   const rect = source?.getBoundingClientRect();
+  if (width >= WIDE_MENU_PX) {
+    const full = { left: 0, top: 0, width, height, borderRadius: 0 };
+    return {
+      from: rect
+        ? {
+            left: rect.left,
+            top: rect.top,
+            width: rect.width,
+            height: rect.height,
+            borderRadius: 32,
+          }
+        : full,
+      to: full,
+    };
+  }
   const panelWidth = Math.min(width - 20, 420);
   const wanted = panel === 'listen' ? 580 : 640;
   const panelHeight = Math.min(height - 24, wanted);
@@ -285,7 +303,7 @@ function ColorPanel({
         onClose={props.onClose}
         // Unten hinaus nach unten, das Profil auch nach oben zurück.
         swipe={panel === 'listen' ? LISTEN_SWIPE : SETUP_SWIPE}
-        className="cm-panel"
+        className={`cm-panel ${boxes.to.width >= WIDE_MENU_PX ? 'cm-panel--wide' : ''}`}
         style={colors}
         initial={reduceMotion ? { ...boxes.to, opacity: 0 } : { ...boxes.from }}
         animate={{ ...boxes.to, opacity: 1 }}

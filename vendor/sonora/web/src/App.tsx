@@ -1551,8 +1551,8 @@ function StudioShellFrame({
           ingestStatus={ingestStatusQuery.data}
         />
 
-        <main className="st-shell-main min-w-0 px-4 sm:px-6 lg:px-8">
-          <div className="mx-auto max-w-[1400px] pt-2 sm:pt-4">
+        <main className="st-shell-main min-w-0 px-4 sm:px-6 lg:px-8 2xl:px-12">
+          <div className="w-full pt-2 sm:pt-4">
             {isLibraryNavActive && !hasDetail && activeNav !== 'galaxy' ? (
               <div data-tour="library-nav">
                 <LibrarySegments

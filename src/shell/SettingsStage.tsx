@@ -140,7 +140,7 @@ export function SettingsStage({
   }, [isAboutAi]);
   return (
     <div className="relative min-h-0 flex-1 overflow-y-auto px-6 pb-12 md:px-12">
-      <ul className="mx-auto max-w-[680px]">
+      <ul className="sh-settings mx-auto max-w-[680px]">
         {local ? (
           <Row index={0}>
             <Folders local={local} onAction={onAction} />
@@ -189,7 +189,7 @@ export function SettingsStage({
         )}
         {ai ? (
           <Row index={2}>
-            <div ref={aiRef}>
+            <div ref={aiRef} className="ai-glow rounded-[24px] p-5">
               <AiSection ai={ai} hasServer={!local} onAction={onAction} />
             </div>
           </Row>
@@ -243,7 +243,7 @@ export function SettingsStage({
           </Row>
         ) : null}
       </ul>
-      <p className="mx-auto max-w-[680px] pt-4 text-[13px] text-[var(--st-text-3)]">
+      <p className="sh-settings-foot mx-auto max-w-[680px] pt-4 text-[13px] text-[var(--st-text-3)]">
         Sonora für Windows {state.version}. Freie Software unter der
         AGPL-3.0-only.
       </p>

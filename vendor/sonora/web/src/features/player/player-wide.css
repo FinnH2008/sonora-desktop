@@ -1,0 +1,62 @@
+/*
+ * Breitbild: Das Cover füllt links die Höhe, rechts stehen Titel und Regler.
+ * So nutzt der Player den ganzen Bildschirm statt einer Handy-Spalte.
+ */
+@media (min-width: 1024px) and (min-aspect-ratio: 5/4) {
+  .pw-frame.pw-solo {
+    max-width: none;
+  }
+  .pw-solo .pw-stage {
+    display: grid;
+    grid-template-columns: auto minmax(340px, 680px);
+    grid-template-rows: 1fr repeat(5, auto) 1fr;
+    justify-content: center;
+    column-gap: clamp(48px, 7vw, 150px);
+    row-gap: 3vh;
+  }
+  .pw-solo .pw-stage > * {
+    grid-column: 2;
+    min-width: 0;
+  }
+  .pw-solo .pw-stage > [data-tour='player-stage'] {
+    grid-column: 1;
+    grid-row: 1 / -1;
+    align-self: center;
+    width: min(46vw, calc(100dvh - 180px)) !important;
+    margin: 0;
+  }
+  /* Jede Zeile fest, sonst rutscht etwas über den Titel. */
+  .pw-solo .pw-stage > :nth-child(2) {
+    grid-row: 2;
+  }
+  .pw-solo .pw-stage > :nth-child(3) {
+    grid-row: 3;
+  }
+  .pw-solo .pw-stage > :nth-child(4) {
+    grid-row: 4;
+  }
+  .pw-solo .pw-stage > :nth-child(5) {
+    grid-row: 5;
+  }
+  .pw-solo .pw-stage > :nth-child(6) {
+    grid-row: 6;
+  }
+  .pw-solo .pw-stage h2 {
+    font-size: clamp(40px, 4.4vw, 84px);
+    line-height: 1.05;
+  }
+  .pw-solo .pw-stage .nl-artist {
+    font-size: clamp(20px, 1.8vw, 32px);
+  }
+}
+
+/* Mit Songtext oder Warteschlange daneben ebenfalls die Breite nutzen. */
+@media (min-width: 1536px) {
+  .pw-frame.pw-split {
+    max-width: 1640px;
+    gap: 6rem;
+  }
+  .pw-split .pw-stage {
+    width: 520px;
+  }
+}

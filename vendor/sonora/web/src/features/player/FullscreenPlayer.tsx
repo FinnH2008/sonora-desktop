@@ -6,6 +6,7 @@ import {
   type TrackLyrics,
   type UpnpRendererDevice,
 } from '@sonora/core';
+import './player-wide.css';
 import {
   AnimatePresence,
   motion,
@@ -1169,7 +1170,7 @@ export function FullscreenPlayer({
           />
         ) : (
           <div
-            className={`mx-auto flex w-full min-h-0 flex-1 ${
+            className={`pw-frame ${stage.hasSidePanel ? 'pw-split' : 'pw-solo'} mx-auto flex w-full min-h-0 flex-1 ${
               stage.hasSidePanel && isWide
                 ? 'max-w-6xl items-center gap-14'
                 : 'max-w-[440px] flex-col'
@@ -1177,7 +1178,7 @@ export function FullscreenPlayer({
           >
             {showStage ? (
               <div
-                className={`flex flex-col justify-evenly gap-3 ${
+                className={`pw-stage flex flex-col justify-evenly gap-3 ${
                   stage.hasSidePanel
                     ? 'w-[340px] shrink-0 xl:w-[380px]'
                     : 'w-full flex-1 lg:justify-center lg:gap-7'

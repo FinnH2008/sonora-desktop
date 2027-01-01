@@ -149,7 +149,7 @@ export function StudioTopBar({
           borderBottom: '1px solid var(--st-hairline)',
         }}
       />
-      <div className="relative mx-auto flex h-14 max-w-[1400px] items-center gap-1 px-2 sm:px-4 lg:px-6">
+      <div className="relative flex h-14 w-full items-center gap-1 px-2 sm:px-4 lg:px-6 2xl:px-10">
         <AnimatePresence initial={false}>
           {canGoBack ? (
             <motion.div

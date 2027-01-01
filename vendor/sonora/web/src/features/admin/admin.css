@@ -546,3 +546,26 @@
   background: #ff5a3c;
   content: '';
 }
+
+/* Das Band leuchtet beim Laufen. */
+.tape__flow {
+  opacity: 0.35;
+}
+
+.tape[data-working='true'] .tape__flow {
+  opacity: 1;
+  filter: drop-shadow(0 0 3px #ff8a5c);
+}
+
+/* Die gedrückte Taste wird zu flüssigem Metall mit glühender Kante. */
+.tape[data-working='true'] .tape-key[data-down='true'] {
+  box-shadow:
+    inset 0 0 0 2px #ff8a5c,
+    0 0 22px -4px #ff8a5c;
+}
+
+@media (min-width: 1536px) {
+  .tape__svg {
+    max-width: 680px;
+  }
+}

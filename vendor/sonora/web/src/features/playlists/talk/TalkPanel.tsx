@@ -295,7 +295,7 @@ export function TalkPanel({
       </div>
 
       <form
-        className="tk-form"
+        className="tk-form ai-glow"
         onSubmit={(event: FormEvent) => {
           event.preventDefault();
           void say(text);

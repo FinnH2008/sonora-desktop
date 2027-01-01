@@ -290,6 +290,7 @@ export function DescribePage({
             <Button
               type="submit"
               variant="primary"
+              className="lm"
               disabled={busy || download !== null}
             >
               {busy ? 'Wird ausgesucht …' : 'Aussuchen lassen'}

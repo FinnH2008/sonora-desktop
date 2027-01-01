@@ -11,6 +11,7 @@ import './index.css';
 import './studio/studio.css';
 import './studio/worlds.css';
 import './studio/look-neu.css';
+import './studio/glow.css';
 
 const queryClient = new QueryClient({
   defaultOptions: {

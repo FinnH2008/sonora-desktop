@@ -11,8 +11,23 @@ import { usePlayer } from '../../player/PlayerContext.js';
 import { SPRING } from '../../studio/motion.js';
 import type { MachineJob, MachineState } from './admin-model.js';
 
-const HUB = 26;
-const FULL = 70;
+const HUB = 30;
+const FULL = 74;
+
+/** Scheibe mit drei nierenförmigen Fenstern. */
+const FLANGE = [
+  'M0 -83 A83 83 0 1 1 0 83 A83 83 0 1 1 0 -83 Z',
+  ...[0, 120, 240].map((turn) => {
+    const at = (degree: number, radius: number) => {
+      const angle = ((degree + turn) * Math.PI) / 180;
+      return `${(Math.sin(angle) * radius).toFixed(1)} ${(-Math.cos(angle) * radius).toFixed(1)}`;
+    };
+    return `M${at(-42, 70)} A70 70 0 0 1 ${at(42, 70)} Q${at(38, 46)} ${at(28, 38)} A38 38 0 0 0 ${at(-28, 38)} Q${at(-38, 46)} ${at(-42, 70)} Z`;
+  }),
+].join(' ');
+
+/** Weg des Bandes: linke Spule, Umlenkrollen, Tonkopf, rechte Spule. */
+const TAPE_PATH = 'M24 140 L84 203 L150 208 H250 L316 203 L376 140';
 
 /** Wie schnell sich die Spulen drehen (Grad je Sekunde bei halbem Wickel). */
 const SPEED: Readonly<Record<MachineJob, number>> = {
@@ -33,36 +48,84 @@ function Reel({
   wheelRef: (node: SVGGElement | null) => void;
 }) {
   return (
-    <g transform={`translate(${String(x)} 92)`}>
-      <circle r="80" fill="#101013" stroke="#3a3b41" strokeWidth="1.5" />
-      <circle ref={tapeRef} r={HUB} fill="#4a2f22" />
+    <g transform={`translate(${String(x)} 96)`}>
+      <circle r="88" fill="#000" opacity="0.35" cy="6" />
+      <circle r="84" fill="#0c0c0f" />
+      <circle ref={tapeRef} r={HUB} fill="url(#tm-tape)" />
       <g ref={wheelRef}>
+        {/* Flansch aus Metall mit drei Fenstern, durch die man das Band sieht. */}
+        <path
+          fillRule="evenodd"
+          fill="url(#tm-metal)"
+          d={FLANGE}
+          opacity="0.97"
+        />
+        <circle r="83" fill="none" stroke="url(#tm-rim)" strokeWidth="3" />
+        <circle r="27" fill="url(#tm-rim)" />
+        <circle r="19" fill="#17181c" />
         {[0, 120, 240].map((angle) => (
-          <path
-            key={angle}
-            transform={`rotate(${String(angle)})`}
-            d="M-15 -23 A28 28 0 0 1 15 -23 L38 -67 A78 78 0 0 0 -38 -67 Z"
-            fill="none"
-            stroke="#d9dade"
-            strokeWidth="5"
-            strokeLinejoin="round"
-          />
+          <g key={angle} transform={`rotate(${String(angle)})`}>
+            <rect x="-3" y="-18" width="6" height="11" rx="2" fill="#dfe2e8" />
+            <circle cy="-75" r="2.6" fill="#55585f" />
+          </g>
         ))}
-        <circle r="24" fill="#d9dade" />
-        {[0, 120, 240].map((angle) => (
-          <rect
-            key={angle}
-            transform={`rotate(${String(angle)})`}
-            x="-2.5"
-            y="-20"
-            width="5"
-            height="10"
-            rx="2"
-            fill="#101013"
-          />
-        ))}
-        <circle r="6" fill="#101013" />
+        <circle r="7" fill="url(#tm-metal)" />
       </g>
+    </g>
+  );
+}
+
+/** Zeigerinstrument: Die Nadel bewegt sich, solange etwas läuft. */
+function Meter({
+  x,
+  label,
+  needleRef,
+}: {
+  x: number;
+  label: string;
+  needleRef: (node: SVGLineElement | null) => void;
+}) {
+  return (
+    <g transform={`translate(${String(x)} 226)`}>
+      <rect width="104" height="58" rx="9" fill="url(#tm-rim)" />
+      <rect x="4" y="4" width="96" height="50" rx="6" fill="url(#tm-dial)" />
+      <path
+        d="M16 34 Q52 8 88 34"
+        fill="none"
+        stroke="#3a3226"
+        strokeWidth="1.5"
+      />
+      <path
+        d="M70 18 Q81 24 88 34"
+        fill="none"
+        stroke="#d2432f"
+        strokeWidth="4"
+      />
+      {[0, 1, 2, 3, 4, 5, 6].map((tick) => (
+        <line
+          key={tick}
+          x1="52"
+          y1="16"
+          x2="52"
+          y2="21"
+          stroke="#3a3226"
+          transform={`rotate(${String((tick - 3) * 15)} 52 60)`}
+        />
+      ))}
+      <line
+        ref={needleRef}
+        x1="52"
+        y1="54"
+        x2="52"
+        y2="16"
+        stroke="#1b1712"
+        strokeWidth="1.6"
+        transform="rotate(-44 52 54)"
+      />
+      <circle cx="52" cy="54" r="4" fill="#1b1712" />
+      <text x="52" y="44" textAnchor="middle" fontSize="8" fill="#3a3226">
+        {label}
+      </text>
     </g>
   );
 }
@@ -121,6 +184,10 @@ export function TapeMachine({
   const leftTape = useRef<SVGCircleElement | null>(null);
   const rightTape = useRef<SVGCircleElement | null>(null);
   const angles = useRef({ left: 0, right: 40 });
+  const flow = useRef<SVGPathElement | null>(null);
+  const capstan = useRef<SVGGElement | null>(null);
+  const needles = useRef<(SVGLineElement | null)[]>([null, null]);
+  const travel = useRef(0);
   const isWorking = state.job !== 'idle' && state.job !== 'empty';
 
   useEffect(() => {
@@ -138,7 +205,7 @@ export function TapeMachine({
     );
   }, [isPlaying, isWorking, reduceMotion, speed, state.job]);
 
-  useAnimationFrame((_, delta) => {
+  useAnimationFrame((time, delta) => {
     const done = Math.min(1, Math.max(0, fill.get()));
     // Der Wickel wächst in der Fläche, nicht im Radius.
     const area = (part: number) =>
@@ -148,8 +215,23 @@ export function TapeMachine({
     const right = isEmpty ? HUB : area(done);
     leftTape.current?.setAttribute('r', left.toFixed(1));
     rightTape.current?.setAttribute('r', right.toFixed(1));
+    // Zeiger: ruhen links, schlagen aus, solange das Band läuft.
+    const drive = Math.min(1, speed.get() / 170);
+    needles.current.forEach((needle, side) => {
+      const wobble =
+        Math.sin(time / (137 + side * 31)) * 0.55 +
+        Math.sin(time / (59 + side * 17) + side * 2) * 0.45;
+      const angle = -44 + drive * (50 + wobble * 26);
+      needle?.setAttribute('transform', `rotate(${angle.toFixed(1)} 52 54)`);
+    });
     const step = (speed.get() * Math.min(delta, 60)) / 1000;
     if (Math.abs(step) < 0.002) return;
+    travel.current = (travel.current - step * 0.6) % 1000;
+    flow.current?.setAttribute('stroke-dashoffset', travel.current.toFixed(1));
+    capstan.current?.setAttribute(
+      'transform',
+      `rotate(${((-travel.current * 11) % 360).toFixed(1)})`,
+    );
     angles.current.left = (angles.current.left - (step * 50) / left) % 360;
     angles.current.right = (angles.current.right - (step * 50) / right) % 360;
     leftWheel.current?.setAttribute(
@@ -169,7 +251,51 @@ export function TapeMachine({
       data-working={isWorking}
     >
       <div className="tape__deck">
-        <svg viewBox="0 0 400 214" aria-hidden="true" className="tape__svg">
+        <svg viewBox="0 0 400 296" aria-hidden="true" className="tape__svg">
+          <defs>
+            {/* Flüssiges Metall: Die Lichtkanten wandern über die Fläche. */}
+            <linearGradient
+              id="tm-metal"
+              gradientUnits="userSpaceOnUse"
+              x1="-90"
+              y1="-90"
+              x2="90"
+              y2="90"
+            >
+              <stop offset="0" stopColor="#f7f9fc" />
+              <stop offset="0.18" stopColor="#8b92a0" />
+              <stop offset="0.34" stopColor="#ffffff" />
+              <stop offset="0.5" stopColor="#a8aebb" />
+              <stop offset="0.64" stopColor="#4f5664" />
+              <stop offset="0.8" stopColor="#eef0f5" />
+              <stop offset="1" stopColor="#8e95a4" />
+              {reduceMotion ? null : (
+                <animateTransform
+                  attributeName="gradientTransform"
+                  type="rotate"
+                  from="0"
+                  to="360"
+                  dur={isWorking ? '4s' : '14s'}
+                  repeatCount="indefinite"
+                />
+              )}
+            </linearGradient>
+            <linearGradient id="tm-rim" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stopColor="#ffffff" />
+              <stop offset="0.35" stopColor="#767d8b" />
+              <stop offset="0.6" stopColor="#e4e7ee" />
+              <stop offset="1" stopColor="#535a67" />
+            </linearGradient>
+            <radialGradient id="tm-tape">
+              <stop offset="0.35" stopColor="#6d3f28" />
+              <stop offset="0.75" stopColor="#3f2619" />
+              <stop offset="1" stopColor="#5a3523" />
+            </radialGradient>
+            <linearGradient id="tm-dial" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor="#fff3d6" />
+              <stop offset="1" stopColor="#e9cf9c" />
+            </linearGradient>
+          </defs>
           <Reel
             x={92}
             tapeRef={(node) => {
@@ -189,22 +315,56 @@ export function TapeMachine({
             }}
           />
           <path
-            d="M34 148 L128 196 H272 L366 148"
+            d={TAPE_PATH}
             fill="none"
-            stroke="#7a4c35"
-            strokeWidth="3"
+            stroke="#8a5539"
+            strokeWidth="4"
             strokeLinejoin="round"
           />
-          <circle cx="128" cy="190" r="8" fill="#c9cace" />
-          <circle cx="272" cy="190" r="8" fill="#c9cace" />
-          <rect x="164" y="178" width="72" height="30" rx="7" fill="#c9cace" />
+          <path
+            ref={flow}
+            d={TAPE_PATH}
+            fill="none"
+            stroke="#ffd2a8"
+            strokeWidth="1.4"
+            strokeDasharray="3 15"
+            className="tape__flow"
+          />
+          {[84, 316].map((x) => (
+            <g key={x} transform={`translate(${String(x)} 194)`}>
+              <circle r="10" fill="url(#tm-rim)" />
+              <circle r="3" fill="#17181c" />
+            </g>
+          ))}
           <rect
-            x="193"
-            y="184"
-            width="14"
-            height="14"
-            rx="7"
-            className="tape__lamp"
+            x="150"
+            y="178"
+            width="100"
+            height="34"
+            rx="12"
+            fill="url(#tm-metal)"
+          />
+          <rect x="172" y="202" width="56" height="7" rx="2" fill="#17181c" />
+          <circle cx="200" cy="191" r="6" className="tape__lamp" />
+          <g transform="translate(272 199)">
+            <g ref={capstan}>
+              <circle r="8" fill="url(#tm-rim)" />
+              <path d="M0 -6 V6 M-6 0 H6" stroke="#3a3f4a" strokeWidth="1.5" />
+            </g>
+          </g>
+          <Meter
+            x={88}
+            label="LINKS"
+            needleRef={(node) => {
+              needles.current[0] = node;
+            }}
+          />
+          <Meter
+            x={208}
+            label="RECHTS"
+            needleRef={(node) => {
+              needles.current[1] = node;
+            }}
           />
         </svg>
       </div>

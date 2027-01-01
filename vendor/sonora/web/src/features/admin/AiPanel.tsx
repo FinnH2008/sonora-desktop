@@ -471,7 +471,7 @@ export function AiPanel() {
 
   return (
     <div className="space-y-14">
-      <section aria-label="Zustand der KI" className="ai-set">
+      <section aria-label="Zustand der KI" className="ai-set ai-glow">
         <div className="ai-set__front">
           <div
             onPointerDown={() => {

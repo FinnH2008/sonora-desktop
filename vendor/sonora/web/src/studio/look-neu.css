@@ -205,3 +205,14 @@ html[data-look='neu'][data-theme='light'] .cm-close i {
     animation: none;
   }
 }
+
+/* Breitbild: größere Cover statt vieler kleiner. */
+@media (min-width: 1600px) {
+  [data-look='neu'] .sn-grid-cards {
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  }
+
+  [data-look='neu'] .sn-grid-artists {
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  }
+}

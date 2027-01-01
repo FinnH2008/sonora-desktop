@@ -238,7 +238,7 @@ export function SearchCatalogView(
           {moodHubs.length > 0 ? (
             <section>
               <ShelfHeading title="Nach Stimmung" />
-              <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+              <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4 2xl:grid-cols-6">
                 {moodHubs.map((hub, idx) => (
                   <MoodTile
                     key={hub.id}
@@ -259,7 +259,7 @@ export function SearchCatalogView(
           {displayedGenres.length > 0 ? (
             <section>
               <ShelfHeading title="Genres" />
-              <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+              <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4 2xl:grid-cols-6">
                 {displayedGenres.map((genre, idx) => {
                   const isBusy = activeGenreIdLoading === genre.id;
                   return (
