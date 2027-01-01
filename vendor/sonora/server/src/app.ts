@@ -59,6 +59,10 @@ import {
   isPrivateLanIpv4,
   type UpnpControlPoint,
 } from './upnp-control-point.js';
+import { createCastMediaLinks } from './chromecast/media-links.js';
+import { registerCastMediaRoutes } from './chromecast/media-routes.js';
+import { createSavedChromecasts } from './chromecast/saved.js';
+import { createSpeakerHub } from './chromecast/speaker-hub.js';
 import { applyGermanValidationMessages } from './validation-messages.js';
 
 export interface BuildServerOptions {
@@ -117,7 +121,12 @@ const SENSITIVE_QUERY_KEYS = new Set([
   'setuptoken',
 ]);
 
-export function redactSensitiveUrlQuery(rawUrl: string): string {
+export function redactSensitiveUrlQuery(url: string): string {
+  // The key in a cast link is the permission itself.
+  const rawUrl = url.replace(
+    /^(\/cast\/(?:media|cover)\/)[^/?]+/,
+    '$1[REDACTED]',
+  );
   const qIndex = rawUrl.indexOf('?');
   if (qIndex === -1) {
     return rawUrl;
@@ -545,8 +554,27 @@ export async function buildServer(
   const radioRelayManager =
     options.radioRelayManager ?? createRadioRelayManager({ logger: app.log });
 
+  const castLinks = createCastMediaLinks();
   const upnpControlPoint =
-    options.upnpControlPoint ?? createUpnpControlPoint({ logger: app.log });
+    options.upnpControlPoint ??
+    createSpeakerHub(
+      createUpnpControlPoint({ logger: app.log }),
+      createSavedChromecasts(repos, castLinks, app.log),
+    );
+  const castMediaOptions: Parameters<typeof registerCastMediaRoutes>[1] = {
+    links: castLinks,
+    repos,
+    coverCacheDir: config.COVER_CACHE_DIR,
+    radioRelayManager,
+    transcodeCache,
+    transcodeSemaphore,
+    activeLiveTranscodes,
+    enrichmentManager,
+  };
+  if (options.ffmpegBinary !== undefined) {
+    castMediaOptions.ffmpegBinary = options.ffmpegBinary;
+  }
+  registerCastMediaRoutes(app, castMediaOptions);
 
   const dlnaOptions: Parameters<typeof registerDlnaRoutes>[1] = {
     config,

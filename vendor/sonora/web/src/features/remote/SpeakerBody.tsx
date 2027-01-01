@@ -483,6 +483,45 @@ function Stein({ id, light }: BodyProps) {
   );
 }
 
+/** Ein flacher Puck am Kabel, die Funkbögen darüber leuchten nacheinander. */
+function Puck({ id, light }: BodyProps) {
+  return (
+    <>
+      <defs>
+        <linearGradient id={`${id}-puck`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#57506f" />
+          <stop offset="1" stopColor="#14111f" />
+        </linearGradient>
+      </defs>
+      {[30, 52, 74].map((radius, index) => (
+        <path
+          key={radius}
+          className="spk-arc"
+          style={{ animationDelay: `${String(index * 0.22)}s` }}
+          d={`M${String(120 - radius)} 112a${String(radius)} ${String(radius)} 0 0 1 ${String(radius * 2)} 0`}
+          fill="none"
+          stroke={light}
+          strokeWidth="5"
+          strokeLinecap="round"
+        />
+      ))}
+      <path
+        d="M120 194c0 22 44 2 70 18"
+        fill="none"
+        stroke="#0d0b14"
+        strokeWidth="5"
+        strokeLinecap="round"
+      />
+      <g className="spk-cone" style={{ transformOrigin: '120px 166px' }}>
+        <ellipse cx="120" cy="174" rx="66" ry="26" fill="#0d0b14" />
+        <ellipse cx="120" cy="162" rx="66" ry="28" fill={`url(#${id}-puck)`} />
+        <ellipse cx="120" cy="156" rx="44" ry="16" fill="#fff" opacity="0.07" />
+        <circle className="spk-led" cx="120" cy="180" r="3" fill={light} />
+      </g>
+    </>
+  );
+}
+
 function Standard({ id, light }: BodyProps) {
   return (
     <>
@@ -666,6 +705,8 @@ function drawBody(profile: UpnpRendererProfile, props: BodyProps): ReactNode {
       return <Graphit {...props} />;
     case 'sonos-speaker':
       return <Stein {...props} />;
+    case 'chromecast':
+      return <Puck {...props} />;
     case 'generic-hifi':
       return <Standard {...props} />;
     case 'sonora-app':

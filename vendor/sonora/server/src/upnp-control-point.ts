@@ -303,7 +303,7 @@ function parseTransportState(raw: string | null): UpnpRendererTransportState {
   }
 }
 
-function listRealLanIpv4Addresses(): string[] {
+export function listRealLanIpv4Addresses(): string[] {
   const result: string[] = [];
   const ifaces = os.networkInterfaces();
   for (const [name, entries] of Object.entries(ifaces)) {
@@ -570,6 +570,25 @@ function parseDeviceXml(
     renderingControlUrl,
     renderingControlServiceType,
   };
+}
+
+/** Welcher Titel folgt, null = hier ist Schluss. */
+export function pickNextQueueIndex(queue: {
+  items: readonly unknown[];
+  index: number;
+  repeat: UpnpRepeatMode;
+  shuffle: boolean;
+  stopAfterTrack: boolean;
+}): number | null {
+  const count = queue.items.length;
+  if (queue.stopAfterTrack) return null;
+  if (queue.repeat === 'one') return queue.index;
+  if (queue.shuffle && count > 1) {
+    const step = 1 + Math.floor(Math.random() * (count - 1));
+    return (queue.index + step) % count;
+  }
+  if (queue.index + 1 < count) return queue.index + 1;
+  return queue.repeat === 'all' ? 0 : null;
 }
 
 export function createUpnpControlPoint(
@@ -1202,18 +1221,6 @@ export function createUpnpControlPoint(
     queue.pendingStartSec = null;
   }
 
-  function pickNextIndex(queue: RendererQueue): number | null {
-    const count = queue.items.length;
-    if (queue.stopAfterTrack) return null;
-    if (queue.repeat === 'one') return queue.index;
-    if (queue.shuffle && count > 1) {
-      const step = 1 + Math.floor(Math.random() * (count - 1));
-      return (queue.index + step) % count;
-    }
-    if (queue.index + 1 < count) return queue.index + 1;
-    return queue.repeat === 'all' ? 0 : null;
-  }
-
   function scheduleSleep(rendererId: string, minutes: number | null): void {
     const running = sleepTimers.get(rendererId);
     if (running) clearTimeout(running.timer);
@@ -1300,7 +1307,7 @@ export function createUpnpControlPoint(
     }
     await setTransportUriResilient(renderer, item);
     queue.index = index;
-    queue.nextIndex = pickNextIndex(queue);
+    queue.nextIndex = pickNextQueueIndex(queue);
     queue.hasEnded = false;
     queue.pendingStartSec = positionSec;
     queue.preloadedUri = null;
@@ -1372,7 +1379,7 @@ export function createUpnpControlPoint(
       if (reportedIndex !== queue.index) {
         // The renderer moved on by itself (gapless SetNextAVTransportURI).
         queue.index = reportedIndex;
-        queue.nextIndex = pickNextIndex(queue);
+        queue.nextIndex = pickNextQueueIndex(queue);
         queue.preloadedUri = null;
         queue.lastPositionSec = 0;
         queue.lastDurationSec = queue.items[reportedIndex]?.durationSec ?? 0;
@@ -1414,7 +1421,7 @@ export function createUpnpControlPoint(
       if (queue.nextIndex === null) {
         queue.hasEnded = true;
         queue.stopAfterTrack = false;
-        queue.nextIndex = pickNextIndex(queue);
+        queue.nextIndex = pickNextQueueIndex(queue);
         return;
       }
       await playQueueIndex(renderer, queue, queue.nextIndex);
@@ -1553,7 +1560,7 @@ export function createUpnpControlPoint(
         queue.repeat = options.repeat;
         queue.shuffle = options.shuffle;
         queue.revision = crypto.randomUUID();
-        queue.nextIndex = pickNextIndex(queue);
+        queue.nextIndex = pickNextQueueIndex(queue);
         await preloadNext(renderer, queue);
       });
       if (needsNewCast) {
@@ -1728,7 +1735,7 @@ export function createUpnpControlPoint(
             if (!queue) return;
             queue.repeat = cmd.repeat;
             queue.shuffle = cmd.shuffle;
-            queue.nextIndex = pickNextIndex(queue);
+            queue.nextIndex = pickNextQueueIndex(queue);
             await preloadNext(renderer, queue);
           });
           break;
@@ -1750,7 +1757,7 @@ export function createUpnpControlPoint(
           if (queue) {
             await withRendererLock(rendererId, async () => {
               queue.stopAfterTrack = cmd.mode === 'end-of-track';
-              queue.nextIndex = pickNextIndex(queue);
+              queue.nextIndex = pickNextQueueIndex(queue);
               await preloadNext(renderer, queue);
             });
           }

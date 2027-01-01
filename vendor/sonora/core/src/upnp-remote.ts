@@ -9,6 +9,7 @@ export const UpnpRendererProfileSchema = z.enum([
   'wiim-streamer',
   'denon-heos',
   'sonos-speaker',
+  'chromecast',
   'generic-hifi',
   /** Another Sonora app of the same account, see remote-player.ts. */
   'sonora-app',
@@ -202,6 +203,7 @@ const PROFILE_LABELS: Record<UpnpRendererProfile, string> = {
   'wiim-streamer': 'WiiM Streamer',
   'denon-heos': 'Denon / Marantz HEOS',
   'sonos-speaker': 'Sonos',
+  chromecast: 'Chromecast',
   'generic-hifi': 'UPnP Hi-Fi Renderer',
   'sonora-app': 'Sonora für Windows',
 };

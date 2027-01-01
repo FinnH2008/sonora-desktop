@@ -429,7 +429,12 @@ describe('Kern', () => {
 
 describe('Heimnetz', () => {
   it('zeigt von außen nur Party und Lautsprecher-Musik', () => {
-    for (const url of ['/?party=ABC', '/api/v1/party/ABC/state', '/dlna/x']) {
+    for (const url of [
+      '/?party=ABC',
+      '/api/v1/party/ABC/state',
+      '/dlna/x',
+      '/cast/media/x',
+    ]) {
       expect(isOpenAtHome(url), url).toBe(true);
     }
     for (const url of [

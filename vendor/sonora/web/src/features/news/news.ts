@@ -3,6 +3,7 @@ import type { RoomRoute } from '../spoken/route.js';
 
 /** Worum es auf einer Platte geht; danach richtet sich ihre Hülle. */
 export type SleeveMotif =
+  | 'puck'
   | 'fingerprint'
   | 'onair'
   | 'spark'
@@ -61,6 +62,20 @@ export interface NewsRecord {
  * fehl.
  */
 export const NEWS: readonly NewsRecord[] = [
+  {
+    version: '1.19',
+    title: 'Auf den Fernseher',
+    date: '2027-01-01',
+    motif: 'puck',
+    sideA: [
+      {
+        since: '1.19.0',
+        title: 'Chromecast',
+        text: 'Chromecasts und Lautsprecher mit Google Cast stehen jetzt bei den Lautsprechern. Antippen, und die Musik spielt dort weiter, samt Warteschlange und Schlaftimer.',
+      },
+    ],
+    sideB: [],
+  },
   {
     version: '1.18',
     title: 'Am Klang erkannt',

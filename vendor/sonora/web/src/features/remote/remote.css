@@ -73,6 +73,20 @@
   animation: spk-turn 9s linear infinite;
 }
 
+.spk-arc {
+  opacity: 0.22;
+}
+
+.spk--on .spk-arc {
+  animation: spk-arc 1.6s ease-in-out infinite;
+}
+
+@keyframes spk-arc {
+  40% {
+    opacity: 1;
+  }
+}
+
 @keyframes spk-bar {
   0% {
     transform: scaleY(0.18);

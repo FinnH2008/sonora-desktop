@@ -10,7 +10,13 @@ const LOOK_AGAIN_MS = 15_000;
 /** Von außen gibt es nur die Party und Musik für Lautsprecher. */
 export function isOpenAtHome(url: string): boolean {
   if (url.includes('..') || /%2e/i.test(url)) return false;
-  return url.startsWith('/dlna/') || isLanPartyGuestUrl(url);
+  // Cast-Geräte holen Titel über Adressen mit eigenem Schlüssel.
+  return (
+    url.startsWith('/dlna/') ||
+    url.startsWith('/cast/media/') ||
+    url.startsWith('/cast/cover/') ||
+    isLanPartyGuestUrl(url)
+  );
 }
 
 function homeAddresses(): string[] {

@@ -3142,7 +3142,7 @@ export function buildOpenApiV1Spec(
         post: {
           operationId: 'registerUpnpRenderer',
           summary:
-            'Manually register a LAN UPnP/DLNA MediaRenderer by its RFC1918 device description XML URL (admin only; for Docker bridge/VLAN setups where multicast SSDP is blocked)',
+            'Manually register a LAN speaker: a UPnP/DLNA MediaRenderer by its RFC1918 device description XML URL, or a Chromecast as cast://<private IPv4> (admin only; for Docker bridge/VLAN setups where multicast SSDP is blocked)',
           security: [{ sessionCookie: [] }, { bearerApiKey: [] }],
           responses: {
             '200': { description: 'Registered UPnP renderer device' },

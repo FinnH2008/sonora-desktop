@@ -7,6 +7,7 @@ export const SLEEVE_COLORS: Record<
   { paper: string; ink: string; label: string }
 > = {
   spark: { paper: '#05040a', ink: '#f3efe8', label: '#ffb08a' },
+  puck: { paper: '#1a1630', ink: '#f3ecff', label: '#c9a7ff' },
   fingerprint: { paper: '#06191c', ink: '#e8fffb', label: '#4fe0c4' },
   onair: { paper: '#2a0a10', ink: '#fff1ea', label: '#ff5a4d' },
   menu: { paper: '#141029', ink: '#ffffff', label: '#ff8a5c' },
@@ -84,6 +85,20 @@ const DISC_RINGS = [
 
 const MOTIFS: Record<SleeveMotif, ReactNode> = {
   // Ein Fingerabdruck aus Schallwellen.
+  // Ein Puck, der Funkbögen nach oben schickt.
+  puck: (
+    <g fill="none" stroke="#f3ecff" strokeWidth="7" strokeLinecap="round">
+      {[28, 52, 76].map((radius, index) => (
+        <path
+          key={radius}
+          className="nw-wave"
+          style={{ animationDelay: `${String(index * 0.25)}s` }}
+          d={`M${String(100 - radius)} 128a${String(radius)} ${String(radius)} 0 0 1 ${String(radius * 2)} 0`}
+        />
+      ))}
+      <ellipse cx="100" cy="156" rx="46" ry="18" fill="#c9a7ff" stroke="none" />
+    </g>
+  ),
   fingerprint: (
     <g stroke="#e8fffb" strokeWidth="6" strokeLinecap="round">
       {[22, 48, 82, 118, 140, 104, 132, 88, 56, 34, 62, 30].map(

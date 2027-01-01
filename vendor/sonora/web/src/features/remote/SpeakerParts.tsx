@@ -200,8 +200,12 @@ export function AddressForm({ onAdded }: { onAdded?: () => void }) {
       className="space-y-3"
       onSubmit={(event) => {
         event.preventDefault();
-        const url = address.trim();
-        if (!url) return;
+        const typed = address.trim();
+        if (!typed) return;
+        // A bare address is a Chromecast, a full URL a UPnP speaker.
+        const url = /^\d{1,3}(\.\d{1,3}){3}(:\d+)?$/.test(typed)
+          ? `cast://${typed}`
+          : typed;
         void registerRenderer(url).then((isAdded) => {
           if (!isAdded) return;
           setAddress('');
@@ -210,11 +214,12 @@ export function AddressForm({ onAdded }: { onAdded?: () => void }) {
       }}
     >
       <Input
-        label="Adresse der Gerätebeschreibung"
-        type="url"
+        label="Adresse des Geräts"
+        type="text"
         inputMode="url"
-        placeholder="http://192.168.178.40:49152/description.xml"
-        hint="Hilft, wenn die Suche das Gerät nicht sieht, zum Beispiel aus Docker heraus."
+        autoCapitalize="none"
+        placeholder="192.168.178.40"
+        hint="Hilft, wenn die Suche das Gerät nicht sieht. Chromecast: die IP-Adresse. Andere Lautsprecher: die Adresse der Gerätebeschreibung (http://…/description.xml)."
         value={address}
         onChange={(event) => {
           setAddress(event.target.value);

@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.19.0
+
+- Musik auf Chromecasts und andere Cast-Lautsprecher, auch ohne Server (aus Sonora 1.19.0).
+
 ## 1.18.0
 
 - Titel am Klang erkennen mit AcoustID (aus Sonora 1.18.0).

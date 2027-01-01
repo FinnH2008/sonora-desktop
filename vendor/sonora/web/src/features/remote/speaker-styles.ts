@@ -54,6 +54,13 @@ export const SPEAKER_STYLES: Record<UpnpRendererProfile, SpeakerStyle> = {
     wall: '#35342f',
     floor: '#5d5a51',
   },
+  chromecast: {
+    profile: 'chromecast',
+    name: 'Puck',
+    light: '#c9a7ff',
+    wall: '#1a1630',
+    floor: '#37305c',
+  },
   'generic-hifi': {
     profile: 'generic-hifi',
     name: 'Standard',

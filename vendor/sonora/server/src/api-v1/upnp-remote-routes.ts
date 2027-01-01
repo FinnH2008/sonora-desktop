@@ -26,6 +26,7 @@ import {
   resolveOutboundLanIpv4,
   type UpnpCastMediaPayload,
 } from '../upnp-control-point.js';
+import { rememberChromecast } from '../chromecast/saved.js';
 import {
   createRemotePlayerRemote,
   isRemotePlayer,
@@ -42,6 +43,16 @@ async function resolveCastBaseUrl(
   targetRenderer?: UpnpRendererDevice,
 ): Promise<string> {
   let dlnaStatus = ctx.dlnaController?.getStatus();
+  // Cast devices fetch from their own addresses and need no DLNA server.
+  if (targetRenderer?.profile === 'chromecast') {
+    const host =
+      dlnaStatus?.advertiseHost?.trim() ||
+      (await resolveOutboundLanIpv4(targetRenderer.ipAddress)) ||
+      pickBestLanIpv4() ||
+      '127.0.0.1';
+    const bare = host.replace(/^https?:\/\//i, '').replace(/[:/].*$/, '');
+    return `http://${bare}:${String(ctx.config.PORT)}`;
+  }
   if (ctx.dlnaController && dlnaStatus && !dlnaStatus.enabled) {
     let explicitlyDisabled = false;
     try {
@@ -134,6 +145,14 @@ function shouldTranscodeTrackForUpnp(
   channels: number | null,
   profile?: UpnpRendererProfile,
 ): boolean {
+  if (profile === 'chromecast') {
+    return (
+      ['.wv', '.aiff', '.aif', '.dsf', '.dff'].includes(ext) ||
+      container.toUpperCase() === 'ALAC' ||
+      (channels !== null && channels > 2) ||
+      (sampleRateHz !== null && sampleRateHz > 96_000)
+    );
+  }
   if (
     ext === '.opus' ||
     ext === '.ogg' ||
@@ -311,6 +330,22 @@ export function registerUpnpRemoteRoutes(ctx: ApiV1RouteContext): void {
       const renderer = await upnpControlPoint.registerRendererByLocation(
         parsed.data.descriptionUrl,
       );
+      if (renderer?.profile === 'chromecast') {
+        try {
+          await upnpControlPoint.getStatus(renderer.id);
+        } catch (err) {
+          throw new ValidationError(
+            'Unter dieser Adresse antwortet kein Chromecast',
+            { cause: err },
+          );
+        }
+        rememberChromecast(
+          repos,
+          parsed.data.descriptionUrl,
+          authenticateRequest(request).user.id,
+        );
+        return reply.status(200).send({ renderer });
+      }
       if (!renderer) {
         throw new ValidationError(
           'Unter dieser LAN-URL wurde kein kompatibler UPnP-MediaRenderer gefunden',
