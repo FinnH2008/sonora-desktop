@@ -1,0 +1,207 @@
+/*
+ * Der Look „Neu“. Alles hängt an [data-look='neu']: Ohne dieses Merkmal sieht
+ * Sonora aus wie vorher, das ist „Klassisch“.
+ */
+
+/* Wandernde Farbflecken hinter allen Seiten, in den Farben der Musik. */
+.nl-aura {
+  display: none;
+}
+[data-look='neu'] .nl-aura {
+  display: block;
+  position: fixed;
+  inset: -20%;
+  /* Über dem Grund (-10), aber hinter allem, was man liest. */
+  z-index: -9;
+  pointer-events: none;
+  opacity: 0.85;
+  /* Die Farben der Musik, aber nie so blass, dass nichts davon ankommt. */
+  background:
+    radial-gradient(
+      46% 32% at 22% 18%,
+      color-mix(in srgb, var(--st-aura-a, #c2502f) 35%, #c2502f),
+      transparent
+    ),
+    radial-gradient(
+      44% 36% at 84% 48%,
+      color-mix(in srgb, var(--st-aura-b, #8b2fc9) 35%, #8b2fc9),
+      transparent
+    ),
+    radial-gradient(52% 34% at 24% 84%, #1746d1, transparent);
+  animation: nl-drift 13s ease-in-out infinite alternate;
+}
+[data-look='neu'][data-theme='light'] .nl-aura,
+[data-look='neu'] [data-theme='light'] .nl-aura {
+  opacity: 0.34;
+}
+@keyframes nl-drift {
+  to {
+    transform: translate(6%, -4%) scale(1.08);
+  }
+}
+
+/* Große, dichte Überschriften, die hereinfedern. */
+[data-look='neu'] .sn-title-lg {
+  font-size: clamp(2.9rem, 13vw, 3.6rem);
+  font-weight: 800;
+  letter-spacing: -0.045em;
+  line-height: 1;
+  animation: nl-rise 0.6s cubic-bezier(0.2, 1.3, 0.3, 1) both;
+}
+[data-look='neu'] h2.st-display {
+  font-weight: 800;
+  letter-spacing: -0.035em;
+}
+
+/* Cover groß und rund, Namen kräftig, Auftritt nacheinander. */
+[data-look='neu'] .st-tile {
+  animation: nl-pop 0.6s cubic-bezier(0.2, 1.4, 0.3, 1) both;
+}
+[data-look='neu'] .st-tile:nth-child(2) {
+  animation-delay: 70ms;
+}
+[data-look='neu'] .st-tile:nth-child(3) {
+  animation-delay: 140ms;
+}
+[data-look='neu'] .st-tile:nth-child(4) {
+  animation-delay: 210ms;
+}
+[data-look='neu'] .st-tile:nth-child(5) {
+  animation-delay: 280ms;
+}
+[data-look='neu'] .st-tile:nth-child(n + 6) {
+  animation-delay: 350ms;
+}
+[data-look='neu'] .st-tile .rounded-2xl,
+[data-look='neu'] .st-tile .rounded-xl,
+[data-look='neu'] .st-tile .rounded-lg {
+  border-radius: 24px;
+}
+[data-look='neu'] .st-tile .truncate:first-child {
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+/* Pillen und Suchfeld ohne Rahmen, satt gefüllt. */
+[data-look='neu'] .sn-filter-pill {
+  border-color: transparent;
+  background: var(--st-fill);
+  font-weight: 700;
+}
+[data-look='neu'] .sn-filter-pill.sn-filter-pill--active {
+  background: var(--st-text);
+  color: var(--sn-bg-canvas);
+}
+[data-look='neu'] .sn-input {
+  border-color: transparent;
+  background-color: var(--st-fill);
+  font-weight: 600;
+}
+
+/* Player: großes Cover, das schwebt, großer Titel, runder Wiedergabeknopf. */
+[data-look='neu'] .nl-cover {
+  border-radius: 36px !important;
+  animation: nl-float 6s ease-in-out infinite;
+}
+[data-look='neu'] .nl-cover .rounded-2xl,
+[data-look='neu'] .nl-cover .cover-depth__image {
+  border-radius: 36px !important;
+}
+[data-look='neu'] .nl-title {
+  font-size: clamp(30px, 8.5vw, 44px);
+  font-weight: 800;
+  letter-spacing: -0.045em;
+  line-height: 1.05;
+}
+[data-look='neu'] .nl-artist {
+  font-size: 19px;
+  font-weight: 600;
+}
+[data-look='neu'] .nl-play {
+  background: var(--st-text);
+  color: var(--sn-bg-canvas);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.35);
+}
+[data-look='neu'] .nl-play svg {
+  width: 38px;
+  height: 38px;
+}
+
+/* Menü und Blätter im hellen Design. */
+html[data-look='neu'][data-theme='light'] .cm-panel,
+html[data-look='neu'][data-theme='light'] .st-sheet.st-sheet--color {
+  background: #f7f3ee;
+  border-color: rgba(23, 18, 31, 0.14);
+  color: #17121f;
+  --st-text: #17121f;
+  --st-text-2: rgba(23, 18, 31, 0.76);
+  --st-text-3: rgba(23, 18, 31, 0.6);
+  --st-hairline: rgba(23, 18, 31, 0.14);
+  --st-hairline-strong: rgba(23, 18, 31, 0.3);
+  --st-fill: rgba(23, 18, 31, 0.08);
+  --st-accent-soft: rgba(23, 18, 31, 0.12);
+  --sn-text-primary: #17121f;
+  --sn-text-secondary: rgba(23, 18, 31, 0.8);
+  --sn-text-muted: rgba(23, 18, 31, 0.66);
+  --sn-bg-surface: rgba(23, 18, 31, 0.06);
+  --sn-bg-grouped: rgba(23, 18, 31, 0.06);
+  --sn-bg-interactive: rgba(23, 18, 31, 0.1);
+}
+html[data-look='neu'][data-theme='light'] .st-sheet--color::before {
+  opacity: 0.32;
+}
+html[data-look='neu'][data-theme='light'] .cm-blob {
+  opacity: 0.38;
+}
+html[data-look='neu'][data-theme='light'] .cm-content {
+  background: rgba(255, 250, 244, 0.35);
+}
+html[data-look='neu'][data-theme='light'] .cm-entry {
+  text-shadow: none;
+}
+html[data-look='neu'][data-theme='light'] .cm-entry sup {
+  background: #17121f;
+  color: #fff;
+}
+html[data-look='neu'][data-theme='light'] .cm-entry--quiet {
+  background: rgba(23, 18, 31, 0.08);
+  box-shadow: none;
+}
+html[data-look='neu'][data-theme='light'] .cm-entry--danger {
+  background: rgba(176, 30, 20, 0.12);
+  color: #9c1c12;
+}
+html[data-look='neu'][data-theme='light'] .cm-close {
+  background: rgba(23, 18, 31, 0.1);
+}
+html[data-look='neu'][data-theme='light'] .cm-close i {
+  background: #17121f;
+}
+
+@keyframes nl-rise {
+  from {
+    opacity: 0;
+    transform: translateY(22px);
+  }
+}
+@keyframes nl-pop {
+  from {
+    opacity: 0;
+    transform: translateY(28px) scale(0.93);
+  }
+}
+@keyframes nl-float {
+  50% {
+    translate: 0 -9px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-look='neu'] .nl-aura,
+  [data-look='neu'] .nl-cover,
+  [data-look='neu'] .st-tile,
+  [data-look='neu'] .sn-title-lg {
+    animation: none;
+  }
+}

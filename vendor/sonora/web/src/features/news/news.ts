@@ -3,6 +3,7 @@ import type { RoomRoute } from '../spoken/route.js';
 
 /** Worum es auf einer Platte geht; danach richtet sich ihre Hülle. */
 export type SleeveMotif =
+  | 'twins'
   | 'puck'
   | 'fingerprint'
   | 'onair'
@@ -62,6 +63,21 @@ export interface NewsRecord {
  * fehl.
  */
 export const NEWS: readonly NewsRecord[] = [
+  {
+    version: '1.20',
+    title: 'Neu oder Klassisch',
+    date: '2027-01-01',
+    motif: 'twins',
+    sideA: [
+      {
+        since: '1.20.0',
+        title: 'Ein neuer Look',
+        text: 'Wandernde Farben, große runde Cover, ein Player mit riesigem Titel. Und im hellen Design sind Menüs jetzt auch hell. Wer es wie früher mag, nimmt „Klassisch“: die Wahl steht im Profil.',
+        place: { section: 'account' },
+      },
+    ],
+    sideB: [],
+  },
   {
     version: '1.19',
     title: 'Auf den Fernseher',

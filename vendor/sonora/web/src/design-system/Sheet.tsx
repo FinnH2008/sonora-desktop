@@ -207,7 +207,8 @@ function SheetPanel({
   onCloseRef.current = onClose;
   const isPresent = useIsPresent();
   // Im Menü-Stil „Farbe“ sind auch die Blätter dunkel und farbig.
-  const isColor = useUiPrefs().menuLook === 'farbe';
+  const { look, theme } = useUiPrefs();
+  const isColor = look === 'neu';
   const reduceMotion = useReducedMotion() ?? false;
   const dragControls = useDragControls();
   const [isWide] = useState(
@@ -263,7 +264,7 @@ function SheetPanel({
         aria-label={label}
         aria-describedby={describedBy}
         tabIndex={-1}
-        data-theme={isColor ? 'dark' : undefined}
+        data-theme={isColor ? theme : undefined}
         initial={hidden}
         animate={{ y: 0, opacity: 1, scale: 1 }}
         exit={{ ...hidden, transition: { duration: 0.22, ease: 'easeIn' } }}

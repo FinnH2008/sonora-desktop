@@ -69,7 +69,8 @@ import {
 import { SpokenGate } from './features/spoken/SpokenGate.js';
 import { CastSheet } from './features/remote/CastSheet.js';
 import { PlayerProvider, usePlayer } from './player/PlayerContext.js';
-import { loadUiPrefs, saveUiPrefs } from './prefs.js';
+import { type Look, loadUiPrefs, saveUiPrefs } from './prefs.js';
+import { LookChooser } from './features/look/LookChooser.js';
 import { resolvePlayerShortcut } from './shortcuts.js';
 import {
   AlbumsView,
@@ -890,7 +891,13 @@ function StudioShellFrame({
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   /** Im Menü „Farbe“: von unten geöffnet oder über das Profil. */
   const [menuPanel, setMenuPanel] = useState<ColorMenuPanel>('listen');
-  const { menuLook } = useUiPrefs();
+  const { look, lookChosen } = useUiPrefs();
+  useEffect(() => {
+    document.documentElement.dataset.look = look;
+  }, [look]);
+  const handleChooseLook = useCallback((next: Look) => {
+    saveUiPrefs({ look: next, lookChosen: true });
+  }, []);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [isNewcomer] = useState(() => !hasSeenTour(user.id, tourStorage()));
   const [isTourOpen, setIsTourOpen] = useState(
@@ -1756,7 +1763,7 @@ function StudioShellFrame({
           ]}
         />
 
-        {menuLook === 'klassisch' ? (
+        {look === 'klassisch' ? (
           <MoreSheet
             open={profileMenuOpen}
             onClose={closeMoreSheet}
@@ -1877,9 +1884,13 @@ function StudioShellFrame({
 
         <PullStrings isDisabled={activeNav === 'galaxy'} />
 
+        {lookChosen ? null : (
+          <LookChooser current={look} onChoose={handleChooseLook} />
+        )}
+
         <Suspense fallback={null}>
           <AnimatePresence>
-            {isTourOpen ? (
+            {isTourOpen && lookChosen ? (
               <Tour
                 key="tour"
                 situation={{

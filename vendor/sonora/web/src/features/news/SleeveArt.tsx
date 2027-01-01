@@ -7,6 +7,7 @@ export const SLEEVE_COLORS: Record<
   { paper: string; ink: string; label: string }
 > = {
   spark: { paper: '#05040a', ink: '#f3efe8', label: '#ffb08a' },
+  twins: { paper: '#1b1230', ink: '#fff7ef', label: '#ff9a6b' },
   puck: { paper: '#1a1630', ink: '#f3ecff', label: '#c9a7ff' },
   fingerprint: { paper: '#06191c', ink: '#e8fffb', label: '#4fe0c4' },
   onair: { paper: '#2a0a10', ink: '#fff1ea', label: '#ff5a4d' },
@@ -85,6 +86,18 @@ const DISC_RINGS = [
 
 const MOTIFS: Record<SleeveMotif, ReactNode> = {
   // Ein Fingerabdruck aus Schallwellen.
+  // Zwei Bildschirme, der neue schiebt sich vor den alten.
+  twins: (
+    <g>
+      <rect x="34" y="46" width="68" height="112" rx="10" fill="#3a3348" />
+      <g className="nw-wave">
+        <rect x="88" y="34" width="78" height="128" rx="20" fill="#ff9a6b" />
+        <circle cx="127" cy="80" r="24" fill="#fff7ef" />
+        <rect x="104" y="120" width="46" height="10" rx="5" fill="#1b1230" />
+        <rect x="112" y="138" width="30" height="7" rx="3.5" fill="#1b1230" />
+      </g>
+    </g>
+  ),
   // Ein Puck, der Funkbögen nach oben schickt.
   puck: (
     <g fill="none" stroke="#f3ecff" strokeWidth="7" strokeLinecap="round">

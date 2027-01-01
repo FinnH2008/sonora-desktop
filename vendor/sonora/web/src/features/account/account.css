@@ -247,26 +247,26 @@
   border-radius: 14px;
   overflow: hidden;
 }
-.acc-menu--farbe .acc-menu__art {
+.acc-menu--neu .acc-menu__art {
   align-content: center;
   gap: 8px;
   background: linear-gradient(160deg, var(--st-accent), #8b2fc9 55%, #1746d1);
 }
-.acc-menu--farbe i {
+.acc-menu--neu i {
   height: 9px;
   width: 70%;
   border-radius: 5px;
   background: #fff;
 }
-.acc-menu--farbe i:nth-child(2) {
+.acc-menu--neu i:nth-child(2) {
   width: 90%;
   opacity: 0.8;
 }
-.acc-menu--farbe i:nth-child(3) {
+.acc-menu--neu i:nth-child(3) {
   width: 55%;
   opacity: 0.7;
 }
-.acc-menu--farbe i:nth-child(4) {
+.acc-menu--neu i:nth-child(4) {
   width: 78%;
   opacity: 0.6;
 }

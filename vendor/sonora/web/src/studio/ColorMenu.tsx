@@ -270,7 +270,7 @@ function ColorPanel({
   );
 
   return (
-    <motion.div className="cm-root" data-theme="dark">
+    <motion.div className="cm-root">
       <motion.div
         aria-hidden="true"
         className="cm-veil"

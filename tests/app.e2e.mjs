@@ -145,6 +145,8 @@ function askSonora(route) {
 async function endTour() {
   // Die Platte vom Auftakt gibt den Blick frei, sobald die Musik da ist.
   await run.ui().locator('#start').waitFor({ state: 'detached' });
+  // Davor die Wahl zwischen „Neu“ und „Klassisch“.
+  await run.ui().getByRole('button', { name: 'Diesen nehmen' }).click();
   await run.ui().getByText('Willkommen', { exact: true }).waitFor();
   await run.ui().getByRole('button', { name: 'Beenden' }).click();
   await run

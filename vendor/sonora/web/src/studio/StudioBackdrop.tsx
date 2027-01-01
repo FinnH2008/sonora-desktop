@@ -62,6 +62,7 @@ export function StudioBackdrop({ isHome }: { isHome: boolean }) {
 
   return (
     <>
+      <div aria-hidden="true" className="nl-aura" />
       <StudioAura
         colorA={colorA}
         colorB={colorB}

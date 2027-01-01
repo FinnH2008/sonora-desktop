@@ -189,24 +189,24 @@ export function AccountView({ user }: { user: PublicUserDto }) {
       </section>
 
       <Block
-        id="acc-menu"
-        title="Menü"
-        hint="„Farbe“ wächst aus der Leiste und dem Profil und nimmt die Farben vom Cover. „Klassisch“ ist das Blatt von früher."
+        id="acc-look"
+        title="Aussehen"
+        hint="„Neu“ bringt Farbe, große Cover und Menüs, die aus der Leiste wachsen. „Klassisch“ ist Sonora wie früher."
       >
         <div
           role="radiogroup"
-          aria-label="Menü"
+          aria-label="Aussehen"
           className="grid max-w-[420px] grid-cols-2 gap-3"
         >
-          {(['farbe', 'klassisch'] as const).map((look) => (
+          {(['neu', 'klassisch'] as const).map((look) => (
             <motion.button
               key={look}
               type="button"
               role="radio"
-              aria-checked={prefs.menuLook === look}
+              aria-checked={prefs.look === look}
               whileTap={{ scale: 0.96 }}
               onClick={() => {
-                update({ menuLook: look });
+                update({ look, lookChosen: true });
               }}
               className={`acc-menu acc-menu--${look} st-focus`}
             >
@@ -216,10 +216,19 @@ export function AccountView({ user }: { user: PublicUserDto }) {
                 <i />
                 <i />
               </span>
-              <span>{look === 'farbe' ? 'Farbe' : 'Klassisch'}</span>
+              <span>{look === 'neu' ? 'Neu' : 'Klassisch'}</span>
             </motion.button>
           ))}
         </div>
+        <button
+          type="button"
+          className="st-focus mt-3 h-11 cursor-pointer rounded-full bg-[var(--st-fill)] px-5 text-[14px] font-semibold"
+          onClick={() => {
+            update({ lookChosen: false });
+          }}
+        >
+          Vorschau ansehen
+        </button>
       </Block>
 
       <Block

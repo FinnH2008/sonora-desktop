@@ -10,6 +10,7 @@ import { keepFresh } from './utils/fresh-version.js';
 import './index.css';
 import './studio/studio.css';
 import './studio/worlds.css';
+import './studio/look-neu.css';
 
 const queryClient = new QueryClient({
   defaultOptions: {

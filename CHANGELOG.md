@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.20.0
+
+- Neuer Look mit Wisch-Vorschau beim ersten Start, „Klassisch“ bleibt wählbar (aus Sonora 1.20.0).
+
 ## 1.19.0
 
 - Musik auf Chromecasts und andere Cast-Lautsprecher, auch ohne Server (aus Sonora 1.19.0).

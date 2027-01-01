@@ -867,7 +867,7 @@ export function FullscreenPlayer({
       whileTap={{ scale: 0.84 }}
       transition={SPRING.bouncy}
       className={`st-focus flex shrink-0 cursor-pointer items-center justify-center rounded-full text-[var(--st-text)] ${
-        compact ? 'h-11 w-11' : 'h-[76px] w-[76px]'
+        compact ? 'h-11 w-11' : 'nl-play h-[76px] w-[76px]'
       }`}
     >
       <AnimatePresence mode="popLayout" initial={false}>
@@ -964,6 +964,7 @@ export function FullscreenPlayer({
             : null
         }
       />
+      <div aria-hidden="true" className="nl-aura" />
       <SeasonScene isStage={stage.activePanel === null} />
       <WorldAtmosphere
         world={world}
@@ -1187,7 +1188,7 @@ export function FullscreenPlayer({
                   layoutDependency={stage.activePanel}
                   transition={SPRING.soft}
                   data-tour="player-stage"
-                  className="mx-auto aspect-square"
+                  className="nl-cover mx-auto aspect-square"
                   style={{
                     borderRadius: 16,
                     width: stage.hasSidePanel
@@ -1388,7 +1389,7 @@ export function FullscreenPlayer({
                         }
                         transition={SPRING.soft}
                       >
-                        <h2 className="st-display text-[22px] font-bold leading-tight sm:text-[26px]">
+                        <h2 className="nl-title st-display text-[22px] font-bold leading-tight sm:text-[26px]">
                           <PlayerLinkText
                             onClick={playerLinks.openAlbum}
                             label={`Zum Album ${currentItem.albumTitle ?? currentItem.track.title}`}
@@ -1396,7 +1397,7 @@ export function FullscreenPlayer({
                             {currentItem.track.title}
                           </PlayerLinkText>
                         </h2>
-                        <div className="mt-0.5 text-[17px] text-white/70">
+                        <div className="nl-artist mt-0.5 text-[17px] text-white/70">
                           <PlayerLinkText
                             onClick={playerLinks.openArtist}
                             label={`Zum Künstler ${artistName}`}
