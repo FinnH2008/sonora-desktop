@@ -43,6 +43,15 @@ export const HELP: readonly HelpGroup[] = [
         keywords: 'menü tabs navigation startseite',
       },
       {
+        id: 'collections',
+        title: 'Sammlungen',
+        paragraphs: [
+          'Eine Sammlung ist eine Mappe für alles, was zusammengehört: ganze Alben, Künstler und einzelne Titel. Eine Playlist ist dagegen eine Reihe von Titeln zum Durchhören.',
+          'Hineinlegen geht auf der Seite eines Albums oder Künstlers über den Knopf mit der Mappe, bei einem Titel über das Menü mit den drei Punkten.',
+        ],
+        keywords: 'sammlung mappe ordnen album künstler',
+      },
+      {
         id: 'tour',
         title: 'Rundgang',
         paragraphs: [

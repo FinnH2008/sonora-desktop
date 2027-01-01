@@ -65,6 +65,7 @@ import { CatalogToolbar, FilterChips } from '../../studio/CatalogToolbar.js';
 import { localizeCatalogLabel } from '../../utils/i18n.js';
 import { fetchAllPaginated } from '../../utils/pagination.js';
 import { AlbumCheckNotice, AlbumCheckSheet } from './AlbumCheckSheet.js';
+import { CollectButton } from '../collections/AddToCollection.js';
 import { BurnMenuItem } from './BurnMenuItem.js';
 import type { CatalogSharedProps } from './catalogTypes.js';
 import { useCatalogLookup } from './useCatalogLookup.js';
@@ -486,10 +487,8 @@ export function AlbumsView(
                     player.playTrackList(tracks, 0, metaByTrackId);
                   }}
                 />
-                <HeroPlayButton
-                  label="Zufall"
-                  tone="soft"
-                  icon={<ShuffleIcon className="h-4 w-4 shrink-0" />}
+                <HeroRoundButton
+                  label="Zufällig abspielen"
                   disabled={tracks.length === 0}
                   onClick={() => {
                     player.playTrackList(
@@ -498,7 +497,9 @@ export function AlbumsView(
                       metaByTrackId,
                     );
                   }}
-                />
+                >
+                  <ShuffleIcon className="h-5 w-5" />
+                </HeroRoundButton>
                 <HeroRoundButton
                   label={isFav ? 'Aus Favoriten entfernen' : 'Zu Favoriten'}
                   active={isFav}
@@ -511,6 +512,16 @@ export function AlbumsView(
                     className={`h-5 w-5 ${isFav ? 'sn-heart-pop' : ''}`}
                   />
                 </HeroRoundButton>
+                <CollectButton
+                  target={{
+                    entityType: 'album',
+                    entityId: album.id,
+                    title: displayAlbumTitle,
+                    src: album.coverArtPath
+                      ? sonoraApi.getCoverUrl(album.id, '128')
+                      : null,
+                  }}
+                />
                 <HeroRoundButton
                   label="Weitere Aktionen"
                   onClick={() => {

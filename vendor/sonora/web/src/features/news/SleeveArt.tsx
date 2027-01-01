@@ -7,6 +7,7 @@ export const SLEEVE_COLORS: Record<
   { paper: string; ink: string; label: string }
 > = {
   spark: { paper: '#05040a', ink: '#f3efe8', label: '#ffb08a' },
+  folder: { paper: '#2a130c', ink: '#fff2ea', label: '#ff8a5c' },
   wide: { paper: '#12101c', ink: '#f7f5ff', label: '#7ea6ff' },
   twins: { paper: '#1b1230', ink: '#fff7ef', label: '#ff9a6b' },
   puck: { paper: '#1a1630', ink: '#f3ecff', label: '#c9a7ff' },
@@ -87,6 +88,19 @@ const DISC_RINGS = [
 
 const MOTIFS: Record<SleeveMotif, ReactNode> = {
   // Ein Fingerabdruck aus Schallwellen.
+  // Eine Mappe, in die Album, Künstler und Titel wandern.
+  folder: (
+    <g>
+      <rect x="34" y="70" width="132" height="92" rx="14" fill="#a8482a" />
+      <g className="nw-wave">
+        <rect x="46" y="34" width="46" height="46" rx="8" fill="#ff5a7a" />
+        <circle cx="114" cy="50" r="24" fill="#8b5cf6" />
+        <rect x="128" y="72" width="48" height="20" rx="10" fill="#ffb02e" />
+      </g>
+      <rect x="34" y="96" width="132" height="66" rx="14" fill="#ff6a3d" />
+      <rect x="70" y="124" width="60" height="9" rx="4.5" fill="#fff2ea" />
+    </g>
+  ),
   // Ein breiter Bildschirm, auf dem die Farben laufen.
   wide: (
     <g>

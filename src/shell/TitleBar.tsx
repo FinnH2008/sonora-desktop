@@ -7,6 +7,7 @@ import { SPRING } from '../../vendor/sonora/web/src/studio/motion.js';
 import type { BurnJob } from '../shared/disc.js';
 import type { Connection, DesktopState } from '../shared/state.js';
 import { overallProgress } from './format.js';
+import { JobChip, useServerJob } from './JobChip.js';
 import { NowPlaying } from './NowPlaying.js';
 
 export type Panel = 'case' | 'cds' | 'speakers' | 'settings';
@@ -174,6 +175,7 @@ export function TitleBar({
   onPanel,
   onRetry,
   onAction,
+  onJob,
 }: {
   state: DesktopState | null;
   panel: Panel | null;
@@ -183,10 +185,12 @@ export function TitleBar({
   onPanel: (panel: Panel) => void;
   onRetry: () => void;
   onAction: (route: string, body?: Record<string, unknown>) => void;
+  onJob: () => void;
 }) {
   const isLocal = Boolean(state?.local);
   const name = isLocal ? 'Auf diesem Rechner' : (state?.server?.name ?? null);
   const connection = state?.connection ?? 'online';
+  const job = useServerJob(name !== null && connection === 'online');
   const label =
     connection === 'online'
       ? (name ?? '')
@@ -260,7 +264,13 @@ export function TitleBar({
       </div>
       {name && state ? (
         <>
-          <NowPlaying player={state.player} onAction={onAction} />
+          {/* Titel und Auftrag stehen gemeinsam in der Mitte, gleich breit. */}
+          <motion.div layout className="sh-mid" transition={SPRING.soft}>
+            <NowPlaying player={state.player} onAction={onAction} />
+            <AnimatePresence>
+              {job ? <JobChip job={job} onOpen={onJob} /> : null}
+            </AnimatePresence>
+          </motion.div>
           <div className="sh-side sh-tools">
             {state.update?.status === 'ready' ? (
               <motion.button

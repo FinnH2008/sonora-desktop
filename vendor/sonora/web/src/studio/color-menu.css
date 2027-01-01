@@ -215,68 +215,39 @@
   translate: -50% 0;
 }
 
-/* Auf großen Bildschirmen eine Bühne über die ganze Fläche. */
-.cm-panel--wide {
-  border: 0;
-  box-shadow: none;
-}
-.cm-panel--wide .cm-blob {
-  width: 90vmax;
-  height: 90vmax;
-}
-.cm-panel--wide .cm-blob--a {
-  left: -36vmax;
-  top: -44vmax;
-}
-.cm-panel--wide .cm-blob--b {
-  right: -40vmax;
-  top: -8vmax;
-}
-.cm-panel--wide .cm-blob--c {
-  left: 4vw;
-  bottom: -58vmax;
-}
+/* Am Computer: kompakt, zwei Spalten, nichts über die halbe Wand verteilt. */
 .cm-panel--wide .cm-content {
-  padding: 7vh 7vw 5vh;
+  padding: 30px 34px 26px;
 }
 .cm-panel--wide .cm-big {
   display: grid;
-  grid-template-columns: repeat(2, max-content);
-  justify-content: space-between;
-  align-content: center;
-  flex: 1;
-  gap: 3vh 6vw;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+  gap: 8px 28px;
 }
 .cm-panel--wide .cm-entry {
   justify-self: start;
-  font-size: clamp(54px, min(6.4vw, 11vh), 132px);
-  line-height: 1.08;
+  font-size: 38px;
+  line-height: 1.22;
   transition:
     opacity 0.25s,
     translate 0.35s cubic-bezier(0.2, 1.4, 0.3, 1);
 }
-.cm-panel--wide .cm-entry--below {
-  flex-direction: row;
-}
-.cm-panel--wide .cm-entry sup {
-  margin-top: 0.5em;
-  font-size: 14px;
-}
 /* Wer zeigt, hebt einen Namen hervor, die anderen treten zurück. */
 .cm-panel--wide .cm-big:has(.cm-entry:hover) .cm-entry:not(:hover) {
-  opacity: 0.32;
+  opacity: 0.4;
 }
 .cm-panel--wide .cm-big .cm-entry:hover {
-  translate: 18px 0;
+  translate: 8px 0;
 }
 .cm-panel--wide .cm-quiet {
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-  grid-auto-rows: 64px;
-  gap: 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: 46px;
+  gap: 8px;
 }
 .cm-panel--wide .cm-entry--quiet {
   justify-self: stretch;
-  font-size: 17px;
+  font-size: 14px;
 }
 .cm-panel--wide .cm-entry--quiet:last-child:nth-child(odd) {
   grid-column: auto;
@@ -286,12 +257,9 @@
 }
 .cm-panel--wide .cm-close {
   position: absolute;
-  top: 28px;
-  right: 32px;
-  width: 64px;
-}
-.cm-panel--wide .cm-who b {
-  font-size: 22px;
+  top: 18px;
+  right: 20px;
+  width: 52px;
 }
 
 /* Solange das Menü offen ist, ist seine Quelle das Menü selbst. */

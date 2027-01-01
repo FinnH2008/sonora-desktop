@@ -141,7 +141,7 @@ const SOURCE: Record<ColorMenuPanel, string> = {
   setup: '[data-menu-origin="profile"]',
 };
 
-/** Ab dieser Breite füllt das Menü den Bildschirm statt eines Handy-Kastens. */
+/** Ab dieser Breite stehen die Namen im Menü in zwei Spalten. */
 export const WIDE_MENU_PX = 1024;
 
 /** Wo das Menü herauswächst und wie groß es am Ende ist. */
@@ -151,7 +151,25 @@ function measure(panel: ColorMenuPanel): { from: Box; to: Box } {
   const source = document.querySelector<HTMLElement>(SOURCE[panel]);
   const rect = source?.getBoundingClientRect();
   if (width >= WIDE_MENU_PX) {
-    const full = { left: 0, top: 0, width, height, borderRadius: 0 };
+    // Am Computer: ein kompaktes Feld direkt an dem Knopf, der es öffnet.
+    const size =
+      panel === 'listen'
+        ? { width: 580, height: 240 }
+        : { width: 600, height: 380 };
+    const left =
+      panel === 'listen'
+        ? (rect ? rect.left + rect.width / 2 : width / 2) - size.width / 2
+        : (rect?.right ?? width - 12) - size.width;
+    const top =
+      panel === 'listen'
+        ? (rect?.bottom ?? height - 12) - size.height
+        : (rect?.top ?? 10);
+    const to: Box = {
+      left: Math.max(12, Math.min(left, width - size.width - 12)),
+      top: Math.max(12, Math.min(top, height - size.height - 12)),
+      ...size,
+      borderRadius: 32,
+    };
     return {
       from: rect
         ? {
@@ -161,8 +179,8 @@ function measure(panel: ColorMenuPanel): { from: Box; to: Box } {
             height: rect.height,
             borderRadius: 32,
           }
-        : full,
-      to: full,
+        : to,
+      to,
     };
   }
   const panelWidth = Math.min(width - 20, 420);
@@ -303,7 +321,7 @@ function ColorPanel({
         onClose={props.onClose}
         // Unten hinaus nach unten, das Profil auch nach oben zurück.
         swipe={panel === 'listen' ? LISTEN_SWIPE : SETUP_SWIPE}
-        className={`cm-panel ${boxes.to.width >= WIDE_MENU_PX ? 'cm-panel--wide' : ''}`}
+        className={`cm-panel ${window.innerWidth >= WIDE_MENU_PX ? 'cm-panel--wide' : ''}`}
         style={colors}
         initial={reduceMotion ? { ...boxes.to, opacity: 0 } : { ...boxes.from }}
         animate={{ ...boxes.to, opacity: 1 }}

@@ -244,6 +244,9 @@ function Shell() {
         logo={prefs.logoVariant}
         glow={glow}
         onAction={act}
+        onJob={() => {
+          openPage('#/admin');
+        }}
         onPanel={(next) => {
           // Frische Zahlen zum freien Platz, sobald jemand hinschaut.
           void fetch('/__desktop/state').catch(() => undefined);

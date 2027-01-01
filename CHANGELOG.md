@@ -1,5 +1,10 @@
 # Änderungen
 
+## 1.22.0
+
+- Läuft auf dem Server ein Auftrag (Einlesen, Cover, Analyse), zeigt die Titelleiste ihn neben dem Titel mit Fortschritt; beide stehen gemeinsam in der Mitte.
+- Menüs als kompaktes Feld, Player-Cover gedeckelt, Sammlungen neu (aus Sonora 1.22.0).
+
 ## 1.21.0
 
 - Breitbild: Die Oberfläche nutzt den ganzen Bildschirm, die Menüs füllen ihn als Bühne, der Player ordnet Cover und Regler nebeneinander (aus Sonora 1.21.0).

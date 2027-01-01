@@ -8,10 +8,10 @@
   }
   .pw-solo .pw-stage {
     display: grid;
-    grid-template-columns: auto minmax(340px, 680px);
+    grid-template-columns: auto minmax(340px, 560px);
     grid-template-rows: 1fr repeat(5, auto) 1fr;
     justify-content: center;
-    column-gap: clamp(48px, 7vw, 150px);
+    column-gap: clamp(48px, 5vw, 110px);
     row-gap: 3vh;
   }
   .pw-solo .pw-stage > * {
@@ -22,7 +22,8 @@
     grid-column: 1;
     grid-row: 1 / -1;
     align-self: center;
-    width: min(46vw, calc(100dvh - 180px)) !important;
+    /* Gedeckelt: Größer wirkt erschlagend und das Bild wird grob. */
+    width: min(38vw, calc(100dvh - 320px), 600px) !important;
     margin: 0;
   }
   /* Jede Zeile fest, sonst rutscht etwas über den Titel. */
@@ -42,11 +43,11 @@
     grid-row: 6;
   }
   .pw-solo .pw-stage h2 {
-    font-size: clamp(40px, 4.4vw, 84px);
+    font-size: clamp(36px, 2.8vw, 56px);
     line-height: 1.05;
   }
   .pw-solo .pw-stage .nl-artist {
-    font-size: clamp(20px, 1.8vw, 32px);
+    font-size: clamp(18px, 1.3vw, 24px);
   }
 }
 

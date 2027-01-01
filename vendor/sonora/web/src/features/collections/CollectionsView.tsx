@@ -9,8 +9,8 @@ import {
 } from '../../design-system/components.js';
 import type { CatalogSharedProps } from '../catalog/catalogTypes.js';
 import { CollectionDetail } from './CollectionDetail.js';
-import { CollectionFan } from './CollectionFan.js';
 import { CollectionFormSheet } from './CollectionForm.js';
+import { CollectionIdeas, CollectionStory } from './CollectionStory.js';
 import { CollectionTile } from './CollectionTile.js';
 
 export interface CollectionsViewProps extends CatalogSharedProps {
@@ -60,6 +60,7 @@ export function CollectionsView({
   }
 
   const collections = collectionsQuery.data?.collections ?? [];
+  const names = new Set(collections.map(({ name }) => name));
 
   return (
     <div className="space-y-8">
@@ -92,40 +93,40 @@ export function CollectionsView({
           }}
         />
       ) : collections.length === 0 ? (
-        <div className="flex flex-col items-center gap-4 py-6 text-center">
-          <div className="w-full max-w-[320px]">
-            <CollectionFan cards={[]} max={3} spread={42} />
-          </div>
-          <h2 className="st-display text-[24px] font-bold">
-            Noch keine Sammlung
+        <div className="flex flex-col items-center gap-6 py-2">
+          <CollectionStory />
+          <h2 className="st-display text-[22px] font-bold">
+            Fang mit einer davon an
           </h2>
-          <p className="max-w-[38ch] text-[15px] leading-relaxed text-[var(--st-text-2)]">
-            In einer Sammlung kannst du Alben, Künstler und einzelne Titel
-            gemeinsam ablegen.
-          </p>
+          <CollectionIdeas taken={names} onCreated={onOpenCollection} />
           <Button
-            variant="primary"
+            variant="secondary"
             onClick={() => {
               setFormOpen(true);
             }}
           >
             <PlusIcon className="h-4 w-4" />
-            <span>Neue Sammlung</span>
+            <span>Eigene Sammlung</span>
           </Button>
         </div>
       ) : (
-        <div className="cl-grid">
-          {collections.map((collection, index) => (
-            <CollectionTile
-              key={collection.id}
-              collection={collection}
-              index={index}
-              onOpen={() => {
-                onOpenCollection(collection.id);
-              }}
-            />
-          ))}
-        </div>
+        <>
+          <div className="cl-grid">
+            {collections.map((collection, index) => (
+              <CollectionTile
+                key={collection.id}
+                collection={collection}
+                index={index}
+                onOpen={() => {
+                  onOpenCollection(collection.id);
+                }}
+              />
+            ))}
+          </div>
+          {collections.length < 4 ? (
+            <CollectionIdeas taken={names} onCreated={onOpenCollection} />
+          ) : null}
+        </>
       )}
       <CollectionFormSheet
         open={formOpen}

@@ -3,6 +3,7 @@ import type { RoomRoute } from '../spoken/route.js';
 
 /** Worum es auf einer Platte geht; danach richtet sich ihre Hülle. */
 export type SleeveMotif =
+  | 'folder'
   | 'wide'
   | 'twins'
   | 'puck'
@@ -64,6 +65,49 @@ export interface NewsRecord {
  * fehl.
  */
 export const NEWS: readonly NewsRecord[] = [
+  {
+    version: '1.22',
+    title: 'Die Mappe',
+    date: '2027-01-01',
+    motif: 'folder',
+    sideA: [
+      {
+        since: '1.22.0',
+        title: 'Sammlungen neu',
+        text: 'Die leere Seite zeigt jetzt, was eine Sammlung ist. Fertige Vorschläge legen dir mit einem Tipp eine an.',
+        place: { section: 'collections' },
+      },
+      {
+        since: '1.22.0',
+        title: 'Von überall hineinlegen',
+        text: 'Bei Alben, Künstlern und Titeln gibt es „In Sammlung legen“. Das Cover fliegt dabei in die Mappe.',
+      },
+      {
+        since: '1.22.0',
+        title: 'Was der Server gerade tut',
+        text: 'Liest er Musik ein oder sucht Cover, steht das oben in der Leiste neben dem Titel, mit Fortschritt.',
+        only: 'desktop',
+        needsServer: true,
+      },
+    ],
+    sideB: [
+      {
+        since: '1.22.0',
+        title: 'Kleinere Menüs am Computer',
+        text: 'Mehr und Profil öffnen sich als kompaktes Feld am Knopf statt über den ganzen Bildschirm.',
+      },
+      {
+        since: '1.22.0',
+        title: 'Cover mit Maß',
+        text: 'Auf sehr breiten Bildschirmen ist das Cover im Player nicht mehr riesig.',
+      },
+      {
+        since: '1.22.0',
+        title: 'Mehr Platz am Handy',
+        text: 'Die Zeile zur KI schwebt frei, und der Knopf zum Abschalten von Feuerwerk und Schnee steht oben.',
+      },
+    ],
+  },
   {
     version: '1.21',
     title: 'Große Bühne',

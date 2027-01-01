@@ -2,6 +2,7 @@ import { SheetAction } from '../design-system/Sheet.js';
 import type { Playlist, Track } from '@sonora/core';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
+import { CollectionShelf } from '../features/collections/AddToCollection.js';
 import { sonoraApi } from '../client.js';
 import {
   Button,
@@ -120,9 +121,6 @@ export function TrackActionSheet({
   const [savingRating, setSavingRating] = useState(false);
   const [isCachingOffline, setIsCachingOffline] = useState(false);
   const [isOfflineCached, setIsOfflineCached] = useState(false);
-  const [addingCollectionId, setAddingCollectionId] = useState<string | null>(
-    null,
-  );
   const [shareSubject, setShareSubject] = useState<ShareSubject | null>(null);
   const [metadataEditorOpen, setMetadataEditorOpen] = useState(false);
 
@@ -155,12 +153,6 @@ export function TrackActionSheet({
     queryFn: () => sonoraApi.listUserRatings(),
     enabled: Boolean(track),
     staleTime: 60_000,
-  });
-
-  const collectionsQuery = useQuery({
-    queryKey: ['collections'],
-    queryFn: () => sonoraApi.listCollections(),
-    enabled: Boolean(track) && collectionOpen,
   });
 
   const similarQuery = useQuery({
@@ -202,7 +194,6 @@ export function TrackActionSheet({
   const similarData = similarQuery.data;
   const seedFeatures = similarData?.seedFeatures ?? null;
   const similarItems = similarData?.items ?? [];
-  const collections = collectionsQuery.data?.collections ?? [];
 
   const activeEffectName = player.activeCustomPresetId
     ? player.activePreset.name
@@ -296,33 +287,6 @@ export function TrackActionSheet({
       }
     } finally {
       setIsCachingOffline(false);
-    }
-  }
-
-  async function handleAddToCollection(
-    collectionId: string,
-    collectionName: string,
-  ) {
-    setAddingCollectionId(collectionId);
-    try {
-      await sonoraApi.addCollectionItem(collectionId, {
-        entityType: 'track',
-        entityId: activeTrack.id,
-      });
-      await queryClient.invalidateQueries({ queryKey: ['collections'] });
-      pushToast(
-        `„${activeTrack.title}“ zu Sammlung „${collectionName}“ hinzugefügt`,
-        'success',
-      );
-    } catch (err) {
-      pushToast(
-        err instanceof Error
-          ? err.message
-          : 'Konnte nicht zur Sammlung hinzugefügt werden',
-        'danger',
-      );
-    } finally {
-      setAddingCollectionId(null);
     }
   }
 
@@ -585,38 +549,22 @@ export function TrackActionSheet({
 
             {/* Progressive Section 2: Add to Curated Collection */}
             <Disclosure
-              title="Zu Sammlung hinzufügen"
-              summary="Kuratierte Themen- & Alben-Sammlungen"
+              title="In Sammlung legen"
+              summary="Deine Mappen für Alben, Künstler und Titel"
               open={collectionOpen}
               onOpenChange={setCollectionOpen}
             >
-              {collectionsQuery.isLoading ? (
-                <Skeleton className="h-16 w-full" />
-              ) : collections.length === 0 ? (
-                <p className="text-xs text-studio-muted">
-                  Noch keine Sammlung vorhanden. Lege im Bereich „Sammlungen“
-                  eine neue kuratierte Sammlung an.
-                </p>
-              ) : (
-                <div className="max-h-56 overflow-y-auto">
-                  {collections.map((col) => (
-                    <SheetAction
-                      key={col.id}
-                      icon={<PlusIcon className="h-5 w-5" />}
-                      label={col.name}
-                      hint={
-                        addingCollectionId === col.id
-                          ? 'Wird hinzugefügt …'
-                          : (col.description ?? undefined)
-                      }
-                      disabled={addingCollectionId === col.id}
-                      onClick={() => {
-                        void handleAddToCollection(col.id, col.name);
-                      }}
-                    />
-                  ))}
-                </div>
-              )}
+              {collectionOpen ? (
+                <CollectionShelf
+                  key={activeTrack.id}
+                  target={{
+                    entityType: 'track',
+                    entityId: activeTrack.id,
+                    title: activeTrack.title,
+                    src: coverUrl,
+                  }}
+                />
+              ) : null}
             </Disclosure>
 
             {/* Progressive Section 3: Audio-DNA & Similar Tracks */}

@@ -45,6 +45,7 @@ import { localizeCatalogLabel } from '../../utils/i18n.js';
 import { fetchAllPaginated } from '../../utils/pagination.js';
 import type { CatalogSharedProps } from './catalogTypes.js';
 import { useCatalogLookup } from './useCatalogLookup.js';
+import { CollectButton } from '../collections/AddToCollection.js';
 
 function shuffleItems<T>(items: readonly T[]): T[] {
   const copy = [...items];
@@ -383,6 +384,14 @@ export function ArtistsView(
                     className={`h-5 w-5 ${isFav ? 'sn-heart-pop' : ''}`}
                   />
                 </HeroRoundButton>
+                <CollectButton
+                  target={{
+                    entityType: 'artist',
+                    entityId: artist.id,
+                    title: displayName,
+                    src: sonoraApi.getCoverUrl(artist.id, '128'),
+                  }}
+                />
                 {props.isAdmin ? (
                   <HeroRoundButton
                     label="Metadaten bearbeiten"

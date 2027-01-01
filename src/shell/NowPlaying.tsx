@@ -24,6 +24,7 @@ export function NowPlaying({
     <AnimatePresence>
       {title === null ? null : (
         <motion.div
+          layout
           className="np"
           initial={{ y: -40, scale: 0.7 }}
           animate={{ y: 0, scale: 1 }}

@@ -58,6 +58,10 @@ body {
   padding: 0 calc(100vw - env(titlebar-area-width, 100vw) + 8px) 0 0;
 }
 
+.sh-job {
+  -webkit-app-region: no-drag;
+}
+
 .sh-pill {
   position: relative;
   display: inline-flex;
@@ -667,11 +671,100 @@ body {
   transition: opacity 900ms ease;
 }
 
-.np {
-  position: relative;
+/* Läuft ein Auftrag, teilen sich Titel und Anzeige die Mitte zu gleichen Teilen. */
+.sh-mid {
   grid-column: 2;
   grid-row: 1;
+  display: inline-grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  justify-self: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.sh-job {
+  position: relative;
   display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 0;
+  max-width: min(30vw, 400px);
+  height: 30px;
+  overflow: hidden;
+  padding: 0 12px;
+  border-radius: 15px;
+  background: color-mix(in srgb, var(--st-text) 9%, transparent);
+  font-size: 12.5px;
+  font-weight: 620;
+  white-space: nowrap;
+}
+
+.sh-job__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sh-job__percent {
+  color: var(--st-text-2);
+}
+
+.sh-job__reel {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: conic-gradient(
+    #f7f9fc,
+    #8b92a0,
+    #fff,
+    #4f5664,
+    #eef0f5,
+    #8e95a4,
+    #f7f9fc
+  );
+  mask: radial-gradient(circle, #000 2px, transparent 2.5px 3.5px, #000 4px);
+  animation: sh-spin 1.6s linear infinite;
+}
+
+.sh-job__line {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 2px;
+  background: var(--sh-glow, var(--st-accent));
+  transition: width 600ms ease;
+}
+
+.sh-job__line--open {
+  width: 40%;
+  animation: sh-run 1.4s ease-in-out infinite alternate;
+}
+
+@keyframes sh-spin {
+  to {
+    rotate: 360deg;
+  }
+}
+
+@keyframes sh-run {
+  to {
+    left: 60%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sh-job__reel,
+  .sh-job__line--open {
+    animation: none;
+  }
+}
+
+.np {
+  position: relative;
+  display: flex;
+  justify-content: center;
   align-items: center;
   gap: 7px;
   max-width: min(38vw, 400px);

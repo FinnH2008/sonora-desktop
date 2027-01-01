@@ -1290,7 +1290,7 @@ input[type='radio'] {
   position: fixed;
   z-index: 40;
   right: 12px;
-  bottom: calc(env(safe-area-inset-bottom, 0px) + 150px);
+  top: calc(env(safe-area-inset-top, 0px) + 66px);
   min-height: 44px;
   padding: 0 16px;
   border-radius: 22px;

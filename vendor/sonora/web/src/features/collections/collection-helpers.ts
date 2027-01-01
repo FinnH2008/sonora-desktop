@@ -74,3 +74,31 @@ export function fanAngle(index: number, count: number, spread: number): number {
   if (count <= 1) return 0;
   return ((index / (count - 1)) * 2 - 1) * (spread / 2);
 }
+
+const IDEAS = [
+  {
+    name: 'Lieblingsplatten',
+    description: 'Alben, die immer gehen',
+    color: '#ff5a5f',
+  },
+  {
+    name: 'Neu entdeckt',
+    description: 'Was ich gerade erst gefunden habe',
+    color: '#7c5cff',
+  },
+  {
+    name: 'Für den Sommer',
+    description: 'Musik für offene Fenster',
+    color: '#ff9f1c',
+  },
+  {
+    name: 'Für unterwegs',
+    description: 'Für Bahn, Auto und lange Wege',
+    color: '#0fb5a6',
+  },
+] as const;
+
+/** Die Vorschläge, die es noch nicht als Sammlung gibt. */
+export function openIdeas(taken: ReadonlySet<string>) {
+  return IDEAS.filter((idea) => !taken.has(idea.name));
+}

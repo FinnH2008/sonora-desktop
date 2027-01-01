@@ -499,3 +499,40 @@
     transition: none;
   }
 }
+
+/*
+ * Am Handy schweben nur Auge und Zeile über dem Player. Den dunklen Kasten
+ * gibt es erst, wenn gerade etwas gesagt wird: Sonst liegen drei Leisten
+ * übereinander.
+ */
+@media (max-width: 1023px) {
+  .tk-panel {
+    transition:
+      background-color 260ms ease,
+      box-shadow 260ms ease;
+  }
+
+  .tk-panel[data-open='false'] {
+    background: transparent;
+    box-shadow: none;
+    padding-block: 2px;
+  }
+
+  .tk-panel > .tk-light {
+    transition: opacity 260ms ease;
+  }
+
+  .tk-panel[data-open='false'] > .tk-light {
+    opacity: 0;
+  }
+
+  .tk-panel[data-open='false'] .tk-form {
+    background: rgba(16, 11, 18, 0.92);
+    -webkit-backdrop-filter: blur(16px);
+    backdrop-filter: blur(16px);
+  }
+
+  .tk-panel[data-open='false'] .tk-eye {
+    filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.6));
+  }
+}
